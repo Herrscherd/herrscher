@@ -11,9 +11,10 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher/core/historywire"
 	"github.com/Herrscherd/herrscher/core/internal/control"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 )
 
 type frameCommitBackend struct {
@@ -22,8 +23,8 @@ type frameCommitBackend struct {
 	committed int
 }
 
-func (b *frameCommitBackend) Respond(_ context.Context, _ contracts.Prompt, onEvent func(contracts.BackendEvent)) (string, error) {
-	onEvent(contracts.BackendEvent{Kind: "usage", InTokens: 950})
+func (b *frameCommitBackend) Respond(_ context.Context, _ contracts.Prompt, onEvent func(backend.Event)) (string, error) {
+	onEvent(backend.Event{Kind: "usage", InTokens: 950})
 	return "reply", nil
 }
 
@@ -51,41 +52,41 @@ type floodStage struct {
 	count int
 }
 
-func (s floodStage) Compact(ctx context.Context, req contracts.CompactRequest, _ func(contracts.BackendEvent)) (contracts.CompactResult, error) {
+func (s floodStage) Compact(ctx context.Context, req backend.CompactRequest, _ func(backend.Event)) (backend.CompactResult, error) {
 	_, err := req.History.PruneHistory(ctx, numberedEdits(s.count))
-	return contracts.CompactResult{}, err
+	return backend.CompactResult{}, err
 }
 
 func TestSeedRefusesMoreEditsThanOneFrameAndSaysSo(t *testing.T) {
-	backend := &frameCommitBackend{}
+	engine := &frameCommitBackend{}
 	var emissions seedEmissions
-	reply, err := seedWithStage(t, floodStage{count: historywire.MaxPruneEdits + 1}, backend, time.Minute, &emissions)
+	reply, err := seedWithStage(t, floodStage{count: historywire.MaxPruneEdits + 1}, engine, time.Minute, &emissions)
 	if err != nil || reply != "reply" {
 		t.Fatalf("seed = (%q, %v), want the reply the turn produced", reply, err)
 	}
-	if frames, committed := backend.applied(); frames != 0 || committed != 0 {
+	if frames, committed := engine.applied(); frames != 0 || committed != 0 {
 		t.Fatalf("backend got %d frames committing %d edits, want none: a compaction that cannot fit one frame must edit nothing", frames, committed)
 	}
 	kinds := emissions.kinds()
-	if !slices.Contains(kinds, eventwire.EventCompactionFailed) {
+	if !slices.Contains(kinds, contracts.EventCompactionFailed) {
 		t.Fatalf("events = %v, want the refused compaction announced as failed", kinds)
 	}
-	if slices.Contains(kinds, eventwire.EventCompactionDone) {
+	if slices.Contains(kinds, contracts.EventCompactionDone) {
 		t.Fatalf("events = %v, a refused compaction must not report itself done", kinds)
 	}
 }
 
 func TestSeedPrunesTheMaximumOfEditsInOneFrame(t *testing.T) {
-	backend := &frameCommitBackend{}
+	engine := &frameCommitBackend{}
 	var emissions seedEmissions
-	reply, err := seedWithStage(t, floodStage{count: historywire.MaxPruneEdits}, backend, time.Minute, &emissions)
+	reply, err := seedWithStage(t, floodStage{count: historywire.MaxPruneEdits}, engine, time.Minute, &emissions)
 	if err != nil || reply != "reply" {
 		t.Fatalf("seed = (%q, %v), want the reply the turn produced", reply, err)
 	}
-	if frames, committed := backend.applied(); frames != 1 || committed != historywire.MaxPruneEdits {
+	if frames, committed := engine.applied(); frames != 1 || committed != historywire.MaxPruneEdits {
 		t.Fatalf("backend got %d frames committing %d edits, want one frame with all %d", frames, committed, historywire.MaxPruneEdits)
 	}
-	if !slices.Contains(emissions.kinds(), eventwire.EventCompactionDone) {
+	if !slices.Contains(emissions.kinds(), contracts.EventCompactionDone) {
 		t.Fatalf("events = %v, want the compaction reported as done", emissions.kinds())
 	}
 }
@@ -101,7 +102,7 @@ func TestMaximumPruneFrameFitsTheControlWire(t *testing.T) {
 		t.Fatalf("Prune of %d edits with %d-byte call ids: %v", len(edits), callIDWidth, err)
 	}
 	var wire bytes.Buffer
-	if err := control.WriteEvent(&wire, frame); err != nil {
+	if err := control.WriteEvent(&wire, contracts.Event{Body: frame}); err != nil {
 		t.Fatalf("WriteEvent: %v", err)
 	}
 	t.Logf("%d edits, %d-byte call ids: frame text %d bytes, control line %d bytes", len(edits), callIDWidth, len(frame.Text), wire.Len())
@@ -112,7 +113,7 @@ func TestMaximumPruneFrameFitsTheControlWire(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("ScanEvents: %v, the frame does not fit the control line", err)
 	}
-	if len(read) != 1 || read[0].Text != frame.Text {
+	if len(read) != 1 || eventview.Of(read[0]).Text != frame.Text {
 		t.Fatalf("read %d events, want the prune frame back intact", len(read))
 	}
 }
@@ -131,7 +132,7 @@ func TestChunkLimitFrameFitsTheControlWire(t *testing.T) {
 		t.Fatalf("frame text takes %d bytes, want it to reach the chunk limit of %d", len(frame.Text), historywire.ChunkLimit)
 	}
 	var wire bytes.Buffer
-	if err := control.WriteEvent(&wire, frame); err != nil {
+	if err := control.WriteEvent(&wire, contracts.Event{Body: frame}); err != nil {
 		t.Fatalf("WriteEvent: %v", err)
 	}
 	lineLen := wire.Len() - len("\n")
@@ -146,7 +147,7 @@ func TestChunkLimitFrameFitsTheControlWire(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("ScanEvents: %v, the heaviest prune frame does not fit the control line", err)
 	}
-	if len(read) != 1 || read[0].Text != frame.Text {
+	if len(read) != 1 || eventview.Of(read[0]).Text != frame.Text {
 		t.Fatalf("read %d events, want the heaviest prune frame back intact", len(read))
 	}
 }

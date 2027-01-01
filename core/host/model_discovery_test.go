@@ -9,11 +9,16 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
+	"github.com/Herrscherd/herrscher/core/accounts"
+	"github.com/Herrscherd/herrscher/core/agentlaunch"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
 
-func offers(models *modelcatalog.Discovery, plugins []contracts.Plugin, modelID string) bool {
+func offers(models *modelcatalog.Discovery, plugins []plugin.Plugin, modelID string) bool {
 	entries := modelcatalog.Offered(plugins, contracts.PolicyAll, models.Sources())
 	return slices.ContainsFunc(entries, func(entry modelcatalog.Entry) bool { return entry.ID == modelID })
 }
@@ -29,7 +34,7 @@ func TestTheModelCacheSitsBesideTheDaemonState(t *testing.T) {
 
 func TestModelDiscoveryForLeavesTheEnvironmentAlone(t *testing.T) {
 	t.Setenv("HERRSCHER_STATE_DIR", "")
-	_ = modelDiscoveryAt(clitext.NewMessages(), filepath.Join(t.TempDir(), "state.json"))
+	_ = agentlaunch.ModelDiscoveryAt(clitext.NewMessages(), filepath.Join(t.TempDir(), "state.json"))
 	if inherited := os.Getenv("HERRSCHER_STATE_DIR"); inherited != "" {
 		t.Fatalf("ModelDiscoveryFor exported HERRSCHER_STATE_DIR=%q to child processes", inherited)
 	}
@@ -39,9 +44,9 @@ func TestModelsListFollowsTheStateFlag(t *testing.T) {
 	registerPlugins(t, fakePlugins())
 	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
 	statePath := filepath.Join(t.TempDir(), "state.json")
-	listedModelsAt(t, statePath, []contracts.Plugin{servingPlugin("alpha", nativeModel("alpha-state-live"))})
+	listedModelsAt(t, statePath, []plugin.Plugin{servingPlugin("alpha", nativeModel("alpha-state-live"))})
 	list := mountedLeaf(t, productionRegistry(t), []string{"models", "list"})
-	out, err := plain(list.Run(t.Context(), contracts.Input{Args: map[string]string{"state": statePath}}))
+	out, err := plain(list.Run(t.Context(), command.Input{Args: map[string]string{"state": statePath}}))
 	if err != nil {
 		t.Fatalf("models list --state: %v", err)
 	}
@@ -54,7 +59,7 @@ func TestBridgeModelDiscoveryReadsTheCacheBesideItsStateFile(t *testing.T) {
 	statePath := filepath.Join(t.TempDir(), "state.json")
 	listedModelsAt(t, statePath, fakePlugins())
 	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
-	if !offers(BridgeModelDiscovery(clitext.NewMessages(), statePath), fakePlugins(), "a-native") {
+	if !offers(agentlaunch.ModelDiscoveryAt(clitext.NewMessages(), statePath), fakePlugins(), "a-native") {
 		t.Fatal("bridge catalog lacks a-native: it did not read the cache beside --state")
 	}
 }
@@ -62,13 +67,13 @@ func TestBridgeModelDiscoveryReadsTheCacheBesideItsStateFile(t *testing.T) {
 func TestAStoredAccountIsAskedForItsModels(t *testing.T) {
 	const home = "ALPHA_HOME"
 	t.Setenv("HOME", t.TempDir())
-	plugin := servingPlugin("alpha")
-	plugin.Declaration = &contracts.BackendDeclaration{
-		Login: contracts.LoginDeclaration{Command: []string{"alpha", "login"}, Form: contracts.LoginBrowser},
-		Home:  contracts.HomeDeclaration{Env: home},
+	declared := servingPlugin("alpha")
+	declared.Declaration = &backend.Declaration{
+		Login: backend.LoginDeclaration{Command: []string{"alpha", "login"}, Form: backend.LoginBrowser},
+		Home:  backend.HomeDeclaration{Env: home},
 	}
-	registerPlugins(t, []contracts.Plugin{plugin})
-	store, err := accountStore(clitext.NewMessages(), "")
+	registerPlugins(t, []plugin.Plugin{declared})
+	store, err := accounts.Open(clitext.NewMessages(), "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,13 +81,13 @@ func TestAStoredAccountIsAskedForItsModels(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	plugin.Discover = func(_ context.Context, access contracts.DiscoveryAccess) ([]contracts.ModelSpec, error) {
+	declared.Discover = func(_ context.Context, access plugin.DiscoveryAccess) ([]contracts.ModelSpec, error) {
 		if access.Getenv(home) != dir {
-			return nil, contracts.ErrSignedOut
+			return nil, plugin.ErrSignedOut
 		}
 		return []contracts.ModelSpec{nativeModel("signed-in")}, nil
 	}
-	plugins := []contracts.Plugin{plugin}
+	plugins := []plugin.Plugin{declared}
 	if models := listedModels(t, plugins); !offers(models, plugins, "signed-in") {
 		t.Fatal("the models of the stored account are not offered")
 	}

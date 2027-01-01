@@ -10,10 +10,10 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
@@ -69,7 +69,7 @@ func (s *screen) Emit(event contracts.Event) {
 	s.events = append(s.events, event)
 }
 
-func (s *screen) of(kind string) []contracts.Event {
+func (s *screen) of(kind contracts.EventType) []contracts.Event {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return eventsOf(s.events, kind)
@@ -93,7 +93,7 @@ type fixture struct {
 	lines    []record.Line
 	traces   []record.Trace
 	projects []string
-	resolved []contracts.Message
+	resolved []gateway.Message
 
 	allowance Allowance
 	left      bool
@@ -123,7 +123,7 @@ func newFixture() *fixture {
 	}
 	fx.link = bridgelink.New(fx.heard, fx.says)
 	log := slog.New(slog.DiscardHandler)
-	followers := audience.New("", audience.Following{Gateways: []contracts.GatewaySet{{Gateway: fx.screen}}})
+	followers := audience.New("", audience.Following{Gateways: []plugin.GatewaySet{{Gateway: fx.screen}}})
 	signature := voice.NewSignature("run-1", "agent-1")
 	tongue := voice.NewTongue(clitext.NewMessages(), nil, func() i18n.Language { return i18n.English })
 	files := outfiles.NewBox(outfiles.Needs{Log: log})
@@ -179,7 +179,7 @@ func (fx *fixture) publish(event contracts.Event) {
 	fx.events = append(fx.events, event)
 }
 
-func (fx *fixture) shown(kind string) []contracts.Event {
+func (fx *fixture) shown(kind contracts.EventType) []contracts.Event {
 	fx.mu.Lock()
 	defer fx.mu.Unlock()
 	return eventsOf(fx.events, kind)
@@ -192,7 +192,7 @@ func (fx *fixture) pendingSignIns(context.Context) []string {
 	return nil
 }
 
-func (fx *fixture) resolve(_ context.Context, message contracts.Message) []string {
+func (fx *fixture) resolve(_ context.Context, message gateway.Message) []string {
 	fx.resolved = append(fx.resolved, message)
 	return []string{"/tmp/" + message.Attachments[0].Filename}
 }
@@ -261,10 +261,11 @@ func (fx *fixture) hearsNothing(t *testing.T) {
 
 func (fx *fixture) leftTheQueue() map[string][]contracts.QueueOp {
 	left := make(map[string][]contracts.QueueOp)
-	changes := fx.shown(eventwire.EventQueue)
+	changes := fx.shown(contracts.EventQueue)
 	for index := range changes {
-		if op := changes[index].Queue.Op; op == contracts.QueueTaken || op == contracts.QueueDropped {
-			left[changes[index].Value] = append(left[changes[index].Value], op)
+		queue := bodyAs[contracts.QueueEvent](changes[index])
+		if op := queue.Op; op == contracts.QueueTaken || op == contracts.QueueDropped {
+			left[queue.MessageID] = append(left[queue.MessageID], op)
 		}
 	}
 	return left
@@ -272,17 +273,17 @@ func (fx *fixture) leftTheQueue() map[string][]contracts.QueueOp {
 
 func (fx *fixture) abandoned() []string {
 	var texts []string
-	events := fx.shown(eventwire.EventAbandoned)
+	events := fx.shown(contracts.EventAbandoned)
 	for index := range events {
-		texts = append(texts, events[index].Text)
+		texts = append(texts, textOf(events[index]))
 	}
 	return texts
 }
 
-func eventsOf(events []contracts.Event, kind string) []contracts.Event {
+func eventsOf(events []contracts.Event, kind contracts.EventType) []contracts.Event {
 	var kept []contracts.Event
 	for index := range events {
-		if events[index].T == kind {
+		if events[index].Body.Type() == kind {
 			kept = append(kept, events[index])
 		}
 	}
@@ -290,9 +291,9 @@ func eventsOf(events []contracts.Event, kind string) []contracts.Event {
 }
 
 func message(text string) backlog.Item {
-	return backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: text}}
+	return backlog.Item{Event: contracts.Event{Body: contracts.InputEvent{Who: "alice", Text: text}}}
 }
 
 func reply(text string) contracts.Event {
-	return contracts.Event{T: eventwire.EventReply, Text: text, Done: true}
+	return contracts.Event{Body: contracts.ReplyEvent{Text: text}}
 }

@@ -3,20 +3,21 @@ package main
 import (
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
 func TestEveryRegisteredScreenLabelsEachField(t *testing.T) {
 	screened := 0
-	for _, plugin := range contracts.Default.Plugins() {
-		if plugin.Setup == nil || plugin.Setup.Screen == nil {
+	for _, declared := range plugin.Default.Plugins() {
+		if declared.Setup == nil || declared.Setup.Screen == nil {
 			continue
 		}
 		screened++
-		for _, mode := range plugin.Setup.Screen.Modes {
+		for _, mode := range declared.Setup.Screen.Modes {
 			for _, field := range mode.Fields {
-				if field.Label == "" && mode.Form != contracts.LoginKey {
-					t.Fatalf("%s has a field %q without label", plugin.Manifest.Kind, field.Key)
+				if field.Label == "" && mode.Form != backend.LoginKey {
+					t.Fatalf("%s has a field %q without label", declared.Manifest.Kind, field.Key)
 				}
 			}
 		}

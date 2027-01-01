@@ -6,35 +6,36 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/backendfixture"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 )
 
 var errTestBackendNotStarted = errors.New("test backend is not started")
 
-func testBackendPlugin(kind string) contracts.Plugin {
-	return contracts.Plugin{
+func testBackendPlugin(kind string) plugin.Plugin {
+	return plugin.Plugin{
 		Manifest: contracts.Manifest{Kind: kind, Category: contracts.CategoryBackend, Config: []contracts.Setting{{Key: "cmd", Default: kind}}},
-		Backend: func(context.Context, contracts.PluginConfig) (contracts.Backend, error) {
+		Backend: func(context.Context, contracts.PluginConfig) (backend.Backend, error) {
 			return nil, errTestBackendNotStarted
 		},
-		Declaration: &contracts.BackendDeclaration{
-			Home: contracts.HomeDeclaration{Env: strings.ToUpper(kind) + "_HOME", Dir: "." + kind},
+		Declaration: &backend.Declaration{
+			Home: backend.HomeDeclaration{Env: strings.ToUpper(kind) + "_HOME", Dir: "." + kind},
 		},
 	}
 }
 
 func registerBackendKinds(t *testing.T, kinds ...string) {
 	t.Helper()
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
-	contracts.Default = contracts.Registry{}
+	saved := plugin.Default
+	t.Cleanup(func() { plugin.Default = saved })
+	plugin.Default = plugin.Registry{}
 	for _, kind := range kinds {
 		if kind == backendfixture.Kind {
-			backendfixture.Declare(&contracts.Default)
+			backendfixture.Declare(&plugin.Default)
 			continue
 		}
-		contracts.Default.Register(testBackendPlugin(kind))
+		plugin.Default.Register(testBackendPlugin(kind))
 	}
 }

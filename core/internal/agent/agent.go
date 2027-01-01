@@ -170,6 +170,11 @@ func (e *SymlinkedFileError) Error() string {
 	return e.Path + " is a symbolic link, refusing to write through it"
 }
 
+// Phrase writes the refused link in lang.
+func (e *SymlinkedFileError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
+	return messages.For(lang).Text(clitext.HostErrMaterializeSymlink, clitext.Params{clitext.ParamPath: e.Path})
+}
+
 // EnsureGitExcludes keeps Herrscher-owned materialization out of Git's
 // clean-worktree verdict without changing the project's committed .gitignore.
 // Non-Git directories are valid shared-session targets and need no exclusion.

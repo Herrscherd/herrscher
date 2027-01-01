@@ -4,10 +4,10 @@ import (
 	"context"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/noticeroute"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvalprompt"
+	"github.com/Herrscherd/herrscher/core/internal/noticeroute"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
 )
@@ -32,7 +32,7 @@ func answeringRooms(session *live.Session) []approvalprompt.Room {
 			continue
 		}
 		answering := approvalprompt.Room{Conversation: conversation, Gateway: room.Gateway}
-		if menus, routes := room.Reader.(contracts.MenuRouter); routes {
+		if menus, routes := room.Reader.(gateway.MenuRouter); routes {
 			answering.Menus = menus
 		}
 		rooms = append(rooms, answering)

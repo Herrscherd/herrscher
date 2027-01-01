@@ -6,108 +6,32 @@ import (
 	"log/slog"
 	"strconv"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/session/budget"
-	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 	"github.com/Herrscherd/herrscher/core/internal/session/sessioncmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/internal/transcripts"
-	"github.com/Herrscherd/herrscher/core/usage"
+	"github.com/Herrscherd/herrscher/core/internal/state/sessionstore"
 )
 
-func newSessionBudget(store *state.State, sessions *sessionTable, ledger transcriptLedger, log *slog.Logger) *budget.Budget {
+func newSessionBudget(store *state.State, sessions *sessionTable, spending sessionstore.Spending, log *slog.Logger) *budget.Budget {
 	return budget.New(budget.Needs{
-		Sessions: budgetedSessions{store: store, writes: persistTracker{persists: sessions.persists}},
-		Ledger:   ledger,
+		Sessions: sessionstore.Budgets{Store: store, Writes: sessions.persists},
+		Ledger:   spending,
 		Resume:   sessions.ResumeParkedTurn,
 		Log:      log,
 	})
 }
 
-type budgetedSessions struct {
-	store  *state.State
-	writes persistTracker
-}
-
-func (s budgetedSessions) Find(name string) (budget.Session, bool) {
-	session, found := s.store.FindSession(name)
-	if !found {
-		return budget.Session{}, false
-	}
-	return budgeted(&session), true
-}
-
-func (s budgetedSessions) Cohort(name string) []budget.Session {
-	members := state.TreeMembers(s.store.SnapshotSessions(), name)
-	cohort := make([]budget.Session, len(members))
-	for idx := range members {
-		cohort[idx] = budgeted(&members[idx])
-	}
-	return cohort
-}
-
-func (s budgetedSessions) Pause(name string, reason pause.Reason) error {
-	return s.store.SetPausedReason(name, reason)
-}
-
-func (s budgetedSessions) Save(session budget.Session) error {
-	recorded := s.writes.Begin()
-	defer recorded()
-	caps := session.Caps
-	return s.store.SetBudget(session.Name, caps.Cost, caps.Tokens, caps.CohortCost, caps.CohortTokens, session.Paused)
-}
-
-func budgeted(session *state.Session) budget.Session {
-	return budget.Session{
-		Name:   session.Name,
-		Parent: session.Parent,
-		Paused: session.PausedReason,
-		Caps: budget.Caps{
-			Cost:         session.CostCap,
-			Tokens:       session.TokenCap,
-			CohortCost:   session.CohortCostCap,
-			CohortTokens: session.CohortTokenCap,
-		},
-	}
-}
-
-type transcriptLedger struct {
-	store   *state.State
-	folds   *transcripts.Cache
-	partDir string
-	day     func(countSubscriptions bool) (float64, error)
-}
-
-func (l transcriptLedger) SpentBy(name string) budget.Spent {
-	session, found := l.store.FindSession(name)
-	if !found {
-		return budget.Spent{}
-	}
-	spent := l.folds.Tally(transcripts.Path(l.partDir, name)).Assistant
-	return budget.Spent(usage.CountedSpend([]usage.Charge{{
-		Cost:         spent.Cost,
-		Tokens:       uint64(max(spent.TokensIn+spent.TokensOut, 0)),
-		Subscription: l.store.ConnectionSubscription(session.Connection),
-	}}, l.store.ExecutionDefaults().Subscriptions))
-}
-
-func (l transcriptLedger) DayCap() float64 {
-	return l.store.ExecutionDefaults().DayCost
-}
-
-func (l transcriptLedger) DaySpent() (float64, error) {
-	return l.day(l.store.ExecutionDefaults().Subscriptions)
-}
-
-func (h *hub) budgetGate() budgetGate {
-	if h.budget == nil {
+func budgetGateOf(budgets *budget.Budget) budgetGate {
+	if budgets == nil {
 		return noBudgetGate{}
 	}
-	return h.budget
+	return budgets
 }
 
-func withinParentBudget(budgets *budget.Budget, caller string, input contracts.Input) error {
+func withinParentBudget(budgets *budget.Budget, caller string, input command.Input) error {
 	if budgets == nil {
 		return nil
 	}
@@ -120,8 +44,41 @@ func withinParentBudget(budgets *budget.Budget, caller string, input contracts.I
 	if !found {
 		return refused
 	}
-	return &accessDeniedError{Reason: fmt.Sprintf(
+	return admission.DeniedBecause(&capAboveParentError{caller: caller, asked: input.Get(string(above.Cap)), above: above})
+}
+
+type capAboveParentError struct {
+	caller string
+	asked  string
+	above  *budget.AboveParentError
+}
+
+func (e *capAboveParentError) Error() string {
+	return fmt.Sprintf(
 		"herrscher: session %q may not set %s of %q to %s: its parent %q is capped at %s, and a session never goes above its parent.",
-		caller, above.Cap, above.Session, input.Get(string(above.Cap)), above.Parent, strconv.FormatFloat(above.Ceiling, 'f', -1, 64),
-	)}
+		e.caller, e.above.Cap, e.above.Session, e.asked, e.above.Parent, e.ceiling(),
+	)
+}
+
+func (e *capAboveParentError) Unwrap() error {
+	return e.above
+}
+
+func (e *capAboveParentError) MessageKey() clitext.Key {
+	return clitext.HostFaultCapAboveParent
+}
+
+func (e *capAboveParentError) MessageParams() map[string]any {
+	return map[string]any{
+		clitext.ParamOwnSession: e.caller,
+		clitext.ParamCap:        string(e.above.Cap),
+		clitext.ParamSession:    e.above.Session,
+		clitext.ParamValue:      e.asked,
+		clitext.ParamParent:     e.above.Parent,
+		clitext.ParamLimit:      e.ceiling(),
+	}
+}
+
+func (e *capAboveParentError) ceiling() string {
+	return strconv.FormatFloat(e.above.Ceiling, 'f', -1, 64)
 }

@@ -6,6 +6,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/outbox"
 )
 
@@ -16,14 +18,14 @@ type outboundSettings struct {
 }
 
 type turnOutbox struct {
-	producer contracts.FileProducer
+	producer backend.FileProducer
 	settings outboundSettings
 	dir      string
 	log      *slog.Logger
 }
 
-func beginTurnOutbox(log *slog.Logger, backend contracts.Backend, settings outboundSettings) turnOutbox {
-	producer, ok := fileProducerOf(backend)
+func beginTurnOutbox(log *slog.Logger, engine backend.Backend, settings outboundSettings) turnOutbox {
+	producer, ok := fileProducerOf(engine)
 	if !ok || settings.root == "" {
 		return turnOutbox{}
 	}
@@ -38,7 +40,7 @@ func beginTurnOutbox(log *slog.Logger, backend contracts.Backend, settings outbo
 	return turnOutbox{producer: producer, settings: settings, dir: dir, log: log}
 }
 
-func (t *turnOutbox) emitFiles(ctx context.Context, sink contracts.EventSink) {
+func (t *turnOutbox) emitFiles(ctx context.Context, sink gateway.EventSink) {
 	if t.dir == "" {
 		return
 	}
@@ -52,19 +54,14 @@ func (t *turnOutbox) emitFiles(ctx context.Context, sink contracts.EventSink) {
 		t.discard()
 		return
 	}
-	value, err := outbox.Encode(outbox.Frame{Dir: t.dir, Files: files, Refused: names})
-	if err != nil {
-		t.log.Warn("outbound frame not encoded, files dropped", "err", err)
-		t.discard()
-		return
-	}
 	if ctx.Err() != nil {
 		t.log.Warn("turn ended before its outbound files were emitted, files dropped")
 		t.discard()
 		return
 	}
+	dir := t.dir
 	t.dir = ""
-	sink.Emit(contracts.Event{T: outbox.EventFiles, Value: value})
+	sink.Emit(contracts.Event{Body: contracts.TurnFilesEvent{Dir: dir, Files: files, Refused: names}})
 }
 
 func (t *turnOutbox) discard() {

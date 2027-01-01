@@ -7,10 +7,10 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 )
 
 func TestEventTapAddressesTheSession(t *testing.T) {
@@ -20,15 +20,15 @@ func TestEventTapAddressesTheSession(t *testing.T) {
 	var gotSess string
 	var gotEv contracts.Event
 	tap := eventTap(func(s string, e contracts.Event) { gotSess, gotEv = s, e }, "main")
-	tap(contracts.Event{T: eventwire.EventReply, Text: "pong"})
-	if gotSess != "main" || gotEv.Text != "pong" {
+	tap(contracts.Event{Body: contracts.ReplyEvent{Text: "pong"}})
+	if gotSess != "main" || eventview.Of(gotEv).Text != "pong" {
 		t.Fatalf("tap delivered %q / %+v", gotSess, gotEv)
 	}
 }
 
 func TestDrivenSessionTapsTheEventSocket(t *testing.T) {
 	layout := isolatedRuntimeDir(t)
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessionTab := idleTable()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	const name = "driventap-test"
@@ -43,7 +43,7 @@ func TestDrivenSessionTapsTheEventSocket(t *testing.T) {
 	got := make(chan contracts.Event, 8)
 	go runSession(ctx, sessionTab, acc, nil, driverNeeds{
 		name:      name,
-		following: followedBy(contracts.GatewaySet{Gateway: gw, Reader: gw}),
+		following: followedBy(plugin.GatewaySet{Gateway: gw, Reader: gw}),
 		publish:   eventTap(func(_ string, e contracts.Event) { got <- e }, name),
 		warnings:  io.Discard,
 	})
@@ -51,17 +51,17 @@ func TestDrivenSessionTapsTheEventSocket(t *testing.T) {
 	c := dialCtl(t, sock)
 	defer obs.CloseRead(c)
 	gotInput(t, c, "ping")
-	if err := c.Write(contracts.Event{T: eventwire.EventReply, Text: "pong", Done: true}); err != nil {
+	if err := c.Write(contracts.Event{Body: contracts.ReplyEvent{Text: "pong"}}); err != nil {
 		t.Fatalf("write reply: %v", err)
 	}
 	deadline := time.After(2 * time.Second)
 	for {
 		select {
 		case e := <-got:
-			if e.T != eventwire.EventReply {
+			if e.Body.Type() != contracts.EventReply {
 				continue
 			}
-			if e.Text != "pong" {
+			if eventview.Of(e).Text != "pong" {
 				t.Fatalf("socket saw %+v", e)
 			}
 			return

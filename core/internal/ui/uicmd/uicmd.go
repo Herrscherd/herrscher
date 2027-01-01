@@ -7,8 +7,8 @@ import (
 	"errors"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/ui"
@@ -47,42 +47,42 @@ type commands struct{ Needs }
 func Mount(reg *cli.Registry, needs Needs) error {
 	run := commands{Needs: needs}
 	var failures []error
-	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
-	node := contracts.Family(
+	name := func(text string) command.Name { return cli.TreeName(text, &failures) }
+	node := command.Family(
 		name(family), contracts.RoleViewer,
-		contracts.Leaf(name(verbContributions), contracts.EffectRead, run.contributions).
-			Sessions(contracts.SessionReads).Stewards(contracts.SessionAll),
-		contracts.Leaf(name(verbCatalog), contracts.EffectRead, run.catalog).
-			Sessions(contracts.SessionReads).Stewards(contracts.SessionAll),
-		contracts.Group(
+		command.Leaf(name(verbContributions), contracts.EffectRead, run.contributions).
+			Sessions(command.SessionReads).Stewards(command.SessionAll),
+		command.Leaf(name(verbCatalog), contracts.EffectRead, run.catalog).
+			Sessions(command.SessionReads).Stewards(command.SessionAll),
+		command.Group(
 			name(groupProfile),
-			contracts.Leaf(name(verbGet), contracts.EffectRead, run.profile).Param(paramRevision, clitext.CmdParamUIRevision, false),
-			contracts.Leaf(name(verbSet), contracts.EffectWrite, run.setProfile).Role(contracts.RoleMember).Access(resource).ValueParam(paramProfile, clitext.CmdParamUIProfile, true).ValueParam(paramIfRevision, clitext.CmdParamUIIfRevision, false),
-			contracts.Leaf(name(verbReset), contracts.EffectWrite, run.resetProfile).Role(contracts.RoleMember).Access(resource).ValueParam(paramIfRevision, clitext.CmdParamUIResetIfRevision, false),
+			command.Leaf(name(verbGet), contracts.EffectRead, run.profile).Param(paramRevision, clitext.CmdParamUIRevision, false),
+			command.Leaf(name(verbSet), contracts.EffectWrite, run.setProfile).Role(contracts.RoleMember).Access(resource).ValueParam(paramProfile, clitext.CmdParamUIProfile, true).ValueParam(paramIfRevision, clitext.CmdParamUIIfRevision, false),
+			command.Leaf(name(verbReset), contracts.EffectWrite, run.resetProfile).Role(contracts.RoleMember).Access(resource).ValueParam(paramIfRevision, clitext.CmdParamUIResetIfRevision, false),
 		),
-		contracts.Group(
+		command.Group(
 			name(groupApps),
-			contracts.Leaf(name(verbList), contracts.EffectRead, run.apps),
-			contracts.Leaf(name(verbGet), contracts.EffectRead, run.app).ValueParam(paramAppID, clitext.CmdParamUIAppID, true),
-			contracts.Leaf(name(verbSet), contracts.EffectWrite, run.setApp).Role(contracts.RoleMember).Access(resource).ValueParam(paramAppID, clitext.CmdParamUIAppID, true).ValueParam(paramApp, clitext.CmdParamUIAppDoc, true).ValueParam(paramIfRevision, clitext.CmdParamUIIfRevision, false),
-			contracts.Leaf(name(verbDelete), contracts.EffectWrite, run.deleteApp).Role(contracts.RoleMember).Access(resource).ValueParam(paramAppID, clitext.CmdParamUIAppID, true).ValueParam(paramIfRevision, clitext.CmdParamUIIfRevision, false),
+			command.Leaf(name(verbList), contracts.EffectRead, run.apps),
+			command.Leaf(name(verbGet), contracts.EffectRead, run.app).ValueParam(paramAppID, clitext.CmdParamUIAppID, true),
+			command.Leaf(name(verbSet), contracts.EffectWrite, run.setApp).Role(contracts.RoleMember).Access(resource).ValueParam(paramAppID, clitext.CmdParamUIAppID, true).ValueParam(paramApp, clitext.CmdParamUIAppDoc, true).ValueParam(paramIfRevision, clitext.CmdParamUIIfRevision, false),
+			command.Leaf(name(verbDelete), contracts.EffectWrite, run.deleteApp).Role(contracts.RoleMember).Access(resource).ValueParam(paramAppID, clitext.CmdParamUIAppID, true).ValueParam(paramIfRevision, clitext.CmdParamUIIfRevision, false),
 		),
-	).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever)
+	).Sessions(command.SessionNever).Stewards(command.SessionNever)
 	if len(failures) > 0 {
 		return errors.Join(failures...)
 	}
 	return reg.MountNative(node)
 }
 
-func (c commands) contributions(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
+func (c commands) contributions(ctx context.Context, _ command.Input) (contracts.Result, error) {
 	return answer(c.Interfaces.Contributions(ctx))
 }
 
-func (c commands) catalog(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
+func (c commands) catalog(ctx context.Context, _ command.Input) (contracts.Result, error) {
 	return answer(c.Interfaces.Catalog(ctx, clitext.CallerLanguage(ctx, c.Language)))
 }
 
-func expected(input contracts.Input) ui.Expected {
+func expected(input command.Input) ui.Expected {
 	revision, given := input.Lookup(paramIfRevision)
 	return ui.Expected{Revision: revision, Given: given}
 }

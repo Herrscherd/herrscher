@@ -9,13 +9,17 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorcmd"
+	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/connectionview"
 )
 
 func TestAMountedConnectorLeafIsToolExactlyWhenItReadsOrProposes(t *testing.T) {
@@ -69,14 +73,14 @@ func TestConnectorLeavesAdmitTheirHoldersThroughTheHub(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			_, err := h.authorize(tc.who(), []string{deskFamily, tc.verb})
+			_, err := h.door.authorize(tc.who(), []string{deskFamily, tc.verb})
 			if tc.admitted {
 				if err != nil {
 					t.Fatalf("%s %s: refused: %v", tc.name, tc.verb, err)
 				}
 				return
 			}
-			if _, refused := errors.AsType[*accessDeniedError](err); !refused {
+			if _, refused := errors.AsType[*admission.DeniedError](err); !refused {
 				t.Fatalf("%s %s: not an access refusal: %v", tc.name, tc.verb, err)
 			}
 		})
@@ -106,22 +110,23 @@ func TestOnlyAddSkipsTheDispatchReconcile(t *testing.T) {
 }
 
 func TestAnOperationNamedAsAHostVerbIsRefused(t *testing.T) {
-	clash := contracts.NewConnector(
+	clash := connector.New(
 		deskFamily,
-		[]contracts.ConnectorKind{{Name: "memory", Help: "desk.kind.memory"}},
-		func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) (*memoryRemote, error) {
+		[]connector.Kind{{Name: "memory", Help: "desk.kind.memory"}},
+		func(context.Context, connector.Config, connector.Secrets) (*memoryRemote, error) {
 			return &memoryRemote{}, nil
 		},
-		contracts.NewOperation(contracts.OperationSpec{
+		connector.NewOperation(connector.OperationSpec{
 			Resource: contracts.ResourceConnection, Name: verbList, Help: "desk.op.list", Effect: contracts.EffectRead,
-		}, func(_ context.Context, _ *memoryRemote, _ contracts.OperationCall) (contracts.OperationOutput, error) {
-			return contracts.OperationOutput{}, nil
+		}, func(_ context.Context, _ *memoryRemote, _ connector.OperationCall) (connector.OperationOutput, error) {
+			return connector.OperationOutput{}, nil
 		}),
 	)
 	store := state.NewState(t.TempDir() + "/state.json")
-	family, err := newConnectorFamily(clitext.NewMessages(), testLanguage(), store, nil, connectorService(t.TempDir(), store, clash))
+	wiring := connectorWiring{messages: clitext.NewMessages(), lang: testLanguage(), store: store}
+	commands, err := connectorcmd.New(wiring.commandNeeds(wiring.family(connectionview.Service(t.TempDir(), store, clash))))
 	if err == nil {
-		err = cli.NewRegistry(clitext.NewMessages()).Mount(contracts.Native(), family.commands.Node())
+		err = cli.NewRegistry(clitext.NewMessages()).Mount(command.Native(), commands.Node())
 	}
 	if err == nil || !strings.Contains(err.Error(), verbList) {
 		t.Errorf("mounting a family whose operation is named %q = %v, want a refusal naming it", verbList, err)
@@ -129,8 +134,8 @@ func TestAnOperationNamedAsAHostVerbIsRefused(t *testing.T) {
 }
 
 func TestAMountedConnectorPassesTheProductionKeyCheck(t *testing.T) {
-	bare := contracts.NewConnector(deskFamily, []contracts.ConnectorKind{{Name: "memory", Help: "desk.kind.memory"}},
-		func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) (*memoryRemote, error) {
+	bare := connector.New(deskFamily, []connector.Kind{{Name: "memory", Help: "desk.kind.memory"}},
+		func(context.Context, connector.Config, connector.Secrets) (*memoryRemote, error) {
 			return &memoryRemote{}, nil
 		})
 	reg := mountedConnectorRegistry(t, bare)
@@ -144,8 +149,8 @@ func TestAMountedConnectorPassesTheProductionKeyCheck(t *testing.T) {
 }
 
 func TestAMountedVerbWithoutFrenchTextIsRefused(t *testing.T) {
-	bare := contracts.NewConnector(deskFamily, []contracts.ConnectorKind{{Name: "memory", Help: "desk.kind.memory"}},
-		func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) (*memoryRemote, error) {
+	bare := connector.New(deskFamily, []connector.Kind{{Name: "memory", Help: "desk.kind.memory"}},
+		func(context.Context, connector.Config, connector.Secrets) (*memoryRemote, error) {
 			return &memoryRemote{}, nil
 		})
 	reg := mountedConnectorRegistry(t, bare)
@@ -172,7 +177,7 @@ func TestTheTitleOfAPutIsRequiredOnTheDirectAndTheProposedLeaf(t *testing.T) {
 	}
 }
 
-func mountedDeskSpecs(t *testing.T) []contracts.Spec {
+func mountedDeskSpecs(t *testing.T) []command.Spec {
 	t.Helper()
 	specs, err := mountedConnectorRegistry(t, deskOperations(&memoryRemote{})).Specs(i18n.English)
 	if err != nil {
@@ -181,7 +186,7 @@ func mountedDeskSpecs(t *testing.T) []contracts.Spec {
 	return specs
 }
 
-func deskTitleParam(specs []contracts.Spec, leaf string) (bool, bool) {
+func deskTitleParam(specs []command.Spec, leaf string) (bool, bool) {
 	for _, spec := range specs {
 		if len(spec.Path) != 2 || spec.Path[0] != deskFamily || spec.Path[1] != leaf {
 			continue

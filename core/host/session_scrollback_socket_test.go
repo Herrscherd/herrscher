@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/cli"
@@ -40,7 +41,7 @@ func TestSocketRequestInFrenchGetsTheRealScrollbackVerbInFrench(t *testing.T) {
 	if resp.Ok == nil {
 		t.Fatal("session scrollback over the socket returned no output")
 	}
-	var lines []contracts.ScrollbackLine
+	var lines []gateway.ScrollbackLine
 	if err := json.Unmarshal([]byte(*resp.Ok), &lines); err != nil {
 		t.Fatalf("session scrollback JSON: %v", err)
 	}

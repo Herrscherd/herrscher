@@ -3,41 +3,44 @@ package host
 import (
 	"context"
 	"log/slog"
-	"os"
 	"time"
 
-	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/daemonlink"
+	"github.com/Herrscherd/herrscher/core/health"
 	"github.com/Herrscherd/herrscher/core/internal/memory"
 	"github.com/Herrscherd/herrscher/core/internal/memory/recallfile"
-
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/memorylink"
 )
 
-// BuildFirstMemoryWithManifest builds the first registered memory plugin from its resolved config and returns it with its manifest. The caller closes the memory.
-func BuildFirstMemoryWithManifest(ctx context.Context, messages *clitext.Messages) (contracts.Memory, contracts.Manifest, error) {
-	memories := contracts.Default.Memories()
-	for idx := range memories {
-		plugin := memories[idx]
-		if plugin.Memory == nil {
-			continue
-		}
-		cfg, err := contracts.Resolve(plugin.Manifest.Config, os.Getenv)
-		if err != nil {
-			return nil, contracts.Manifest{}, messages.CausedFailure(i18n.English, err, clitext.MemoryWrap, nil)
-		}
-		mem, err := plugin.Memory(ctx, cfg)
-		if err != nil {
-			return nil, contracts.Manifest{}, messages.CausedFailure(i18n.English, err, clitext.MemoryWrap, nil)
-		}
-		return mem, plugin.Manifest, nil
+func (options Options) memorySource(messages *clitext.Messages) memorylink.Source {
+	switch {
+	case options.sessionSocket != "":
+		return memorylink.Refuse(&daemonlink.NotRunningError{Socket: options.sessionSocket})
+	case options.RemoteMemory != nil:
+		return options.RemoteMemory
 	}
-	return nil, contracts.Manifest{}, errNoMemoryPlugin
+	return memorylink.NewLocal(messages)
 }
 
-func buildFirstMemory(ctx context.Context, messages *clitext.Messages) (contracts.Memory, error) {
-	m, _, err := BuildFirstMemoryWithManifest(ctx, messages)
-	return m, err
+func (options Options) releaseRemoteMemory() {
+	if options.RemoteMemory != nil {
+		obs.CloseRead(options.RemoteMemory)
+	}
+}
+
+func (options Options) askedRemoteMemory() func(ctx context.Context) health.RemoteMemory {
+	if options.RemoteMemory == nil {
+		return nil
+	}
+	return func(ctx context.Context) health.RemoteMemory {
+		return remoteMemoryHealth(options.RemoteMemory.Serving(ctx))
+	}
+}
+
+func remoteMemoryHealth(serving memorylink.Serving) health.RemoteMemory {
+	return health.RemoteMemory{Instance: serving.Instance, Addr: serving.Addr, Reason: (*health.Reason)(serving.Reason)}
 }
 
 func openMemoryRecalls(statePath string, log *slog.Logger) *memory.Recalls {

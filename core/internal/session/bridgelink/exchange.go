@@ -26,8 +26,9 @@ type Call struct {
 
 // Exchange sends a request and reads its answers until the last one, a failure or the end of ctx.
 func (l *Link) Exchange(ctx context.Context, call Call) error {
-	opened := l.calls.begin(call.Request.Who)
-	defer l.calls.end(call.Request.Who)
+	callID := CallIDOf(call.Request.Body)
+	opened := l.calls.begin(callID)
+	defer l.calls.end(callID)
 	if call.Timeout > 0 {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeoutCause(ctx, call.Timeout, call.TimeoutCause)

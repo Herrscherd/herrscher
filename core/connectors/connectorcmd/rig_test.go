@@ -4,9 +4,8 @@ import (
 	"context"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -20,9 +19,9 @@ func (operatorAlone) Caller(authz.Principal) (connectors.Caller, error) {
 
 func (operatorAlone) Incarnation(string) string { return "" }
 
-func needsOf(t *testing.T, lang i18n.Language, connector *contracts.Connector) Needs {
+func needsOf(t *testing.T, lang i18n.Language, conn *connector.Connector) Needs {
 	t.Helper()
-	service := connectors.NewService(connectors.Open(t.TempDir(), connector.Family()), connector)
+	service := connectors.NewService(connectors.Open(t.TempDir(), conn.Family()), conn)
 	return Needs{
 		Service:    service,
 		Retirement: connectors.NewRetirement(service, connectors.NewReminders(), func(string) {}),
@@ -42,7 +41,7 @@ func commandsFrom(t *testing.T, needs Needs) *Commands {
 	return commands
 }
 
-func commandsOf(t *testing.T, lang i18n.Language, connector *contracts.Connector) *Commands {
+func commandsOf(t *testing.T, lang i18n.Language, conn *connector.Connector) *Commands {
 	t.Helper()
-	return commandsFrom(t, needsOf(t, lang, connector))
+	return commandsFrom(t, needsOf(t, lang, conn))
 }

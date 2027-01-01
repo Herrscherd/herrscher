@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/memory"
 )
 
 func TestAnUnreadableStateFailsClosedOnGovernance(t *testing.T) {
@@ -22,9 +22,9 @@ func TestAnUnreadableStateFailsClosedOnGovernance(t *testing.T) {
 }
 
 func TestResolverPicksAKnownProjectAndEnsuresItsRoot(t *testing.T) {
-	m := &recordingMem{known: []contracts.Node{
-		{Key: "projects/herrscher", Kind: contracts.KindProject},
-		{Key: "projects/neublox", Kind: contracts.KindProject},
+	m := &recordingMem{known: []memory.Node{
+		{Key: "projects/herrscher", Kind: memory.KindProject},
+		{Key: "projects/neublox", Kind: memory.KindProject},
 	}}
 	r := vaultScopeResolver{mem: m, log: slog.Default()}
 
@@ -37,7 +37,7 @@ func TestResolverPicksAKnownProjectAndEnsuresItsRoot(t *testing.T) {
 }
 
 func TestResolverIsSilentWhenThePromptNamesNothingKnown(t *testing.T) {
-	m := &recordingMem{known: []contracts.Node{{Key: "projects/herrscher", Kind: contracts.KindProject}}}
+	m := &recordingMem{known: []memory.Node{{Key: "projects/herrscher", Kind: memory.KindProject}}}
 	r := vaultScopeResolver{mem: m, log: slog.Default()}
 
 	if got := r.Resolve(context.Background(), "on continue"); got != "" {

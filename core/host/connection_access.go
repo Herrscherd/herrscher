@@ -5,14 +5,11 @@ import (
 	"crypto/rand"
 	"errors"
 	"slices"
-	"strings"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvalprompt"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
@@ -20,13 +17,12 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/accessview"
+	"github.com/Herrscherd/herrscher/core/internal/state/connectionview"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
 
-const (
-	accessPickPrefix = "herrscher-access:"
-	accessTool       = "access"
-)
+const accessTool = "access"
 
 var errAccessSessionScope = localized.NewSentinel(clitext.HostFaultAccessSession, "herrscher: --session does not apply to an access question: answer it with allow, allow --always or deny")
 
@@ -34,9 +30,9 @@ func newConnectionAccess(messages *clitext.Messages, store *state.State, directo
 	return connection.NewAccess(connection.AccessNeeds{
 		Messages:  messages,
 		Directory: directory,
-		Rights:    connectionRights(store),
+		Rights:    connectionview.Rights(store),
 		Ledger:    store,
-		Leases:    &sessions.relay,
+		Leases:    sessions.relay,
 		Desk:      accessDesk{store: store, sessions: sessions, activeAt: activeAt},
 		Clock:     clock,
 		NewID:     rand.Text,
@@ -72,7 +68,7 @@ func (d accessDesk) Show(ctx context.Context, question *connection.Question) {
 
 func (d accessDesk) Close(question *connection.Question, answer connection.Answer) {
 	if driver := d.sessions.Asking(question.Session); driver != nil {
-		prompterOf(driver).Publish(contracts.Event{T: eventwire.EventApprovalAnswered, Value: question.ID, Text: answer.String()})
+		prompterOf(driver).Publish(contracts.Event{Body: contracts.ApprovalAnsweredEvent{ID: question.ID, Outcome: contracts.ApprovalOutcome(answer.String())}})
 	}
 }
 
@@ -81,37 +77,18 @@ func askAccess(ctx context.Context, session *live.Session, question *connection.
 	hint := session.Tongue.Text(clitext.ApprovalHint, map[string]any{clitext.ParamCommand: "approve allow|deny " + question.ID, "Help": "approve --help"})
 	prompter := prompterOf(session)
 	prompter.Publish(
-		contracts.Event{T: eventwire.EventApproval, Value: question.ID, Text: approvalview.DeadlineText(question.Expires)},
-		contracts.Event{T: eventwire.EventApprovalSubject, Value: question.ID, Text: accessSubject(question)},
+		contracts.Event{Body: contracts.ApprovalEvent{ID: question.ID, Deadline: approvalview.DeadlineText(question.Expires)}},
+		contracts.Event{Body: contracts.ApprovalSubjectEvent{ID: question.ID, Subject: accessSubject(question)}},
 	)
-	prompter.Ask(ctx, approvalprompt.Question{Prompt: prompt, Hint: hint, Choices: accessChoices(question.ID)})
+	prompter.Ask(ctx, approvalprompt.Question{Prompt: prompt, Hint: hint, Choices: connection.Choices(question.ID)})
 }
 
 func accessSubject(question *connection.Question) string {
 	return question.Connection + " " + question.Person
 }
 
-func accessChoices(questionID string) []contracts.Choice {
-	answers := connection.Answers()
-	choices := make([]contracts.Choice, 0, len(answers))
-	for _, answer := range answers {
-		choices = append(choices, contracts.Choice{Label: answer.String(), Value: accessPickPrefix + questionID + ":" + answer.String()})
-	}
-	return choices
-}
-
-func parseAccessPick(value string) (string, connection.Answer, bool) {
-	rest, prefixed := strings.CutPrefix(value, accessPickPrefix)
-	questionID, word, ok := strings.Cut(rest, ":")
-	if !prefixed || !ok {
-		return "", 0, false
-	}
-	answer, known := connection.AnswerNamed(word)
-	return questionID, answer, known
-}
-
 func answerAccessPick(ctx context.Context, access *connection.Access, value string) error {
-	questionID, answer, ok := parseAccessPick(value)
+	questionID, answer, ok := connection.ParsePick(value)
 	if !ok {
 		return live.ErrNoPendingChoice
 	}
@@ -148,33 +125,25 @@ func accessAnswerOf(scope approvaldesk.Scope) (connection.Answer, error) {
 	return 0, errAccessSessionScope
 }
 
-func (h *hub) answersAccessQuestion(path []string, input contracts.Input) bool {
-	questionID, answers := h.accessAnswerTarget(path, input)
-	return answers && h.accessAsked(questionID)
+type connectionQuestions struct {
+	asked func(questionID string) bool
 }
 
-func (h *hub) answeringLeaf(path []string) (contracts.Facts, bool) {
-	facts, mounted := h.reg.Index().Mounted(path)
-	return facts, mounted && facts.Answers
+func (q connectionQuestions) Asked(questionID string) bool {
+	return q.asked != nil && q.asked(questionID)
 }
 
-func (h *hub) accessAnswerTarget(path []string, input contracts.Input) (string, bool) {
-	facts, answers := h.answeringLeaf(path)
-	switch {
-	case !answers:
-		return "", false
-	case declaresParam(facts, "value"):
-		questionID, _, ok := parseAccessPick(input.Get("value"))
-		return questionID, ok
-	case declaresParam(facts, "always"):
-		questionID, _, err := approvecmd.AllowOperands(input)
-		return questionID, err == nil
-	}
-	return cli.FirstOperand(input.Get("id"), input.Rest), true
+func (connectionQuestions) IsPick(value string) bool {
+	return connection.IsPick(value)
+}
+
+func (connectionQuestions) Picked(value string) (string, bool) {
+	questionID, _, ok := connection.ParsePick(value)
+	return questionID, ok
 }
 
 func accessPending(ctx context.Context, store *state.State, access *connection.Access, now time.Time) []approvecmd.Pending {
-	questions := access.Pending(ctx, func(session string) bool { return listedForCaller(ctx, store, session) })
+	questions := access.Pending(ctx, func(session string) bool { return accessview.Of(store).Listed(ctx, session) })
 	entries := make([]approvecmd.Pending, 0, len(questions))
 	for _, question := range questions {
 		entries = append(entries, approvecmd.Pending{ID: question.ID, Session: question.Session, Tool: accessTool, Subject: accessSubject(question), Deadline: question.Expires, Age: now.Sub(question.Asked)})

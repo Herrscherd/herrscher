@@ -5,7 +5,6 @@
 package outbox
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -14,12 +13,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/protocol"
 )
-
-// EventFiles is the event type of the frame that carries the vetted files of a turn
-// from the bridge to the host. The frame is sent before the terminal reply.
-const EventFiles = protocol.EventOutboundFiles
 
 // MaxFiles is the most files one turn sends. A file past it is refused.
 const MaxFiles = 10
@@ -54,14 +48,6 @@ var ErrTooMany = errors.New("turn sends too many files")
 // errors.Is.
 var ErrBadSession = errors.New("session name cannot name an outbox directory")
 
-// Frame is the vetted outcome of one turn: the directory the files live in, the
-// files a gateway sends, and the names of the files that were refused.
-type Frame struct {
-	Dir     string                   `json:"dir"`
-	Files   []contracts.OutboundFile `json:"files,omitempty"`
-	Refused []string                 `json:"refused,omitempty"`
-}
-
 // Refusal is one file the bridge did not hand to the host, with its cause.
 type Refusal struct {
 	Name  string
@@ -78,41 +64,13 @@ func Root(statePath string) (string, error) {
 	return root, nil
 }
 
-// Encode returns the wire form of a frame, carried in the value of its event.
-func Encode(frame Frame) (string, error) {
-	data, err := json.Marshal(frame)
-	if err != nil {
-		return "", fmt.Errorf("encode outbound frame: %w", err)
-	}
-	return string(data), nil
-}
-
-// WireValue returns the value of the frame as the events socket carries it: the names
-// and content types of the files and the names of the refused ones. The directory and
-// the paths stay with the daemon.
-func WireValue(value string) (string, error) {
-	frame, err := Decode(value)
-	if err != nil {
-		return "", err
-	}
-	wire := protocol.OutboundFrame{Refused: frame.Refused}
+// Public returns the event a turn's vetted files are published with: the names and content types of the files, and the names of the refused ones. The directory and the paths stay with the daemon.
+func Public(frame contracts.TurnFilesEvent) contracts.OutboundFilesEvent {
+	event := contracts.OutboundFilesEvent{Refused: frame.Refused}
 	for _, file := range frame.Files {
-		wire.Files = append(wire.Files, protocol.OutboundFile{Name: file.Name, ContentType: file.ContentType})
+		event.Files = append(event.Files, contracts.EventOutboundFile{Name: file.Name, ContentType: file.ContentType})
 	}
-	encoded, err := json.Marshal(wire)
-	if err != nil {
-		return "", fmt.Errorf("encode outbound frame for the wire: %w", err)
-	}
-	return string(encoded), nil
-}
-
-// Decode reads the frame carried in the value of its event.
-func Decode(value string) (Frame, error) {
-	var frame Frame
-	if err := json.Unmarshal([]byte(value), &frame); err != nil {
-		return Frame{}, fmt.Errorf("decode outbound frame: %w", err)
-	}
-	return frame, nil
+	return event
 }
 
 // NewTurnDir creates a private directory for one turn of session under root, and

@@ -9,6 +9,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	contractsmemory "github.com/Herrscherd/herrscher-contracts/memory"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/memory"
@@ -23,22 +24,22 @@ var (
 const ledgerPath = "/state/memory-recalls.json"
 
 type plainMemory struct {
-	found    []contracts.Node
-	recorded []contracts.Node
-	query    contracts.Query
+	found    []contractsmemory.Node
+	recorded []contractsmemory.Node
+	query    contractsmemory.Query
 	unlinked [2]string
 }
 
-func (*plainMemory) Recall(context.Context, string, int) (contracts.Subgraph, error) {
-	return contracts.Subgraph{}, nil
+func (*plainMemory) Recall(context.Context, string, int) (contractsmemory.Subgraph, error) {
+	return contractsmemory.Subgraph{}, nil
 }
 
-func (m *plainMemory) Record(_ context.Context, node contracts.Node) error {
+func (m *plainMemory) Record(_ context.Context, node contractsmemory.Node) error {
 	m.recorded = append(m.recorded, node)
 	return nil
 }
 
-func (m *plainMemory) Search(_ context.Context, query contracts.Query) ([]contracts.Node, error) {
+func (m *plainMemory) Search(_ context.Context, query contractsmemory.Query) ([]contractsmemory.Node, error) {
 	m.query = query
 	return m.found, nil
 }
@@ -55,11 +56,13 @@ func (*plainMemory) Close() error { return nil }
 type fullMemory struct {
 	plainMemory
 
-	place   contracts.Location
+	place   contractsmemory.Location
 	deleted string
 }
 
-func (m *fullMemory) Locate(context.Context, string) (contracts.Location, error) { return m.place, nil }
+func (m *fullMemory) Locate(context.Context, string) (contractsmemory.Location, error) {
+	return m.place, nil
+}
 
 func (m *fullMemory) Delete(_ context.Context, key string) error {
 	m.deleted = key
@@ -93,14 +96,14 @@ type rig struct {
 	lang     i18n.Language
 }
 
-func newRig(t *testing.T, held contracts.Memory, change ...func(*memorycmd.Needs)) *rig {
+func newRig(t *testing.T, held contractsmemory.Memory, change ...func(*memorycmd.Needs)) *rig {
 	t.Helper()
 	built := &rig{registry: cli.NewRegistry(clitext.NewMessages()), ledger: &heldLedger{}, lang: i18n.English}
 	open := func(context.Context) error { return nil }
 	needs := memorycmd.Needs{
 		Messages: clitext.NewMessages(),
 		Language: func() i18n.Language { return built.lang },
-		Lend: func(_ context.Context, use func(contracts.Memory) (contracts.Result, error)) (contracts.Result, error) {
+		Lend: func(_ context.Context, use func(contractsmemory.Memory) (contracts.Result, error)) (contracts.Result, error) {
 			built.lent++
 			return use(held)
 		},

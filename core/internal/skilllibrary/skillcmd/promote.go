@@ -6,14 +6,16 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/memory"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/skilllibrary"
 )
 
-func (c commands) promote(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) promote(ctx context.Context, input command.Input) (contracts.Result, error) {
 	key := cli.FirstOperand("", input.Rest)
 	if key == "" {
 		return contracts.Result{}, c.failure(nil, clitext.HostFaultSkillKeyMissing, nil)
@@ -26,7 +28,7 @@ func (c commands) promote(ctx context.Context, input contracts.Input) (contracts
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	return c.Lend(ctx, func(held contracts.Memory) (contracts.Result, error) {
+	return c.Lend(ctx, func(held memory.Memory) (contracts.Result, error) {
 		learned, err := held.Recall(ctx, key, 0)
 		if err != nil {
 			return contracts.Result{}, c.unknownKey(actor, key, err)

@@ -16,11 +16,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/zalando/go-keyring"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
-
-	"github.com/zalando/go-keyring"
 )
 
 const (
@@ -96,8 +97,8 @@ func newFakeOAuthProvider(t *testing.T) *fakeOAuthProvider {
 	return provider
 }
 
-func (p *fakeOAuthProvider) endpoint() contracts.OAuthEndpoint {
-	return contracts.OAuthEndpoint{
+func (p *fakeOAuthProvider) endpoint() connector.OAuthEndpoint {
+	return connector.OAuthEndpoint{
 		AuthURL:       p.server.URL + "/authorize",
 		TokenURL:      p.server.URL + "/token",
 		ClientID:      oauthClient,
@@ -219,11 +220,11 @@ func oauthService(t *testing.T, provider *fakeOAuthProvider) (*connectorstest.Fa
 	return oauthServiceWith(t, provider, provider.endpoint())
 }
 
-func oauthServiceWith(t *testing.T, provider *fakeOAuthProvider, endpoint contracts.OAuthEndpoint) (*connectorstest.Fake, Service, *memoryTokens) {
+func oauthServiceWith(t *testing.T, provider *fakeOAuthProvider, endpoint connector.OAuthEndpoint) (*connectorstest.Fake, Service, *memoryTokens) {
 	t.Helper()
 	fake := connectorstest.New(t, testFamily)
 	fake.UseOAuth(endpoint)
-	fake.UseSignInPages(contracts.ConnectorPages{}, "forge.example.test")
+	fake.UseSignInPages(connector.Pages{}, "forge.example.test")
 	store := newMemoryTokens()
 	catalog := Open(filepath.Join(t.TempDir(), "drives"), testFamily)
 	service := NewService(catalog, fake.Connector()).WithTokenStore(store).WithOAuthClient(provider.server.Client())
@@ -412,11 +413,11 @@ func TestPluginCannotReplaceTheAccessToken(t *testing.T) {
 	connectOAuthInstance(t, provider, service)
 
 	secrets := oauthSecrets{inner: instanceSecrets{catalog: service.catalog, name: testInstance}, slot: service.tokenSlot(testInstance)}
-	secret, err := contracts.NewConnectorSecret("replaced")
+	secret, err := connector.NewSecret("replaced")
 	if err != nil {
-		t.Fatalf("NewConnectorSecret: %v", err)
+		t.Fatalf("connector.NewSecret: %v", err)
 	}
-	if err := secrets.Replace(t.Context(), contracts.ConnectorAccessToken, secret); !errors.Is(err, contracts.ErrUndeclaredSecret) {
+	if err := secrets.Replace(t.Context(), connector.AccessToken, secret); !errors.Is(err, connector.ErrUndeclaredSecret) {
 		t.Fatalf("Replace = %v, want ErrUndeclaredSecret", err)
 	}
 }
@@ -776,7 +777,7 @@ func TestAFailedForgetAfterTheTokensAsksToRemoveAgain(t *testing.T) {
 
 const testClientIDSetting = "client_id"
 
-func clientIDSettingEndpoint(provider *fakeOAuthProvider) contracts.OAuthEndpoint {
+func clientIDSettingEndpoint(provider *fakeOAuthProvider) connector.OAuthEndpoint {
 	endpoint := provider.endpoint()
 	endpoint.ClientID = ""
 	endpoint.ClientIDSetting = testClientIDSetting

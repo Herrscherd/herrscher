@@ -3,22 +3,24 @@
 package mcp
 
 import (
-	"errors"
 	"regexp"
 	"slices"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 // ErrServerExists reports an add of an MCP server name that is already registered.
-var ErrServerExists = errors.New("the MCP server is already registered")
+var ErrServerExists = localized.NewSentinel(clitext.StateFaultMCPServerExists, "the MCP server is already registered")
 
 // ErrUnknownServer reports a command on an MCP server that is not registered.
-var ErrUnknownServer = errors.New("no such MCP server")
+var ErrUnknownServer = localized.NewSentinel(clitext.StateFaultUnknownMCPServer, "no such MCP server")
 
 // ErrInvalidTool reports a tool name that cannot name a tool of an MCP server.
-var ErrInvalidTool = errors.New("invalid MCP tool name")
+var ErrInvalidTool = localized.NewSentinel(clitext.StateFaultInvalidMCPTool, "invalid MCP tool name")
 
 // ErrInvalidToolRule reports a rule word that names no MCP tool rule.
-var ErrInvalidToolRule = errors.New("invalid MCP tool rule")
+var ErrInvalidToolRule = localized.NewSentinel(clitext.StateFaultInvalidMCPToolRule, "invalid MCP tool rule")
 
 // ToolRule is what herrscher does with one tool of an MCP server: run it without asking, ask first, or refuse it before it runs.
 type ToolRule string

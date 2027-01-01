@@ -19,6 +19,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/connectionview"
 )
 
 const listControlConnection = "conn-ana"
@@ -56,13 +57,13 @@ func newListControlFixture(t *testing.T, toolPerson string) listControlFixture {
 func newListControlFixtureFor(t *testing.T, waiting approval.Request) listControlFixture {
 	t.Helper()
 	store := listControlState(t)
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessions := idleTable()
 	approvals := testApprovals(t, servedTo(sessions), named("beta"))
 	askAndWait(t, approvals, "beta", waiting)
 	access := connection.NewAccess(connection.AccessNeeds{
 		Messages:  clitext.NewMessages(),
 		Directory: connectionTestCatalog(t).over(store),
-		Rights:    connectionRights(store),
+		Rights:    connectionview.Rights(store),
 		Ledger:    store,
 		Leases:    &relay.Hub{},
 		Desk:      deskAt("beta"),
@@ -103,7 +104,7 @@ func (f listControlFixture) sessionsWhere(ctx context.Context, t *testing.T, too
 }
 
 func holderCtx(principal authz.Principal, holder authz.Holder) context.Context {
-	return withCallerHolder(withPrincipal(principal), holder)
+	return authz.WithHolder(withPrincipal(principal), holder)
 }
 
 func TestApproveListShowsAnOperatorOnlyTheApprovalItCanAllow(t *testing.T) {

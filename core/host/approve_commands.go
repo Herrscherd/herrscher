@@ -2,12 +2,12 @@ package host
 
 import (
 	"context"
-	"fmt"
 	"time"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/agent/provision"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
@@ -15,8 +15,14 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/approval/consent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
+	"github.com/Herrscherd/herrscher/core/internal/session/roster"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/accessview"
+	"github.com/Herrscherd/herrscher/core/internal/state/postureview"
+	"github.com/Herrscherd/herrscher/core/scope"
 )
+
+const verbApproveRule = approvecmd.FamilyName + " rule"
 
 type hookWriter func(ctx context.Context, session string) string
 
@@ -31,14 +37,14 @@ func mountApproveFamily(reg *cli.Registry, messages *clitext.Messages, lang lang
 		Questions: accessQuestions{store: hostState, access: access},
 		Sessions:  approvedSessions{store: hostState, gates: ungatedBackend, sessions: sessions, operator: lang, hook: hook},
 		Answerer: func(ctx context.Context) approval.Answerer {
-			return approval.Answerer{Holder: callerHolder(ctx), Person: personOf(hostState, authz.PrincipalFrom(ctx))}
+			return approval.Answerer{Holder: authz.HolderFrom(ctx), Person: accessview.Of(hostState).Acting(authz.PrincipalFrom(ctx))}
 		},
 		Ask: func(ctx context.Context, session string, request approval.Request) (approval.Decision, string) {
 			return asked.DecideWithin(ctx, consent.HookBound, session, request)
 		},
 		RatesRisk:      newRiskRater(messages).Configured,
-		LearnedSkills:  learnedSkillsEnvironment,
-		UnknownSession: func(session string) error { return &NotFoundError{Kind: kindSession, Name: session} },
+		LearnedSkills:  scope.LearnedSkillsVariable,
+		UnknownSession: func(session string) error { return &roster.NotFoundError{Name: session} },
 		Resume:         sessions.resumeParkedTurns,
 		Now:            time.Now,
 		Log:            hostState.Log(),
@@ -56,8 +62,8 @@ func (q accessQuestions) Asked(id string) bool {
 	return q.access.Asked(id)
 }
 
-func (q accessQuestions) Answer(ctx context.Context, id string, scope approvaldesk.Scope) error {
-	return answerAccessFromApprove(ctx, q.access, id, scope)
+func (q accessQuestions) Answer(ctx context.Context, id string, reach approvaldesk.Scope) error {
+	return answerAccessFromApprove(ctx, q.access, id, reach)
 }
 
 func (q accessQuestions) Pending(ctx context.Context, now time.Time) []approvecmd.Pending {
@@ -73,18 +79,18 @@ type approvedSessions struct {
 }
 
 func (s approvedSessions) Authenticated(session, token string) bool {
-	return s.sessions.tokenMatches(session, token)
+	return s.sessions.tokens.Matches(session, token)
 }
 
 func (s approvedSessions) Listed(ctx context.Context, session string) bool {
-	return listedForCaller(ctx, s.store, session)
+	return accessview.Of(s.store).Listed(ctx, session)
 }
 
 func (s approvedSessions) CheckReach(caller, session string) error {
-	if inSubtreeOf(s.store, caller, session) {
+	if accessview.Of(s.store).InSubtree(caller, session) {
 		return nil
 	}
-	return &accessDeniedError{Reason: fmt.Sprintf("herrscher: `approve rule` names session %q, and you are session %q. A session reaches itself and the sessions it delegated, nothing else.", session, caller)}
+	return &admission.DeniedError{Refusal: authz.Refusal{Kind: authz.RefusalOtherSession, Verb: verbApproveRule, Session: session, OwnSession: caller}}
 }
 
 func (s approvedSessions) Language(session string) i18n.Language {
@@ -92,14 +98,7 @@ func (s approvedSessions) Language(session string) i18n.Language {
 }
 
 func (s approvedSessions) SetMode(session, mode string) error {
-	sess, err := sessionTakingMode(s.store, session, mode)
-	if err != nil {
-		return err
-	}
-	if err := s.gates.CheckSession(session, sess.Vendor, mode); err != nil {
-		return err
-	}
-	return s.store.SetSessionApprovals(session, mode)
+	return postureview.Modes{Store: s.store, Gates: s.gates}.SetSession(session, mode)
 }
 
 func (s approvedSessions) Refreshed(ctx context.Context, session string) string {

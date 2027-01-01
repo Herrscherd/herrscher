@@ -10,18 +10,20 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/lifecycle"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
 
 func closeTestRegistry(t *testing.T, closeFn func(name string) error) *cli.Registry {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
-	closeLeaf := contracts.Leaf(mustName(t, "close"), contracts.EffectWrite, func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
+	closeLeaf := command.Leaf(mustName(t, "close"), contracts.EffectWrite, func(ctx context.Context, in command.Input) (contracts.Result, error) {
 		name, _ := in.Lookup(paramName)
 		return contracts.Result{}, lifecycle.GuardClose(ctx, name, func() error { return closeFn(name) })
 	}).Param(paramName, clitext.CmdParamSessionName, true).Param("force", clitext.CmdParamSessionCloseForce, false).Help(clitext.CmdParamHealthDeep)
@@ -31,14 +33,12 @@ func closeTestRegistry(t *testing.T, closeFn func(name string) error) *cli.Regis
 
 func closeTestHub(t *testing.T, st *state.State, closeFn func(name string) error, starts *[]string) *hub {
 	t.Helper()
-	h := newHub(st, nil, nil, t.TempDir(), closeTestRegistry(t, closeFn), nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow)
-	h.runtime = isolatedRuntimeDir(t)
-	h.startBridge = func(sess state.Session, _ time.Duration) error {
-		*starts = append(*starts, sess.Name)
+	bridges := &stubBridges{start: func(session supervisor.Session, _ time.Duration) error {
+		*starts = append(*starts, session.Name)
 		return nil
-	}
-	h.stopBridge = func(string) error { return nil }
-	t.Cleanup(h.stopLive)
+	}}
+	h := newHub(hubNeeds{store: st, bridges: bridges, partDir: t.TempDir(), reg: closeTestRegistry(t, closeFn), approvals: testApprovals(t), sessions: idleTable(), writes: config.PluginWritesAllow, runtime: isolatedRuntimeDir(t)})
+	t.Cleanup(h.presence.StopLive)
 	return h
 }
 
@@ -87,12 +87,12 @@ func TestAClosePersistFailureKeepsTheBridgeDownThroughReconcile(t *testing.T) {
 	if _, err := h.Close(t.Context(), "kept", false); !errors.Is(err, lifecycle.ErrCloseUnsaved) {
 		t.Fatalf("Close = %v, want ErrSessionCloseUnsaved", err)
 	}
-	h.reconcile(t.Context())
+	h.presence.Reconcile(t.Context())
 
 	if len(starts) != 0 {
 		t.Fatalf("the bridge of %v was started although its close was not saved", starts)
 	}
-	if h.isLive("kept") {
+	if isServed(t, h, "kept") {
 		t.Fatal("the session whose close was not saved came live again")
 	}
 	if _, ok := st.FindSession("kept"); !ok {
@@ -130,7 +130,7 @@ func TestAfterARestartAnUnsavedCloseSessionIsStartedAgain(t *testing.T) {
 		t.Error("a close ran on the restarted daemon")
 		return nil
 	}, &restartStarts)
-	restarted.reconcile(t.Context())
+	restarted.presence.Reconcile(t.Context())
 
 	if len(restartStarts) != 1 || restartStarts[0] != "kept" {
 		t.Fatalf("restarted starts = %v, want the listed session started again", restartStarts)

@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
-
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/eventjournal"
 	"github.com/Herrscherd/herrscher/core/internal/eventsocket"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
@@ -23,7 +23,7 @@ func TestDecodeEventReadsSessionAndSeqApartFromTheEvent(t *testing.T) {
 	if err != nil {
 		t.Fatalf("decodeEvent: %v", err)
 	}
-	if event.Session != "api" || event.Seq != 7 || event.Text != "hi" {
+	if event.Session != "api" || event.Seq != 7 || textOf(event) != "hi" {
 		t.Fatalf("event = %+v, want session api, seq 7, text hi", event)
 	}
 }
@@ -41,7 +41,7 @@ func TestDecodeEventReadsTheFramesTheDaemonWrites(t *testing.T) {
 	events := eventsocket.New(eventjournal.New(time.Now()), time.Now)
 	defer events.Close()
 	events.Attach(daemon, func() {})
-	events.Publish("s1", contracts.Event{T: eventwire.EventChunk, Text: "hi"})
+	events.Publish("s1", contracts.Event{Body: contracts.ChunkEvent{Text: "hi"}})
 	line, err := bufio.NewReader(client).ReadBytes('\n')
 	if err != nil {
 		t.Fatal(err)
@@ -50,7 +50,7 @@ func TestDecodeEventReadsTheFramesTheDaemonWrites(t *testing.T) {
 	if err != nil {
 		t.Fatalf("decode a frame of this version: %v", err)
 	}
-	if event.Session != "s1" || event.T != eventwire.EventChunk || event.Text != "hi" {
+	if event.Session != "s1" || event.Body.Type() != contracts.EventChunk || textOf(event) != "hi" {
 		t.Fatalf("decoded %+v", event)
 	}
 }
@@ -65,4 +65,9 @@ func TestDecodeEventRefusesAnotherProtocolVersion(t *testing.T) {
 			t.Errorf("%s: err = %v, want errEventProtocolMismatch", name, err)
 		}
 	}
+}
+
+func textOf(event Event) string {
+	chunk := eventview.BodyAs[contracts.ChunkEvent](event.Body)
+	return chunk.Text
 }

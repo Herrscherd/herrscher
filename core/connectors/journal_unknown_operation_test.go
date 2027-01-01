@@ -6,14 +6,14 @@ import (
 	"strings"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 )
 
 func TestAnUndeclaredOperationIsJournaledWithItsCodeAndNotItsName(t *testing.T) {
 	const forged = "ls\nforged line"
 	_, service := fakeService(t, keyedInstance("r2"))
 	_, err := service.Run(t.Context(), Operator(), Request{Operation: forged, Target: "r2"})
-	if !errors.Is(err, contracts.ErrUnknownOperation) {
+	if !errors.Is(err, connector.ErrUnknownOperation) {
 		t.Fatalf("Run err = %v, want the unknown operation", err)
 	}
 	log, err := service.Log(Filter{}, 0)

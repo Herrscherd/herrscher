@@ -9,11 +9,11 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/internal/approval/consent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
 
 func daemonHandoffHub(t *testing.T, withDesk bool) *hub {
@@ -51,7 +51,7 @@ func daemonHandoffHub(t *testing.T, withDesk bool) *hub {
 	})
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessionTab := idleTable()
 	approvalTab := testApprovals(t, servedTo(sessionTab))
 	partDir := t.TempDir()
 	statePath := filepath.Join(partDir, "state.json")
@@ -59,17 +59,12 @@ func daemonHandoffHub(t *testing.T, withDesk bool) *hub {
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "orchestrator", ChannelID: "channel", Agent: "orchestrator"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
-	reg, _, err := buildTestRegistry(ctx, Options{Runtime: testRuntime(t), StatePath: statePath}, st, sup, nil, approvalTab, sessionTab)
-	if err != nil {
-		t.Fatal(err)
-	}
-	h := newHub(st, sup, nil, partDir, reg, nil, approvalTab, sessionTab, config.PluginWritesAllow)
-	h.runtime = isolatedRuntimeDir(t)
+	sup := idleSupervisor(ctx, t)
+	var asked *consent.Broker
 	if withDesk {
-		h.asked = consentOver(st, approvalTab)
+		asked = consentOver(st, approvalTab)
 	}
-	return h
+	return servedTestHub(ctx, t, Options{Runtime: testRuntime(t), StatePath: statePath}, hubNeeds{store: st, bridges: sup, partDir: partDir, approvals: approvalTab, sessions: sessionTab, writes: config.PluginWritesAllow, runtime: isolatedRuntimeDir(t), asked: asked})
 }
 
 func daemonHandoffArgs() []string {
@@ -80,7 +75,7 @@ func TestDaemonHandoffBriefRunsWithTheDaemonsApprovalAsker(t *testing.T) {
 	h := daemonHandoffHub(t, true)
 	failure := errors.New("stop after the backend was built")
 	seen := make(chan bool, 1)
-	h.seedBackend = func(ctx context.Context, _ state.Session) (contracts.Backend, error) {
+	h.seeds.backend = func(ctx context.Context, _ state.Session) (backend.Backend, error) {
 		_, ok := contracts.ApprovalAskerFrom(ctx)
 		seen <- ok
 		return nil, failure
@@ -101,7 +96,7 @@ func TestDaemonHandoffBriefRunsWithTheDaemonsApprovalAsker(t *testing.T) {
 func TestDaemonHandoffWithoutADeskFailsBeforeItsBackendIsBuilt(t *testing.T) {
 	h := daemonHandoffHub(t, false)
 	built := false
-	h.seedBackend = func(context.Context, state.Session) (contracts.Backend, error) {
+	h.seeds.backend = func(context.Context, state.Session) (backend.Backend, error) {
 		built = true
 		return nil, errors.New("stop")
 	}

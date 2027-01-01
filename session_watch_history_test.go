@@ -9,11 +9,11 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/daemonlink"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/sessionturns"
 )
@@ -77,10 +77,10 @@ func TestReplayShowsASettledTurnOnceAndDropsItsLiveEvents(t *testing.T) {
 	turns := []sessionturns.Turn{{TurnID: "t1", Prompt: "replayed-prompt", Reply: "replayed-reply", Finished: true}}
 	out := replayOutput(
 		t, false, turns,
-		turnEvent(1, "t1", contracts.Event{T: eventwire.EventHuman, Who: "tester", Text: "replayed-prompt"}),
-		turnEvent(2, "t1", contracts.Event{T: eventwire.EventChunk, Text: "live-part"}),
-		turnEvent(3, "t1", contracts.Event{T: eventwire.EventReply, Text: "replayed-reply", Done: true}),
-		turnEvent(4, "t2", contracts.Event{T: eventwire.EventChunk, Text: "next-turn"}),
+		turnEvent(1, "t1", contracts.Event{Body: contracts.HumanEvent{Who: "tester", Text: "replayed-prompt"}}),
+		turnEvent(2, "t1", contracts.Event{Body: contracts.ChunkEvent{Text: "live-part"}}),
+		turnEvent(3, "t1", contracts.Event{Body: contracts.ReplyEvent{Text: "replayed-reply"}}),
+		turnEvent(4, "t2", contracts.Event{Body: contracts.ChunkEvent{Text: "next-turn"}}),
 	)
 	if strings.Count(out, "replayed-reply") != 1 || strings.Count(out, "replayed-prompt") != 1 {
 		t.Fatalf("the settled turn must appear once:\n%s", out)
@@ -97,7 +97,7 @@ func TestReplayKeepsTheRunningTurnLive(t *testing.T) {
 	turns := []sessionturns.Turn{{TurnID: "t1", Reply: "settled", Finished: true}}
 	out := replayOutput(
 		t, false, turns,
-		turnEvent(1, "t2", contracts.Event{T: eventwire.EventChunk, Text: "running-live"}),
+		turnEvent(1, "t2", contracts.Event{Body: contracts.ChunkEvent{Text: "running-live"}}),
 	)
 	if !strings.Contains(out, "running-live") {
 		t.Fatalf("the turn running at the switch must show its live events:\n%s", out)
@@ -111,10 +111,10 @@ func TestReplayTurnFinishingDuringTheSwitchAppearsOnce(t *testing.T) {
 	}
 	out := replayOutput(
 		t, false, turns,
-		turnEvent(1, "t2", contracts.Event{T: eventwire.EventHuman, Who: "tester", Text: "question"}),
-		turnEvent(2, "t2", contracts.Event{T: eventwire.EventChunk, Text: "part-of-t2"}),
-		turnEvent(3, "t2", contracts.Event{T: eventwire.EventReply, Text: "whole-reply", Done: true}),
-		turnEvent(4, "t3", contracts.Event{T: eventwire.EventChunk, Text: "after"}),
+		turnEvent(1, "t2", contracts.Event{Body: contracts.HumanEvent{Who: "tester", Text: "question"}}),
+		turnEvent(2, "t2", contracts.Event{Body: contracts.ChunkEvent{Text: "part-of-t2"}}),
+		turnEvent(3, "t2", contracts.Event{Body: contracts.ReplyEvent{Text: "whole-reply"}}),
+		turnEvent(4, "t3", contracts.Event{Body: contracts.ChunkEvent{Text: "after"}}),
 	)
 	if strings.Count(out, "whole-reply") != 1 {
 		t.Fatalf("a turn finishing during the switch must appear once:\n%s", out)
@@ -135,10 +135,10 @@ func TestSinceTurnOnTheLastFinishedTurnShowsNothingOfIt(t *testing.T) {
 	plan := selectFrom(t, watchOptions{sinceTurn: optional("t2")}, turns)
 	out := planOutput(
 		t, plan,
-		turnEvent(1, "t2", contracts.Event{T: eventwire.EventHuman, Who: "tester", Text: "last-prompt"}),
-		turnEvent(2, "t2", contracts.Event{T: eventwire.EventChunk, Text: "last-live"}),
-		turnEvent(3, "t2", contracts.Event{T: eventwire.EventReply, Text: "last-reply", Done: true}),
-		turnEvent(4, "t3", contracts.Event{T: eventwire.EventChunk, Text: "after"}),
+		turnEvent(1, "t2", contracts.Event{Body: contracts.HumanEvent{Who: "tester", Text: "last-prompt"}}),
+		turnEvent(2, "t2", contracts.Event{Body: contracts.ChunkEvent{Text: "last-live"}}),
+		turnEvent(3, "t2", contracts.Event{Body: contracts.ReplyEvent{Text: "last-reply"}}),
+		turnEvent(4, "t3", contracts.Event{Body: contracts.ChunkEvent{Text: "after"}}),
 	)
 	for _, leaked := range []string{"last-prompt", "last-live", "last-reply", "older"} {
 		if strings.Contains(out, leaked) {
@@ -155,10 +155,10 @@ func TestSinceTurnHidesTheUntaggedTailOfTheLastFinishedTurn(t *testing.T) {
 	plan := selectFrom(t, watchOptions{sinceTurn: optional("t1")}, turns)
 	out := planOutput(
 		t, plan,
-		turnEvent(1, "t1", contracts.Event{T: eventwire.EventReply, Text: "last-reply", Done: true}),
-		watchEvent(2, "a", contracts.Event{T: eventwire.EventStatus, Text: "trailing-untagged-status"}),
-		turnEvent(3, "t2", contracts.Event{T: eventwire.EventHuman, Who: "tester", Text: "next-prompt"}),
-		watchEvent(4, "a", contracts.Event{T: eventwire.EventStatus, Text: "untagged-after-next"}),
+		turnEvent(1, "t1", contracts.Event{Body: contracts.ReplyEvent{Text: "last-reply"}}),
+		watchEvent(2, "a", contracts.Event{Body: contracts.StatusTextEvent{Text: "trailing-untagged-status"}}),
+		turnEvent(3, "t2", contracts.Event{Body: contracts.HumanEvent{Who: "tester", Text: "next-prompt"}}),
+		watchEvent(4, "a", contracts.Event{Body: contracts.StatusTextEvent{Text: "untagged-after-next"}}),
 	)
 	if strings.Contains(out, "trailing-untagged-status") {
 		t.Fatalf("the untagged tail of the last finished turn must stay hidden:\n%s", out)
@@ -176,8 +176,8 @@ func TestHistoryHidesEverySettledTurnItDoesNotReplay(t *testing.T) {
 	plan := selectFrom(t, watchOptions{history: optional("1")}, turns)
 	out := planOutput(
 		t, plan,
-		turnEvent(1, "t1", contracts.Event{T: eventwire.EventChunk, Text: "old-live"}),
-		turnEvent(2, "t2", contracts.Event{T: eventwire.EventReply, Text: "recent-reply", Done: true}),
+		turnEvent(1, "t1", contracts.Event{Body: contracts.ChunkEvent{Text: "old-live"}}),
+		turnEvent(2, "t2", contracts.Event{Body: contracts.ReplyEvent{Text: "recent-reply"}}),
 	)
 	if strings.Contains(out, "old-live") || strings.Count(out, "recent-reply") != 1 {
 		t.Fatalf("settled turns must be replayed once or dropped, never shown live:\n%s", out)
@@ -186,7 +186,7 @@ func TestHistoryHidesEverySettledTurnItDoesNotReplay(t *testing.T) {
 
 func TestReplayInJSONWritesOneHistoryLinePerTurn(t *testing.T) {
 	turns := []sessionturns.Turn{{TurnID: "t1", Reply: "old", Finished: true}}
-	out := replayOutput(t, true, turns, turnEvent(1, "t2", contracts.Event{T: eventwire.EventChunk, Text: "live"}))
+	out := replayOutput(t, true, turns, turnEvent(1, "t2", contracts.Event{Body: contracts.ChunkEvent{Text: "live"}}))
 	lines := strings.Split(strings.TrimSpace(out), "\n")
 	var history historyLine
 	if err := json.Unmarshal([]byte(lines[0]), &history); err != nil {
@@ -253,7 +253,7 @@ func TestTurnSelectorRefusesABadHistoryCount(t *testing.T) {
 	}
 }
 
-func parseWatch(t *testing.T, args ...string) (watchOptions, contracts.Input) {
+func parseWatch(t *testing.T, args ...string) (watchOptions, command.Input) {
 	t.Helper()
 	input, err := host.ParseSessionFollow(clitext.NewMessages(), args)
 	if err != nil {

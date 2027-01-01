@@ -5,9 +5,12 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/accounts"
+	"github.com/Herrscherd/herrscher/core/agentlaunch"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/hostview"
+	"github.com/Herrscherd/herrscher/core/internal/state/sessionstore"
 )
 
 func homeWithProfile(t *testing.T) string {
@@ -23,7 +26,7 @@ func homeWithProfile(t *testing.T) string {
 
 func TestASessionMovedBackIsCheckedAgainstTheAccountsOfThisMachine(t *testing.T) {
 	homeWithProfile(t)
-	hosts := moveHosts{hostPlacer: hostPlacer{messages: clitext.NewMessages()}}
+	hosts := hostview.Moves{Placer: hostview.Placer{Profiles: agentlaunch.LocalProfiles(clitext.NewMessages())}}
 	for _, tc := range []struct {
 		account string
 		want    error
@@ -37,7 +40,7 @@ func TestASessionMovedBackIsCheckedAgainstTheAccountsOfThisMachine(t *testing.T)
 		if err := st.AddSessionInSlot(recorded, nil); err != nil {
 			t.Fatal(err)
 		}
-		session, err := movingSessions{store: st}.Find(recorded.Name)
+		session, err := sessionstore.Moving{Store: st}.Find(recorded.Name)
 		if err != nil {
 			t.Fatal(err)
 		}

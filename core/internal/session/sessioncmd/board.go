@@ -5,8 +5,9 @@ import (
 	"encoding/json"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/board"
@@ -22,7 +23,7 @@ const (
 // Infos reads the sessions as the gateways show them.
 type Infos interface {
 	All(ctx context.Context) []contracts.SessionInfo
-	Scrollback(name string) []contracts.ScrollbackLine
+	Scrollback(name string) []gateway.ScrollbackLine
 }
 
 // Board reads where each session stands.
@@ -60,26 +61,26 @@ type boardRow struct {
 }
 
 // BoardCommands returns the commands a screen shows the sessions with, each under the name that name gives it.
-func BoardCommands(name func(verb string) contracts.Name, needs BoardNeeds) []contracts.Command {
-	return []contracts.Command{
-		contracts.Leaf(name(verbInfo), contracts.EffectRead, needs.info).
-			Core(true).Role(contracts.RoleViewer).Sessions(contracts.SessionAll),
-		contracts.Leaf(name(verbOverview), contracts.EffectRead, needs.overview).
+func BoardCommands(name func(verb string) command.Name, needs BoardNeeds) []command.Command {
+	return []command.Command{
+		command.Leaf(name(verbInfo), contracts.EffectRead, needs.info).
+			Core(true).Role(contracts.RoleViewer).Sessions(command.SessionAll),
+		command.Leaf(name(verbOverview), contracts.EffectRead, needs.overview).
 			Role(contracts.RoleOperator).Reach(contracts.UIReachAll()),
-		contracts.Leaf(name(verbScrollback), contracts.EffectRead, needs.scrollback).
-			Role(contracts.RoleViewer).Sessions(contracts.SessionAll).SessionParam(paramName).
+		command.Leaf(name(verbScrollback), contracts.EffectRead, needs.scrollback).
+			Role(contracts.RoleViewer).Sessions(command.SessionAll).SessionParam(paramName).
 			Param(paramName, clitext.CmdParamSessionName, true),
-		contracts.Leaf(name(verbSeen), contracts.EffectWrite, needs.seen).
+		command.Leaf(name(verbSeen), contracts.EffectWrite, needs.seen).
 			Role(contracts.RoleOperator).Access(authz.SessionResource).SessionParam(paramName).
 			Param(paramName, clitext.CmdParamSessionName, true),
 	}
 }
 
-func (n BoardNeeds) info(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
+func (n BoardNeeds) info(ctx context.Context, _ command.Input) (contracts.Result, error) {
 	return encoded(n.Infos.All(ctx))
 }
 
-func (n BoardNeeds) overview(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
+func (n BoardNeeds) overview(ctx context.Context, _ command.Input) (contracts.Result, error) {
 	rows := n.Board.Rows(ctx)
 	shownRows := make([]boardRow, 0, len(rows))
 	for idx := range rows {
@@ -88,7 +89,7 @@ func (n BoardNeeds) overview(ctx context.Context, _ contracts.Input) (contracts.
 	return encoded(shownRows)
 }
 
-func (n BoardNeeds) scrollback(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (n BoardNeeds) scrollback(ctx context.Context, input command.Input) (contracts.Result, error) {
 	lines := n.Infos.Scrollback(input.Get(paramName))
 	lang := clitext.CallerLanguage(ctx, n.Language)
 	for idx := range lines {
@@ -99,7 +100,7 @@ func (n BoardNeeds) scrollback(ctx context.Context, input contracts.Input) (cont
 	return encoded(lines)
 }
 
-func (n BoardNeeds) seen(_ context.Context, input contracts.Input) (contracts.Result, error) {
+func (n BoardNeeds) seen(_ context.Context, input command.Input) (contracts.Result, error) {
 	n.Looks.Mark(input.Get(paramName))
 	return contracts.Result{}, nil
 }

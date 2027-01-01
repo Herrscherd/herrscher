@@ -1,18 +1,19 @@
 package forge
 
 import (
-	"errors"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/forge"
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 var (
 	// ErrPullRequestRecorded reports a session that already holds a pull request.
-	ErrPullRequestRecorded = errors.New("session already has a pull request")
+	ErrPullRequestRecorded = localized.NewSentinel(clitext.StateFaultPullRequestRecorded, "session already has a pull request")
 	// ErrPullRequestOpening reports a session whose pull request another open is still creating.
-	ErrPullRequestOpening = errors.New("session pull request is already being opened")
+	ErrPullRequestOpening = localized.NewSentinel(clitext.StateFaultPullRequestOpening, "session pull request is already being opened")
 	// ErrPullRequestMismatch reports a refresh of a pull request other than the one the session records.
-	ErrPullRequestMismatch = errors.New("session records another pull request")
+	ErrPullRequestMismatch = localized.NewSentinel(clitext.StateFaultPullRequestMismatch, "session records another pull request")
 )
 
 // PullRequestRecord is the pull request of a session as the host last read it from the forge.
@@ -23,11 +24,11 @@ type PullRequestRecord struct {
 	Draft        bool
 	URL          string
 	Title        string
-	Revision     contracts.Revision
+	Revision     forge.Revision
 	HeadSHA      string
-	Merge        contracts.MergeState
+	Merge        forge.MergeState
 	Checks       contracts.ChecksState
-	LatestReview contracts.ReviewID
+	LatestReview forge.ReviewID
 	Author       string
 	Added        *int
 	Removed      *int
@@ -35,7 +36,7 @@ type PullRequestRecord struct {
 }
 
 // NewPullRequestRecord returns the record of pull request number as the forge last reported it.
-func NewPullRequestRecord(number int, pull contracts.PullRequest) PullRequestRecord {
+func NewPullRequestRecord(number int, pull forge.PullRequest) PullRequestRecord {
 	return PullRequestRecord{
 		Number:       number,
 		State:        pull.State,

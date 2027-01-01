@@ -1730,6 +1730,16 @@
     "other": "choix pris pour {{.Name}}"
   },
   {
+    "id": "cli.session.shell.exit",
+    "description": "Dernière ligne de session shell quand la commande échoue : son code de sortie",
+    "other": "[code de sortie {{.Code}}]"
+  },
+  {
+    "id": "cli.session.shell.truncated",
+    "description": "Ligne de session shell après une sortie coupée à la limite",
+    "other": "[sortie tronquée]"
+  },
+  {
     "id": "cli.session.interrupted",
     "description": "Confirmation de session interrupt : le tour en cours a été annulé",
     "other": "tour de {{.Name}} interrompu"
@@ -3843,6 +3853,11 @@
     "other": "Agents :"
   },
   {
+    "id": "cli.host.agent.hint_name",
+    "description": "Indication d'un nom d'agent invalide",
+    "other": "utilisez des lettres, des chiffres, - ou _ (64 au plus)"
+  },
+  {
     "id": "cli.host.fault.conversation_account",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (conversation account)",
     "other": "la session a une conversation sous un autre compte : relancez avec fresh pour démarrer une nouvelle conversation, ou annulez"
@@ -4126,6 +4141,16 @@
     "id": "cli.host.fault.approve_rule_unknown",
     "description": "Refus quand la règle à retirer ne figure pas parmi les règles d'approbation. Rule est la règle telle qu'elle a été écrite",
     "other": "cette règle n'existe pas : {{.Rule}}"
+  },
+  {
+    "id": "cli.host.fault.approve_rule_malformed",
+    "description": "Refus d'une règle d'approbation mal formée. Rule est la règle telle qu'elle a été écrite",
+    "other": "règle mal formée « {{.Rule}} » : attendu `<allow|ask|deny> <Outil>[(<motif>)]`"
+  },
+  {
+    "id": "cli.host.fault.approve_rule_decision",
+    "description": "Refus d'une règle d'approbation qui commence par un mot qui n'est pas une décision. Decision est ce mot, Rule la règle telle qu'elle a été écrite",
+    "other": "décision inconnue « {{.Decision}} » dans la règle « {{.Rule}} » : utilisez allow, ask ou deny"
   },
   {
     "id": "cli.host.fault.approve_rule_locked",
@@ -11189,6 +11214,16 @@
     "other": "herrscher : cette approbation est adressée à {{.Person}} ; seul un propriétaire, ou un opérateur ou un appareil lié à {{.Person}}, peut y répondre"
   },
   {
+    "id": "cli.host.fault.cap_above_parent",
+    "description": "Erreur de session set-budget : une session demande un plafond au-dessus de celui de son parent ; OwnSession demande, Cap est l'option, Value la valeur demandée et Limit le plafond de Parent",
+    "other": "herrscher : la session « {{.OwnSession}} » ne peut pas fixer {{.Cap}} de « {{.Session}} » à {{.Value}} : son parent « {{.Parent}} » est plafonné à {{.Limit}}, et une session ne dépasse jamais son parent."
+  },
+  {
+    "id": "cli.host.fault.restart_too_soon",
+    "description": "Erreur d'une commande de l'hôte : une session demande un redémarrage du démon trop tôt après son dernier ; Elapsed est le temps écoulé depuis et Window le temps entre deux",
+    "other": "herrscher : la session « {{.Session}} » a déjà redémarré le démon il y a {{.Elapsed}} ; une session ne le redémarre qu'une fois toutes les {{.Window}}."
+  },
+  {
     "id": "cli.host.fault.refusal_other_session",
     "description": "Erreur d'une commande de l'hôte : une session demande une action sur une autre session que la sienne ou que celles qu'elle a déléguées ; nomme le verbe et les deux sessions",
     "other": "herrscher : `{{.Verb}}` désigne la session « {{.Session}} », et vous êtes la session « {{.OwnSession}} ». Une session n'atteint qu'elle-même et les sessions qu'elle a déléguées, rien d'autre."
@@ -15169,11 +15204,6 @@
     "other": "herrscher : l'attente d'approbation de {{.Wait}} dépasse l'appel qui la demande, elle est donc coupée à {{.Bound}}"
   },
   {
-    "id": "cli.approval.request_unreadable",
-    "description": "Le démon refuse une demande d'approbation du pont qu'il ne peut pas lire, Detail porte la cause",
-    "other": "herrscher : la demande d'approbation est illisible, cet appel d'outil est donc refusé"
-  },
-  {
     "id": "cli.approval.no_desk",
     "description": "Le démon refuse une demande d'approbation du pont parce que la session n'a pas de bureau d'approbation",
     "other": "herrscher : cette session n'a pas de bureau d'approbation, cet appel d'outil est donc refusé"
@@ -17115,5 +17145,190 @@
     "id": "cli.session.no_turn",
     "description": "Refus de session interrupt : Name nomme une session qui n'a aucun tour en cours",
     "other": "la session « {{.Name}} » n'a aucun tour en cours"
+  },
+  {
+    "id": "cli.usage.bot.verbs",
+    "description": "Ligne d'aide : les verbes de bot",
+    "other": "règles de réponse des agents par passerelle (list, set)"
+  },
+  {
+    "id": "cli.help.cmd.bot.list",
+    "description": "Aide de la commande bot list",
+    "other": "liste les bots de chaque agent et la réponse de chacun sur chaque passerelle"
+  },
+  {
+    "id": "cli.help.cmd.bot.set",
+    "description": "Aide de la commande bot set",
+    "other": "règle la réponse d'un agent sur une passerelle ; un réglage omis garde sa valeur"
+  },
+  {
+    "id": "cli.help.param.bot.set.name",
+    "description": "Aide du paramètre --name de la commande bot set",
+    "other": "l'agent"
+  },
+  {
+    "id": "cli.help.param.bot.set.gateway",
+    "description": "Aide du paramètre --gateway de la commande bot set",
+    "other": "la passerelle du bot"
+  },
+  {
+    "id": "cli.help.param.bot.set.active",
+    "description": "Aide du paramètre --active de la commande bot set",
+    "other": "{{.Choices}} ; off reste muet devant chaque message"
+  },
+  {
+    "id": "cli.help.param.bot.set.answers_to",
+    "description": "Aide du paramètre --answers-to de la commande bot set",
+    "other": "{{.Choices}}, séparés par des virgules ; vide ne répond à rien"
+  },
+  {
+    "id": "cli.help.param.bot.set.hourly",
+    "description": "Aide du paramètre --hourly de la commande bot set",
+    "other": "messages acceptés par heure pour chaque personne ; 0 retire la limite"
+  },
+  {
+    "id": "cli.help.param.bot.set.per_minute",
+    "description": "Aide du paramètre --per-minute de la commande bot set",
+    "other": "messages acceptés par minute, toutes personnes confondues ; 0 retire la limite"
+  },
+  {
+    "id": "cli.help.param.bot.set.daily",
+    "description": "Aide du paramètre --daily de la commande bot set",
+    "other": "dollars que le bot peut dépenser par jour, compté depuis minuit local ; 0 retire le plafond"
+  },
+  {
+    "id": "cli.host.bot.set",
+    "description": "Réponse d'une commande de l'hôte, règle de bot fixée",
+    "other": "bot de {{.Name}} sur {{.Gateway}} mis à jour."
+  },
+  {
+    "id": "cli.host.err.bot_value",
+    "description": "Réponse d'une commande de l'hôte, valeur de bot refusée",
+    "other": "{{.Field}} accepte {{.Choices}}, pas {{.Value}}"
+  },
+  {
+    "id": "cli.host.err.bot_gateway",
+    "description": "Réponse d'une commande de l'hôte, passerelle de bot inconnue",
+    "other": "la passerelle {{.Gateway}} ne tourne pas ici, utilise {{.Choices}}"
+  },
+  {
+    "id": "cli.host.err.bot_nothing",
+    "description": "Réponse d'une commande de l'hôte, rien à régler",
+    "other": "rien à régler : donne --active, --answers-to, --hourly, --per-minute ou --daily"
+  },
+  {
+    "id": "cli.host.err.bot_whole",
+    "description": "Réponse d'une commande de l'hôte, limite de bot qui n'est pas un entier à partir de 0, Field nomme l'option, Value le texte donné",
+    "other": "{{.Field}} accepte un nombre entier à partir de 0, pas {{.Value}}"
+  },
+  {
+    "id": "cli.host.err.bot_amount",
+    "description": "Réponse d'une commande de l'hôte, plafond journalier de bot qui n'est pas un montant en dollars à partir de 0, Field nomme l'option, Value le texte donné",
+    "other": "{{.Field}} accepte un montant en dollars à partir de 0, pas {{.Value}}"
+  },
+  {
+    "id": "cli.usage.gateway.verbs",
+    "description": "Usage line: the gateway verbs",
+    "other": "passerelles de discussion et défauts des nouvelles sessions : list, defaults"
+  },
+  {
+    "id": "cli.help.cmd.gateway.list",
+    "description": "Help of the command gateway list",
+    "other": "lister les passerelles de discussion branchées sur cet hôte et les défauts des nouvelles sessions"
+  },
+  {
+    "id": "cli.help.cmd.gateway.defaults",
+    "description": "Help of the command gateway defaults",
+    "other": "régler les passerelles auxquelles une nouvelle session est liée (--surfaces, app pour aucune) et où une approbation est demandée (--ask)"
+  },
+  {
+    "id": "cli.help.param.gateway.defaults.surfaces",
+    "description": "Help of the parameter gateway defaults --surfaces",
+    "other": "passerelles liées aux nouvelles sessions, séparées par des virgules, par exemple chat ; app seul n'en lie aucune"
+  },
+  {
+    "id": "cli.help.param.gateway.defaults.ask",
+    "description": "Help of the parameter gateway defaults --ask",
+    "other": "où demander une approbation : everywhere (par défaut), active (la surface du tour en cours et l'app) ou app (l'app seulement)"
+  },
+  {
+    "id": "cli.help.cmd.notice.routes",
+    "description": "Help of the command notice routes",
+    "other": "lister les événements qui atteignent chaque passerelle"
+  },
+  {
+    "id": "cli.help.cmd.notice.route",
+    "description": "Help of the command notice route",
+    "other": "envoyer ou couper un événement sur une passerelle ; un avis coupé reste visible dans l'app et dans notice list"
+  },
+  {
+    "id": "cli.help.param.notice.route.event",
+    "description": "Help of the parameter notice route --event",
+    "other": "événement à router : approval, turn, failure, pullRequest, host, quota ou skill"
+  },
+  {
+    "id": "cli.help.param.notice.route.surface",
+    "description": "Help of the parameter notice route --surface",
+    "other": "type de passerelle qui reçoit ou non l'événement, par exemple chat"
+  },
+  {
+    "id": "cli.help.param.notice.route.value",
+    "description": "Help of the parameter notice route --value",
+    "other": "on pour envoyer l'événement à cette passerelle, off pour le couper"
+  },
+  {
+    "id": "cli.gateway.routing.defaults",
+    "description": "Line of the command gateway list: the defaults of new sessions",
+    "other": "les nouvelles sessions se lient à {{.Surfaces}}, demande : {{.Ask}}"
+  },
+  {
+    "id": "cli.gateway.routing.row",
+    "description": "One row of the command gateway list, Name and Display",
+    "other": "{{.Name}} ({{.Display}})"
+  },
+  {
+    "id": "cli.gateway.routing.none",
+    "description": "Reply of a gateway list with no gateway surface, the app only",
+    "other": "aucune, l'app seulement"
+  },
+  {
+    "id": "cli.notice.route.row",
+    "description": "One row of the command notice routes, Name and Surfaces",
+    "other": "{{.Name}} : {{.Surfaces}}"
+  },
+  {
+    "id": "cli.notice.route.none",
+    "description": "Reply of a notice route with no gateway receiving the event",
+    "other": "aucune"
+  },
+  {
+    "id": "cli.host.fault.gateway_nothing",
+    "description": "Refusal of the command gateway defaults given with no flag",
+    "other": "donner --surfaces, --ask ou les deux : rien à modifier"
+  },
+  {
+    "id": "cli.host.fault.gateway_ask",
+    "description": "Refusal of the command gateway defaults with an unknown --ask, Value and Allowed",
+    "other": "--ask {{.Value}} inconnu : les valeurs permises sont {{.Allowed}} ; rien n'a été modifié"
+  },
+  {
+    "id": "cli.host.fault.gateway_unknown",
+    "description": "Refusal of the command gateway defaults with an unplugged gateway, Value and Allowed",
+    "other": "passerelle {{.Value}} inconnue : branchées ici, {{.Allowed}} ; rien n'a été modifié"
+  },
+  {
+    "id": "cli.host.fault.notice_event",
+    "description": "Refusal of the command notice route with an unknown event, Value and Allowed",
+    "other": "événement {{.Value}} inconnu : les événements permis sont {{.Allowed}}"
+  },
+  {
+    "id": "cli.host.fault.notice_value",
+    "description": "Refusal of the command notice route with a value other than on or off, Value and Allowed",
+    "other": "valeur {{.Value}} refusée : les valeurs permises sont {{.Allowed}}"
+  },
+  {
+    "id": "cli.host.fault.notice_surface",
+    "description": "Refusal of the command notice route with an unplugged gateway, Value and Allowed",
+    "other": "passerelle {{.Value}} inconnue : branchées ici, {{.Allowed}}"
   }
 ]

@@ -9,7 +9,7 @@ import (
 
 func TestDrainBridgesReturnsStillStoppingWithinTheBoundWhenABridgeNeverExits(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
-	sup := NewSupervisor(ctx, "herrscher", testLayout(t), nil)
+	sup := New(ctx, Needs{Bin: "herrscher", Layout: testLayout(t)})
 	release := make(chan struct{})
 	t.Cleanup(func() { close(release) })
 	started := make(chan struct{})

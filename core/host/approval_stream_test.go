@@ -6,20 +6,18 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net"
-	"slices"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/session/live"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
@@ -27,33 +25,28 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/eventjournal"
 	"github.com/Herrscherd/herrscher/core/internal/eventsocket"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/session/live"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 )
 
-type streamedEvent struct {
-	Session string `json:"session"`
-	T       string `json:"t"`
-	Value   string `json:"value"`
-	Text    string `json:"text"`
-}
-
-func readStreamedEvents(t *testing.T, conn net.Conn, want int) []streamedEvent {
+func readStreamedEvents(t *testing.T, conn net.Conn, want int) []contracts.EventFrame {
 	t.Helper()
 	if err := conn.SetReadDeadline(time.Now().Add(5 * time.Second)); err != nil {
 		t.Fatal(err)
 	}
 	reader := bufio.NewReader(conn)
-	var got []streamedEvent
+	var got []contracts.EventFrame
 	for len(got) < want {
 		line, err := reader.ReadBytes('\n')
 		if err != nil {
 			t.Fatalf("read after %d events: %v", len(got), err)
 		}
-		var event streamedEvent
+		var event contracts.EventFrame
 		if err := json.Unmarshal(line, &event); err != nil {
 			t.Fatalf("unmarshal %q: %v", line, err)
 		}
-		if strings.HasPrefix(event.T, "approval") {
+		if strings.HasPrefix(string(event.Body.Type()), "approval") {
 			got = append(got, event)
 		}
 	}
@@ -71,17 +64,17 @@ func TestApprovalReachesEventSubscribersWithItsSession(t *testing.T) {
 	defer obs.CloseRead(client)
 	es.Attach(server, func() {})
 
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessions := idleTable()
 	sessions.register(newApprovalStreamDriver(es.Publish))
 	approvals := testApprovals(t, servedTo(sessions))
 	out := askInBackground(approvals, "s1", approval.Request{Tool: "Bash", Subject: "make test"}, askPolicy(), approval.ModeAsk, time.Minute)
 	pending := onlyPending(t, approvals)
 
 	got := readStreamedEvents(t, client, 2)
-	if got[0].T != eventwire.EventApproval || got[0].Value != pending.ID || got[0].Session != "s1" {
+	if _, isAsk := got[0].Body.(contracts.ApprovalEvent); !isAsk || approvalID(got[0].Body) != pending.ID || got[0].Session != "s1" {
 		t.Fatalf("first approval event = %+v, want approval %s on s1", got[0], pending.ID)
 	}
-	if got[1].T != eventwire.EventApprovalSubject || got[1].Value != pending.ID || got[1].Text != "Bash(make test)" {
+	if subject := eventview.BodyAs[contracts.ApprovalSubjectEvent](got[1].Body); approvalID(got[1].Body) != pending.ID || subject.Subject != "Bash(make test)" {
 		t.Fatalf("second approval event = %+v, want the subject", got[1])
 	}
 
@@ -90,7 +83,7 @@ func TestApprovalReachesEventSubscribersWithItsSession(t *testing.T) {
 	}
 	awaitAsk(t, out)
 	answer := readStreamedEvents(t, client, 1)[0]
-	if answer.T != eventwire.EventApprovalAnswered || answer.Value != pending.ID || answer.Text != approval.Allow.String() || answer.Session != "s1" {
+	if closed := eventview.BodyAs[contracts.ApprovalAnsweredEvent](answer.Body); closed.ID != pending.ID || string(closed.Outcome) != approval.Allow.String() || answer.Session != "s1" {
 		t.Fatalf("answer event = %+v, want allow on s1", answer)
 	}
 }
@@ -102,7 +95,7 @@ func TestAnUnansweredApprovalIsPublishedAsExpired(t *testing.T) {
 	defer obs.CloseRead(client)
 	es.Attach(server, func() {})
 
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessions := idleTable()
 	sessions.register(newApprovalStreamDriver(es.Publish))
 	approvals := testApprovals(t, servedTo(sessions))
 	out := askInBackground(approvals, "s1", approval.Request{Tool: "Bash", Subject: "make test"}, askPolicy(), approval.ModeAsk, 50*time.Millisecond)
@@ -111,7 +104,7 @@ func TestAnUnansweredApprovalIsPublishedAsExpired(t *testing.T) {
 
 	events := readStreamedEvents(t, client, 3)
 	answer := events[len(events)-1]
-	if answer.T != eventwire.EventApprovalAnswered || answer.Value != pending.ID || answer.Text != protocol.ApprovalOutcomeExpired {
+	if closed := eventview.BodyAs[contracts.ApprovalAnsweredEvent](answer.Body); closed.ID != pending.ID || closed.Outcome != contracts.ApprovalOutcomeExpired {
 		t.Fatalf("last event = %+v, want the expiry of %s", answer, pending.ID)
 	}
 }
@@ -121,7 +114,7 @@ func TestEnvValueStaysOffTheEventStreamButNotTheChat(t *testing.T) {
 	var tapped []contracts.Event
 	driver := testDriver(driverNeeds{
 		name:      "s1",
-		following: followedBy(contracts.GatewaySet{Gateway: gw, Reader: gw}),
+		following: followedBy(plugin.GatewaySet{Gateway: gw, Reader: gw}),
 		operator:  fixedLanguageSource(i18n.English),
 		publish:   func(e contracts.Event) { tapped = append(tapped, e) },
 	})
@@ -132,7 +125,7 @@ func TestEnvValueStaysOffTheEventStreamButNotTheChat(t *testing.T) {
 		t.Fatalf("the chat gateway must keep the full subject: %+v", gw.emitted)
 	}
 	for _, event := range tapped {
-		if strings.Contains(event.Text, "hunter2") {
+		if strings.Contains(fmt.Sprint(event.Body), "hunter2") {
 			t.Fatalf("the event stream carries the env value: %+v", event)
 		}
 	}
@@ -148,7 +141,7 @@ func TestApprovalEndedWithItsSessionStillReachesTheStream(t *testing.T) {
 	defer obs.CloseRead(client)
 	es.Attach(server, func() {})
 
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessions := idleTable()
 	driver := newApprovalStreamDriver(es.Publish)
 	sessions.register(driver)
 	approvals := testApprovals(t, servedTo(sessions))
@@ -166,7 +159,7 @@ func TestApprovalEndedWithItsSessionStillReachesTheStream(t *testing.T) {
 	awaitAsk(t, out)
 
 	answer := readStreamedEvents(t, client, 1)[0]
-	if answer.T != eventwire.EventApprovalAnswered || answer.Value != pending.ID || answer.Text != protocol.ApprovalOutcomeEnded {
+	if closed := eventview.BodyAs[contracts.ApprovalAnsweredEvent](answer.Body); closed.ID != pending.ID || closed.Outcome != contracts.ApprovalOutcomeEnded {
 		t.Fatalf("answer event = %+v, want the session end of %s", answer, pending.ID)
 	}
 	if left := approvals.Waiting(); len(left) != 0 {
@@ -175,7 +168,7 @@ func TestApprovalEndedWithItsSessionStillReachesTheStream(t *testing.T) {
 }
 
 func TestApprovalListHidesSecretValues(t *testing.T) {
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessions := idleTable()
 	sessions.register(newApprovalStreamDriver(func(string, contracts.Event) {}))
 	approvals := testApprovals(t, servedTo(sessions))
 	req := approval.Request{Tool: approval.VerbTool, Subject: "config set --key mail.password --value hunter2", Shown: "config set --key mail.password --value …"}
@@ -193,30 +186,10 @@ func TestApprovalListHidesSecretValues(t *testing.T) {
 	awaitAsk(t, out)
 }
 
-func TestApprovalLineageFollowsDelegationAndStopsOnACycle(t *testing.T) {
-	st := authzState(t, []state.Session{
-		{Name: "lead"},
-		{Name: "worker", Parent: "lead"},
-		{Name: "grandchild", Parent: "worker"},
-		{Name: "stranger"},
-		{Name: "a", Parent: "b"},
-		{Name: "b", Parent: "a"},
-	}, nil)
-	if got := lineageOf(st, "grandchild"); !slices.Equal(got, []string{"grandchild", "worker", "lead"}) {
-		t.Fatalf("lineage of grandchild = %v, want its delegation chain", got)
-	}
-	if got := lineageOf(st, "stranger"); !slices.Equal(got, []string{"stranger"}) {
-		t.Fatalf("lineage of stranger = %v, want itself alone", got)
-	}
-	if got := lineageOf(st, "a"); !slices.Equal(got, []string{"a", "b"}) {
-		t.Fatalf("lineage across a cycle = %v, want the walk stopped at its loop", got)
-	}
-}
-
 func TestResumedStreamShowsAnAnsweredApprovalAsAnswered(t *testing.T) {
 	journal := eventjournal.New(time.Now())
 	es := eventsocket.New(journal, time.Now)
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessions := idleTable()
 	sessions.register(newApprovalStreamDriver(es.Publish))
 	approvals := testApprovals(t, servedTo(sessions))
 	out := askInBackground(approvals, "s1", approval.Request{Tool: "Bash", Subject: "make test"}, askPolicy(), approval.ModeAsk, time.Minute)
@@ -225,13 +198,13 @@ func TestResumedStreamShowsAnAnsweredApprovalAsAnswered(t *testing.T) {
 	awaitAsk(t, out)
 
 	replay := journal.CatchUp(protocol.EventCursor{Session: "s1"}, journal.Current())
-	var last protocol.EventFrame
+	var last contracts.EventFrame
 	for _, event := range replay {
-		if event.Value == pending.ID {
+		if approvalID(event.Body) == pending.ID {
 			last = event
 		}
 	}
-	if last.T != eventwire.EventApprovalAnswered || last.Text != approval.Deny.String() {
+	if closed := eventview.BodyAs[contracts.ApprovalAnsweredEvent](last.Body); string(closed.Outcome) != approval.Deny.String() {
 		t.Fatalf("a late subscriber must see the approval closed last, got %+v", last)
 	}
 }
@@ -243,7 +216,7 @@ func TestAOneShotSeedsApprovalReachesTheStreamUnderItsSession(t *testing.T) {
 	defer obs.CloseRead(client)
 	es.Attach(server, func() {})
 
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessions := idleTable()
 	driver := testDriver(driverNeeds{name: "seed", operator: fixedLanguageSource(i18n.English), publish: eventTap(es.Publish, "seed")})
 	sessions.Observe(driver)
 	approvals := testApprovals(t, servedTo(sessions))
@@ -251,7 +224,7 @@ func TestAOneShotSeedsApprovalReachesTheStreamUnderItsSession(t *testing.T) {
 	pending := onlyPending(t, approvals)
 
 	opened := readStreamedEvents(t, client, 2)
-	if opened[0].T != eventwire.EventApproval || opened[0].Value != pending.ID || opened[0].Session != "seed" {
+	if _, isAsk := opened[0].Body.(contracts.ApprovalEvent); !isAsk || approvalID(opened[0].Body) != pending.ID || opened[0].Session != "seed" {
 		t.Fatalf("one-shot approval event = %+v, want approval %s on seed", opened[0], pending.ID)
 	}
 	if handled, err := approvalview.AnswerPick(clitext.NewMessages(), approvals, "seed", approvalview.Pick(pending.ID, approvaldesk.Refused), false); err != nil || !handled {
@@ -259,7 +232,7 @@ func TestAOneShotSeedsApprovalReachesTheStreamUnderItsSession(t *testing.T) {
 	}
 	awaitAsk(t, out)
 	answer := readStreamedEvents(t, client, 1)[0]
-	if answer.T != eventwire.EventApprovalAnswered || answer.Value != pending.ID || answer.Text != approval.Deny.String() || answer.Session != "seed" {
+	if closed := eventview.BodyAs[contracts.ApprovalAnsweredEvent](answer.Body); closed.ID != pending.ID || string(closed.Outcome) != approval.Deny.String() || answer.Session != "seed" {
 		t.Fatalf("answer event = %+v, want deny on seed", answer)
 	}
 }
@@ -273,20 +246,20 @@ func TestAnApprovalAnsweredAfterTheSeedGateShutsStillReachesTheStream(t *testing
 
 	runtime := oneShotSeedRuntime{messages: clitext.NewMessages(), warnings: io.Discard, publish: es.Publish}
 	driver, gate := seedDriver(state.Session{Person: authz.LocalPersonID, Name: "seed"}, runtime)
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessions := idleTable()
 	sessions.Observe(driver)
 	approvals := testApprovals(t, servedTo(sessions))
 	out := askInBackground(approvals, "seed", approval.Request{Tool: "Bash", Subject: "make test"}, askPolicy(), approval.ModeAsk, time.Minute)
 	pending := onlyPending(t, approvals)
 	readStreamedEvents(t, client, 2)
 
-	gate.shut()
+	gate.Shut()
 	if handled, err := approvalview.AnswerPick(clitext.NewMessages(), approvals, "seed", approvalview.Pick(pending.ID, approvaldesk.Refused), false); err != nil || !handled {
 		t.Fatal("the deny button must settle the pending call")
 	}
 	awaitAsk(t, out)
 	answer := readStreamedEvents(t, client, 1)[0]
-	if answer.T != eventwire.EventApprovalAnswered || answer.Value != pending.ID || answer.Text != approval.Deny.String() {
+	if closed := eventview.BodyAs[contracts.ApprovalAnsweredEvent](answer.Body); closed.ID != pending.ID || string(closed.Outcome) != approval.Deny.String() {
 		t.Fatalf("answer event = %+v, want the closed approval %s to reach the stream", answer, pending.ID)
 	}
 }

@@ -1,4 +1,4 @@
-total	295
+total	301
 node	account add	read_only=false	access=-	reach=all=false own=true other=false	params=host
 node	account default	read_only=false	access=-	reach=all=false own=true other=false	params=
 node	account label	read_only=false	access=-	reach=all=false own=true other=false	params=
@@ -41,6 +41,8 @@ node	approve quiet	read_only=false	access=approve/administrer	reach=all=false ow
 node	approve rule	read_only=false	access=approve/administrer	reach=all=false own=true other=false	params=rule,rm,session
 node	approve rules	read_only=true	access=-	reach=all=false own=true other=false	params=session
 node	attach	read_only=true	access=session/lire	reach=all=false own=true other=false	params=name*,since,history,since-turn
+node	bot list	read_only=true	access=-	reach=all=false own=true other=false	params=
+node	bot set	read_only=false	access=agent/écrire	reach=all=false own=true other=false	params=name*,gateway*,active,answers-to,hourly,per-minute,daily
 node	commands	read_only=true	access=-	reach=all=false own=true other=false	params=
 node	condense	read_only=false	access=-	reach=all=false own=true other=false	params=
 node	config get	read_only=true	access=-	reach=all=false own=true other=false	params=key
@@ -70,6 +72,8 @@ node	env set	read_only=false	access=env/administrer	reach=all=false own=true oth
 node	env unset	read_only=false	access=env/administrer	reach=all=false own=true other=false	params=key*
 node	forge issues	read_only=true	access=-	reach=all=true own=true other=true	params=project*,repo
 node	forge pulls	read_only=true	access=-	reach=all=true own=true other=true	params=project*,repo
+node	gateway defaults	read_only=false	access=approve/administrer	reach=all=false own=true other=false	params=surfaces,ask
+node	gateway list	read_only=true	access=-	reach=all=false own=true other=false	params=
 node	health	read_only=true	access=-	reach=all=true own=true other=true	params=deep,repo,watch,quiet
 node	host accounts	read_only=true	access=-	reach=all=false own=true other=false	params=name
 node	host add	read_only=false	access=host/administrer	reach=all=false own=true other=false	params=name,ssh*,workspace*,host-key,allow-project,allow-all-projects,max-sessions,when-full,ephemeral,hourly-price,currency,start-at,start-command
@@ -102,6 +106,8 @@ node	memory unlink	read_only=false	access=memory/écrire	reach=all=false own=tru
 node	models list	read_only=true	access=-	reach=all=false own=true other=false	params=state,all
 node	models refresh	read_only=false	access=models/écrire	reach=all=false own=true other=false	params=state
 node	notice list	read_only=true	access=-	reach=all=false own=true other=false	params=
+node	notice route	read_only=false	access=approve/administrer	reach=all=false own=true other=false	params=event*,surface*,value*
+node	notice routes	read_only=true	access=-	reach=all=false own=true other=false	params=
 node	org create	read_only=false	access=org/écrire	reach=all=false own=true other=false	params=
 node	org invite	read_only=false	access=org/écrire	reach=all=false own=true other=false	params=role
 node	org join	read_only=false	access=-	reach=all=false own=true other=false	params=
@@ -339,6 +345,8 @@ decide	approve quiet	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	
 decide	approve rule	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=refuse:session-alone+escalable	steward-other=refuse:session-alone	steward-unnamed=refuse:session-alone+escalable
 decide	approve rules	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=ok	agent-other=refuse:other-session	agent-unnamed=ok	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
 decide	attach	writes=false	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
+decide	bot list	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=ok	agent-other=refuse:other-session	agent-unnamed=ok	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
+decide	bot set	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
 decide	commands	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=ok	agent-other=refuse:other-session	agent-unnamed=ok	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
 decide	condense	writes=true	anonymous=refuse:no-principal	none=ok	owner=refuse:no-role	operator=refuse:no-role	member=refuse:no-role	viewer=refuse:no-role	owner-other-person=refuse:no-role	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
 decide	config get	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=ok	agent-other=refuse:other-session	agent-unnamed=ok	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
@@ -368,6 +376,8 @@ decide	env set	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operat
 decide	env unset	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=refuse:session-alone+escalable	steward-other=refuse:session-alone	steward-unnamed=refuse:session-alone+escalable
 decide	forge issues	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
 decide	forge pulls	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
+decide	gateway defaults	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
+decide	gateway list	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
 decide	health	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=ok	agent-other=refuse:other-session	agent-unnamed=ok	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
 decide	host accounts	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
 decide	host add	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
@@ -400,6 +410,8 @@ decide	memory unlink	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	
 decide	models list	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=ok	agent-other=refuse:other-session	agent-unnamed=ok	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
 decide	models refresh	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
 decide	notice list	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
+decide	notice route	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
+decide	notice routes	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
 decide	org create	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=ok	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
 decide	org invite	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=ok	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
 decide	org join	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
@@ -638,6 +650,8 @@ human	approve quiet	bare=false	with-default=false
 human	approve rule	bare=true	with-default=true
 human	approve rules	bare=false	with-default=false
 human	attach	bare=false	with-default=false
+human	bot list	bare=false	with-default=false
+human	bot set	bare=false	with-default=false
 human	commands	bare=false	with-default=false
 human	condense	bare=false	with-default=false
 human	config get	bare=false	with-default=false
@@ -667,6 +681,8 @@ human	env set	bare=false	with-default=false
 human	env unset	bare=false	with-default=false
 human	forge issues	bare=false	with-default=false
 human	forge pulls	bare=false	with-default=false
+human	gateway defaults	bare=false	with-default=false
+human	gateway list	bare=false	with-default=false
 human	health	bare=false	with-default=false
 human	host accounts	bare=false	with-default=false
 human	host add	bare=false	with-default=false
@@ -699,6 +715,8 @@ human	memory unlink	bare=false	with-default=false
 human	models list	bare=false	with-default=false
 human	models refresh	bare=false	with-default=false
 human	notice list	bare=false	with-default=false
+human	notice route	bare=false	with-default=false
+human	notice routes	bare=false	with-default=false
 human	org create	bare=false	with-default=false
 human	org invite	bare=false	with-default=false
 human	org join	bare=false	with-default=false
@@ -897,10 +915,10 @@ human	worktree set-rules	bare=false	with-default=false
 describe	none	no role: herrscher decides nothing, and the gateway's own rules stand alone
 describe	owner	runs everything
 describe	operator	runs everything | never runs device approve, mcp add, mcp disable, mcp enable, mcp import, mcp remove, mcp restart, mcp rule, role grant, role list, role revoke, role show, settings set, skill activate, skill import, skill repo check, skill repo follow, skill repo list, skill repo unfollow, vault export, vault list, vault rm, vault rotate and vault set
-describe	member	runs agent list, agent show, agent soul history, approve ask, approve granted, approve list, approve rules, commands, config get, connect status, connection default, connection move, connection request, connection share, connection unshare, env get, env request, forge issues, forge pulls, health, host list, memory list, memory locate, memory record, memory search, memory unlink, models list, notice list, org create, org invite, org join, org leave, org members, org remove, org usage, plugin list, project abbrev-clear, project abbrev-set, project add, project element, project host-add, project invite, project invite-revoke, project join, project list, project remove, project role, project show, project visibility, queue drop, queue edit, queue list, routes, schedule list, session backstage, session changes, session checkpoints, session comment add, session comment list, session comment reply, session comment resolve, session commits, session context, session delegate, session done, session fanout, session files, session get-mode, session handoff, session history, session info, session issue comment, session issue list, session issue open, session issue show, session list, session log, session merge, session pr checks, session pr comment-line, session pr comments, session pr commits, session pr file, session pr inbox, session pr open, session pr ready, session pr reply, session pr resolve, session pr reviewers, session pr show, session pr status, session pr verdict, session relay, session route, session scrollback, session seal, session seed, session send, session watch, session who, settings describe, settings get, setup check, setup screen, skill accept, skill create, skill edit, skill list, skill promote, skill proposal, skill proposals, skill propose, skill refuse, skill revert, skill share, skill show, skill usage, skill versions, soul shared, soul templates, ui apps delete, ui apps get, ui apps list, ui apps set, ui catalog, ui contributions, ui prefs get, ui prefs reset, ui prefs set, usage, whoami, worktree branches, worktree list and worktree rules | never runs account add, account default, account label, account list, account remove, agent avatar content, agent avatar frame, agent avatar store, agent avatar versions, agent create, agent delete, agent rename, agent set-account, agent set-avatar, agent set-budget, agent set-color, agent set-default, agent set-default-reviewer, agent set-description, agent set-fallback, agent set-host, agent set-language, agent set-memory-budget, agent set-model, agent set-reply, agent set-soul, agent set-tags, agent soul write, approve allow, approve defaults, approve deny, approve mode, approve quiet, approve rule, attach, config set, config unset, connect login, connect logout, connection add, connection list, connection log, connection remove, connection revoke, device approve, device deny, device list, device pair, device revoke, env set, env unset, host accounts, host add, host check, host discover, host provision, host rm, host set, host start, host trust, mcp add, mcp connect, mcp disable, mcp enable, mcp header, mcp import, mcp list, mcp remove, mcp restart, mcp rule, mcp weight, memory forget, models refresh, person add, person link, person list, plugin add, plugin pin, plugin rm, plugin unpin, project create, project repo-add, project repo-remove, proxy command, proxy events, role grant, role list, role map add, role map list, role map remove, role revoke, role show, schedule add, schedule pause, schedule resume, schedule rm, schedule run, service restart, service update, session accounts, session adopt-salon, session archive, session close, session commit, session compact, session create, session effort, session end, session follow, session fork, session git, session interrupt, session lang, session move, session open-project, session overview, session pick, session pr approve, session pr merge, session pr request-changes, session pr review, session pre-review, session push, session relaunch, session rename, session resume, session revert, session rewind, session seen, session set-account, session set-budget, session set-compact, session set-mode, session set-project, session set-title, session shell, session switch, session undo, session unfollow, set home, set lang, set source, settings set, setup run, skill activate, skill import, skill repo check, skill repo follow, skill repo list, skill repo unfollow, soul set-shared, vault export, vault list, vault rm, vault rotate, vault set, worktree attach, worktree delete, worktree delete-branch, worktree prune-merged and worktree set-rules
-describe	viewer	runs agent list, agent show, agent soul history, approve granted, approve list, approve rules, commands, config get, connect status, env get, forge issues, forge pulls, health, host list, memory list, memory locate, memory search, models list, notice list, org join, org leave, org members, org usage, plugin list, project join, project list, project show, queue list, routes, schedule list, session backstage, session checkpoints, session comment list, session context, session get-mode, session history, session info, session issue list, session issue show, session list, session log, session pr checks, session pr comments, session pr commits, session pr inbox, session pr reviewers, session pr show, session pr status, session scrollback, session watch, session who, settings describe, setup check, setup screen, skill list, skill proposal, skill proposals, skill show, skill usage, skill versions, soul shared, soul templates, ui apps get, ui apps list, ui catalog, ui contributions, ui prefs get, usage, whoami, worktree branches, worktree list and worktree rules | never runs account add, account default, account label, account list, account remove, agent avatar content, agent avatar frame, agent avatar store, agent avatar versions, agent create, agent delete, agent rename, agent set-account, agent set-avatar, agent set-budget, agent set-color, agent set-default, agent set-default-reviewer, agent set-description, agent set-fallback, agent set-host, agent set-language, agent set-memory-budget, agent set-model, agent set-reply, agent set-soul, agent set-tags, agent soul write, approve allow, approve ask, approve defaults, approve deny, approve mode, approve quiet, approve rule, attach, config set, config unset, connect login, connect logout, connection add, connection default, connection list, connection log, connection move, connection remove, connection request, connection revoke, connection share, connection unshare, device approve, device deny, device list, device pair, device revoke, env request, env set, env unset, host accounts, host add, host check, host discover, host provision, host rm, host set, host start, host trust, mcp add, mcp connect, mcp disable, mcp enable, mcp header, mcp import, mcp list, mcp remove, mcp restart, mcp rule, mcp weight, memory forget, memory record, memory unlink, models refresh, org create, org invite, org remove, person add, person link, person list, plugin add, plugin pin, plugin rm, plugin unpin, project abbrev-clear, project abbrev-set, project add, project create, project element, project host-add, project invite, project invite-revoke, project remove, project repo-add, project repo-remove, project role, project visibility, proxy command, proxy events, queue drop, queue edit, role grant, role list, role map add, role map list, role map remove, role revoke, role show, schedule add, schedule pause, schedule resume, schedule rm, schedule run, service restart, service update, session accounts, session adopt-salon, session archive, session changes, session close, session comment add, session comment reply, session comment resolve, session commit, session commits, session compact, session create, session delegate, session done, session effort, session end, session fanout, session files, session follow, session fork, session git, session handoff, session interrupt, session issue comment, session issue open, session lang, session merge, session move, session open-project, session overview, session pick, session pr approve, session pr comment-line, session pr file, session pr merge, session pr open, session pr ready, session pr reply, session pr request-changes, session pr resolve, session pr review, session pr verdict, session pre-review, session push, session relaunch, session relay, session rename, session resume, session revert, session rewind, session route, session seal, session seed, session seen, session send, session set-account, session set-budget, session set-compact, session set-mode, session set-project, session set-title, session shell, session switch, session undo, session unfollow, set home, set lang, set source, settings get, settings set, setup run, skill accept, skill activate, skill create, skill edit, skill import, skill promote, skill propose, skill refuse, skill repo check, skill repo follow, skill repo list, skill repo unfollow, skill revert, skill share, soul set-shared, ui apps delete, ui apps set, ui prefs reset, ui prefs set, vault export, vault list, vault rm, vault rotate, vault set, worktree attach, worktree delete, worktree delete-branch, worktree prune-merged and worktree set-rules
-describe	agent	runs agent list, agent show, agent soul history, approve ask, approve granted, approve list, approve rules, commands, config get, connect status, connection request, env get, env request, health, host list, memory list, memory locate, memory record, memory search, memory unlink, models list, plugin list, project list, schedule list, session archive, session backstage, session checkpoints, session close, session comment add, session comment list, session comment reply, session comment resolve, session context, session delegate, session done, session fanout, session handoff, session history, session info, session interrupt, session issue comment, session issue list, session issue open, session issue show, session list, session log, session merge, session open-project, session pr checks, session pr comment-line, session pr comments, session pr commits, session pr inbox, session pr open, session pr ready, session pr reply, session pr resolve, session pr reviewers, session pr status, session pr verdict, session pre-review, session relay, session route, session scrollback, session seal, session seed, session send, session set-title, session watch, session who, settings describe, setup check, setup screen, skill list, skill proposal, skill proposals, skill propose, skill show, skill usage, skill versions, soul shared, soul templates, ui catalog, ui contributions, usage and whoami | never runs account add, account default, account label, account list, account remove, agent avatar content, agent avatar frame, agent avatar store, agent avatar versions, agent create, agent delete, agent rename, agent set-account, agent set-avatar, agent set-budget, agent set-color, agent set-default, agent set-default-reviewer, agent set-description, agent set-fallback, agent set-host, agent set-language, agent set-memory-budget, agent set-model, agent set-reply, agent set-soul, agent set-tags, agent soul write, approve allow, approve defaults, approve deny, approve mode, approve quiet, approve rule, attach, config set, config unset, connect login, connect logout, connection add, connection default, connection list, connection log, connection move, connection remove, connection revoke, connection share, connection unshare, device approve, device deny, device list, device pair, device revoke, env set, env unset, forge issues, forge pulls, host accounts, host add, host check, host discover, host provision, host rm, host set, host start, host trust, mcp add, mcp connect, mcp disable, mcp enable, mcp header, mcp import, mcp list, mcp remove, mcp restart, mcp rule, mcp weight, memory forget, models refresh, notice list, org create, org invite, org join, org leave, org members, org remove, org usage, person add, person link, person list, plugin add, plugin pin, plugin rm, plugin unpin, project abbrev-clear, project abbrev-set, project add, project create, project element, project host-add, project invite, project invite-revoke, project join, project remove, project repo-add, project repo-remove, project role, project show, project visibility, proxy command, proxy events, queue drop, queue edit, queue list, role grant, role list, role map add, role map list, role map remove, role revoke, role show, routes, schedule add, schedule pause, schedule resume, schedule rm, schedule run, service restart, service update, session accounts, session adopt-salon, session changes, session commit, session commits, session compact, session create, session effort, session end, session files, session follow, session fork, session get-mode, session git, session lang, session move, session overview, session pick, session pr approve, session pr file, session pr merge, session pr request-changes, session pr review, session pr show, session push, session relaunch, session rename, session resume, session revert, session rewind, session seen, session set-account, session set-budget, session set-compact, session set-mode, session set-project, session shell, session switch, session undo, session unfollow, set home, set lang, set source, settings get, settings set, setup run, skill accept, skill activate, skill create, skill edit, skill import, skill promote, skill refuse, skill repo check, skill repo follow, skill repo list, skill repo unfollow, skill revert, skill share, soul set-shared, ui apps delete, ui apps get, ui apps list, ui apps set, ui prefs get, ui prefs reset, ui prefs set, vault export, vault list, vault rm, vault rotate, vault set, worktree attach, worktree branches, worktree delete, worktree delete-branch, worktree list, worktree prune-merged, worktree rules and worktree set-rules
-describe	steward	runs everything | never runs account add, account default, account label, account list, account remove, agent soul write, approve allow, approve defaults, approve deny, approve mode, approve quiet, approve rule, config set, config unset, connect login, connect logout, connection add, connection default, connection list, connection log, connection move, connection remove, connection request, connection revoke, connection share, connection unshare, device approve, device deny, device list, device pair, device revoke, env set, env unset, mcp add, mcp disable, mcp enable, mcp header, mcp import, mcp remove, mcp restart, mcp rule, notice list, org create, org invite, org join, org leave, org members, org remove, org usage, person add, person link, person list, plugin pin, plugin unpin, project abbrev-clear, project abbrev-set, project add, project create, project element, project host-add, project invite, project invite-revoke, project join, project list, project remove, project repo-add, project repo-remove, project role, project show, project visibility, proxy command, proxy events, queue drop, queue edit, queue list, role grant, role list, role map add, role map list, role map remove, role revoke, role show, session create, session pr approve, session pr merge, session pr request-changes, session pr review, settings get, settings set, setup run, skill accept, skill activate, skill create, skill edit, skill import, skill promote, skill refuse, skill repo check, skill repo follow, skill repo list, skill repo unfollow, skill revert, skill share, ui apps delete, ui apps get, ui apps list, ui apps set, ui prefs get, ui prefs reset, ui prefs set, vault export, vault list, vault rm, vault rotate, vault set, worktree delete and worktree prune-merged
+describe	member	runs agent list, agent show, agent soul history, approve ask, approve granted, approve list, approve rules, bot list, commands, config get, connect status, connection default, connection move, connection request, connection share, connection unshare, env get, env request, forge issues, forge pulls, gateway list, health, host list, memory list, memory locate, memory record, memory search, memory unlink, models list, notice list, notice routes, org create, org invite, org join, org leave, org members, org remove, org usage, plugin list, project abbrev-clear, project abbrev-set, project add, project element, project host-add, project invite, project invite-revoke, project join, project list, project remove, project role, project show, project visibility, queue drop, queue edit, queue list, routes, schedule list, session backstage, session changes, session checkpoints, session comment add, session comment list, session comment reply, session comment resolve, session commits, session context, session delegate, session done, session fanout, session files, session get-mode, session handoff, session history, session info, session issue comment, session issue list, session issue open, session issue show, session list, session log, session merge, session pr checks, session pr comment-line, session pr comments, session pr commits, session pr file, session pr inbox, session pr open, session pr ready, session pr reply, session pr resolve, session pr reviewers, session pr show, session pr status, session pr verdict, session relay, session route, session scrollback, session seal, session seed, session send, session watch, session who, settings describe, settings get, setup check, setup screen, skill accept, skill create, skill edit, skill list, skill promote, skill proposal, skill proposals, skill propose, skill refuse, skill revert, skill share, skill show, skill usage, skill versions, soul shared, soul templates, ui apps delete, ui apps get, ui apps list, ui apps set, ui catalog, ui contributions, ui prefs get, ui prefs reset, ui prefs set, usage, whoami, worktree branches, worktree list and worktree rules | never runs account add, account default, account label, account list, account remove, agent avatar content, agent avatar frame, agent avatar store, agent avatar versions, agent create, agent delete, agent rename, agent set-account, agent set-avatar, agent set-budget, agent set-color, agent set-default, agent set-default-reviewer, agent set-description, agent set-fallback, agent set-host, agent set-language, agent set-memory-budget, agent set-model, agent set-reply, agent set-soul, agent set-tags, agent soul write, approve allow, approve defaults, approve deny, approve mode, approve quiet, approve rule, attach, bot set, config set, config unset, connect login, connect logout, connection add, connection list, connection log, connection remove, connection revoke, device approve, device deny, device list, device pair, device revoke, env set, env unset, gateway defaults, host accounts, host add, host check, host discover, host provision, host rm, host set, host start, host trust, mcp add, mcp connect, mcp disable, mcp enable, mcp header, mcp import, mcp list, mcp remove, mcp restart, mcp rule, mcp weight, memory forget, models refresh, notice route, person add, person link, person list, plugin add, plugin pin, plugin rm, plugin unpin, project create, project repo-add, project repo-remove, proxy command, proxy events, role grant, role list, role map add, role map list, role map remove, role revoke, role show, schedule add, schedule pause, schedule resume, schedule rm, schedule run, service restart, service update, session accounts, session adopt-salon, session archive, session close, session commit, session compact, session create, session effort, session end, session follow, session fork, session git, session interrupt, session lang, session move, session open-project, session overview, session pick, session pr approve, session pr merge, session pr request-changes, session pr review, session pre-review, session push, session relaunch, session rename, session resume, session revert, session rewind, session seen, session set-account, session set-budget, session set-compact, session set-mode, session set-project, session set-title, session shell, session switch, session undo, session unfollow, set home, set lang, set source, settings set, setup run, skill activate, skill import, skill repo check, skill repo follow, skill repo list, skill repo unfollow, soul set-shared, vault export, vault list, vault rm, vault rotate, vault set, worktree attach, worktree delete, worktree delete-branch, worktree prune-merged and worktree set-rules
+describe	viewer	runs agent list, agent show, agent soul history, approve granted, approve list, approve rules, bot list, commands, config get, connect status, env get, forge issues, forge pulls, gateway list, health, host list, memory list, memory locate, memory search, models list, notice list, notice routes, org join, org leave, org members, org usage, plugin list, project join, project list, project show, queue list, routes, schedule list, session backstage, session checkpoints, session comment list, session context, session get-mode, session history, session info, session issue list, session issue show, session list, session log, session pr checks, session pr comments, session pr commits, session pr inbox, session pr reviewers, session pr show, session pr status, session scrollback, session watch, session who, settings describe, setup check, setup screen, skill list, skill proposal, skill proposals, skill show, skill usage, skill versions, soul shared, soul templates, ui apps get, ui apps list, ui catalog, ui contributions, ui prefs get, usage, whoami, worktree branches, worktree list and worktree rules | never runs account add, account default, account label, account list, account remove, agent avatar content, agent avatar frame, agent avatar store, agent avatar versions, agent create, agent delete, agent rename, agent set-account, agent set-avatar, agent set-budget, agent set-color, agent set-default, agent set-default-reviewer, agent set-description, agent set-fallback, agent set-host, agent set-language, agent set-memory-budget, agent set-model, agent set-reply, agent set-soul, agent set-tags, agent soul write, approve allow, approve ask, approve defaults, approve deny, approve mode, approve quiet, approve rule, attach, bot set, config set, config unset, connect login, connect logout, connection add, connection default, connection list, connection log, connection move, connection remove, connection request, connection revoke, connection share, connection unshare, device approve, device deny, device list, device pair, device revoke, env request, env set, env unset, gateway defaults, host accounts, host add, host check, host discover, host provision, host rm, host set, host start, host trust, mcp add, mcp connect, mcp disable, mcp enable, mcp header, mcp import, mcp list, mcp remove, mcp restart, mcp rule, mcp weight, memory forget, memory record, memory unlink, models refresh, notice route, org create, org invite, org remove, person add, person link, person list, plugin add, plugin pin, plugin rm, plugin unpin, project abbrev-clear, project abbrev-set, project add, project create, project element, project host-add, project invite, project invite-revoke, project remove, project repo-add, project repo-remove, project role, project visibility, proxy command, proxy events, queue drop, queue edit, role grant, role list, role map add, role map list, role map remove, role revoke, role show, schedule add, schedule pause, schedule resume, schedule rm, schedule run, service restart, service update, session accounts, session adopt-salon, session archive, session changes, session close, session comment add, session comment reply, session comment resolve, session commit, session commits, session compact, session create, session delegate, session done, session effort, session end, session fanout, session files, session follow, session fork, session git, session handoff, session interrupt, session issue comment, session issue open, session lang, session merge, session move, session open-project, session overview, session pick, session pr approve, session pr comment-line, session pr file, session pr merge, session pr open, session pr ready, session pr reply, session pr request-changes, session pr resolve, session pr review, session pr verdict, session pre-review, session push, session relaunch, session relay, session rename, session resume, session revert, session rewind, session route, session seal, session seed, session seen, session send, session set-account, session set-budget, session set-compact, session set-mode, session set-project, session set-title, session shell, session switch, session undo, session unfollow, set home, set lang, set source, settings get, settings set, setup run, skill accept, skill activate, skill create, skill edit, skill import, skill promote, skill propose, skill refuse, skill repo check, skill repo follow, skill repo list, skill repo unfollow, skill revert, skill share, soul set-shared, ui apps delete, ui apps set, ui prefs reset, ui prefs set, vault export, vault list, vault rm, vault rotate, vault set, worktree attach, worktree delete, worktree delete-branch, worktree prune-merged and worktree set-rules
+describe	agent	runs agent list, agent show, agent soul history, approve ask, approve granted, approve list, approve rules, bot list, commands, config get, connect status, connection request, env get, env request, health, host list, memory list, memory locate, memory record, memory search, memory unlink, models list, plugin list, project list, schedule list, session archive, session backstage, session checkpoints, session close, session comment add, session comment list, session comment reply, session comment resolve, session context, session delegate, session done, session fanout, session handoff, session history, session info, session interrupt, session issue comment, session issue list, session issue open, session issue show, session list, session log, session merge, session open-project, session pr checks, session pr comment-line, session pr comments, session pr commits, session pr inbox, session pr open, session pr ready, session pr reply, session pr resolve, session pr reviewers, session pr status, session pr verdict, session pre-review, session relay, session route, session scrollback, session seal, session seed, session send, session set-title, session watch, session who, settings describe, setup check, setup screen, skill list, skill proposal, skill proposals, skill propose, skill show, skill usage, skill versions, soul shared, soul templates, ui catalog, ui contributions, usage and whoami | never runs account add, account default, account label, account list, account remove, agent avatar content, agent avatar frame, agent avatar store, agent avatar versions, agent create, agent delete, agent rename, agent set-account, agent set-avatar, agent set-budget, agent set-color, agent set-default, agent set-default-reviewer, agent set-description, agent set-fallback, agent set-host, agent set-language, agent set-memory-budget, agent set-model, agent set-reply, agent set-soul, agent set-tags, agent soul write, approve allow, approve defaults, approve deny, approve mode, approve quiet, approve rule, attach, bot set, config set, config unset, connect login, connect logout, connection add, connection default, connection list, connection log, connection move, connection remove, connection revoke, connection share, connection unshare, device approve, device deny, device list, device pair, device revoke, env set, env unset, forge issues, forge pulls, gateway defaults, gateway list, host accounts, host add, host check, host discover, host provision, host rm, host set, host start, host trust, mcp add, mcp connect, mcp disable, mcp enable, mcp header, mcp import, mcp list, mcp remove, mcp restart, mcp rule, mcp weight, memory forget, models refresh, notice list, notice route, notice routes, org create, org invite, org join, org leave, org members, org remove, org usage, person add, person link, person list, plugin add, plugin pin, plugin rm, plugin unpin, project abbrev-clear, project abbrev-set, project add, project create, project element, project host-add, project invite, project invite-revoke, project join, project remove, project repo-add, project repo-remove, project role, project show, project visibility, proxy command, proxy events, queue drop, queue edit, queue list, role grant, role list, role map add, role map list, role map remove, role revoke, role show, routes, schedule add, schedule pause, schedule resume, schedule rm, schedule run, service restart, service update, session accounts, session adopt-salon, session changes, session commit, session commits, session compact, session create, session effort, session end, session files, session follow, session fork, session get-mode, session git, session lang, session move, session overview, session pick, session pr approve, session pr file, session pr merge, session pr request-changes, session pr review, session pr show, session push, session relaunch, session rename, session resume, session revert, session rewind, session seen, session set-account, session set-budget, session set-compact, session set-mode, session set-project, session shell, session switch, session undo, session unfollow, set home, set lang, set source, settings get, settings set, setup run, skill accept, skill activate, skill create, skill edit, skill import, skill promote, skill refuse, skill repo check, skill repo follow, skill repo list, skill repo unfollow, skill revert, skill share, soul set-shared, ui apps delete, ui apps get, ui apps list, ui apps set, ui prefs get, ui prefs reset, ui prefs set, vault export, vault list, vault rm, vault rotate, vault set, worktree attach, worktree branches, worktree delete, worktree delete-branch, worktree list, worktree prune-merged, worktree rules and worktree set-rules
+describe	steward	runs everything | never runs account add, account default, account label, account list, account remove, agent soul write, approve allow, approve defaults, approve deny, approve mode, approve quiet, approve rule, config set, config unset, connect login, connect logout, connection add, connection default, connection list, connection log, connection move, connection remove, connection request, connection revoke, connection share, connection unshare, device approve, device deny, device list, device pair, device revoke, env set, env unset, gateway defaults, gateway list, mcp add, mcp disable, mcp enable, mcp header, mcp import, mcp remove, mcp restart, mcp rule, notice list, notice route, notice routes, org create, org invite, org join, org leave, org members, org remove, org usage, person add, person link, person list, plugin pin, plugin unpin, project abbrev-clear, project abbrev-set, project add, project create, project element, project host-add, project invite, project invite-revoke, project join, project list, project remove, project repo-add, project repo-remove, project role, project show, project visibility, proxy command, proxy events, queue drop, queue edit, queue list, role grant, role list, role map add, role map list, role map remove, role revoke, role show, session create, session pr approve, session pr merge, session pr request-changes, session pr review, settings get, settings set, setup run, skill accept, skill activate, skill create, skill edit, skill import, skill promote, skill refuse, skill repo check, skill repo follow, skill repo list, skill repo unfollow, skill revert, skill share, ui apps delete, ui apps get, ui apps list, ui apps set, ui prefs get, ui prefs reset, ui prefs set, vault export, vault list, vault rm, vault rotate, vault set, worktree delete and worktree prune-merged
 daemon	account add	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
 daemon	account default	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
 daemon	account label	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
@@ -943,6 +961,8 @@ daemon	approve quiet	daemon=if-running	state_locked=false	session_arg=-	local_re
 daemon	approve rule	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
 daemon	approve rules	daemon=if-running	state_locked=false	session_arg=session	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
 daemon	attach	daemon=none	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	bot list	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	bot set	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
 daemon	commands	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
 daemon	condense	daemon=unknown	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
 daemon	config get	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
@@ -972,6 +992,8 @@ daemon	env set	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=
 daemon	env unset	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
 daemon	forge issues	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
 daemon	forge pulls	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	gateway defaults	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	gateway list	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
 daemon	health	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
 daemon	host accounts	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
 daemon	host add	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
@@ -1004,6 +1026,8 @@ daemon	memory unlink	daemon=if-running	state_locked=false	session_arg=-	local_re
 daemon	models list	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
 daemon	models refresh	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
 daemon	notice list	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	notice route	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	notice routes	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
 daemon	org create	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
 daemon	org invite	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
 daemon	org join	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
@@ -1199,601 +1223,613 @@ daemon	worktree list	daemon=none	state_locked=false	session_arg=-	local_refusal_
 daemon	worktree prune-merged	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
 daemon	worktree rules	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
 daemon	worktree set-rules	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-dispatch	account add	ran=true	restarter=true	err=-
+dispatch	account add	ran=true	err=-
 usage	account add	ran=false	en=account add: unknown flag --golden-unknown-flag	fr=account add : option inconnue --golden-unknown-flag
-dispatch	account default	ran=true	restarter=true	err=-
+dispatch	account default	ran=true	err=-
 usage	account default	ran=false	en=account default: unknown flag --golden-unknown-flag	fr=account default : option inconnue --golden-unknown-flag
-dispatch	account label	ran=true	restarter=true	err=-
+dispatch	account label	ran=true	err=-
 usage	account label	ran=false	en=account label: unknown flag --golden-unknown-flag	fr=account label : option inconnue --golden-unknown-flag
-dispatch	account list	ran=true	restarter=true	err=-
+dispatch	account list	ran=true	err=-
 usage	account list	ran=false	en=account list: unknown flag --golden-unknown-flag	fr=account list : option inconnue --golden-unknown-flag
-dispatch	account remove	ran=true	restarter=true	err=-
+dispatch	account remove	ran=true	err=-
 usage	account remove	ran=false	en=account remove: unknown flag --golden-unknown-flag	fr=account remove : option inconnue --golden-unknown-flag
-dispatch	agent avatar content	ran=false	restarter=false	err=cli.usageError
+dispatch	agent avatar content	ran=false	err=cli.usageError
 usage	agent avatar content	ran=false	en=agent avatar content: unknown flag --golden-unknown-flag	fr=agent avatar content : option inconnue --golden-unknown-flag
-dispatch	agent avatar frame	ran=false	restarter=false	err=cli.usageError
+dispatch	agent avatar frame	ran=false	err=cli.usageError
 usage	agent avatar frame	ran=false	en=agent avatar frame: unknown flag --golden-unknown-flag	fr=agent avatar frame : option inconnue --golden-unknown-flag
-dispatch	agent avatar store	ran=false	restarter=false	err=cli.usageError
+dispatch	agent avatar store	ran=false	err=cli.usageError
 usage	agent avatar store	ran=false	en=agent avatar store: unknown flag --golden-unknown-flag	fr=agent avatar store : option inconnue --golden-unknown-flag
-dispatch	agent avatar versions	ran=false	restarter=false	err=cli.usageError
+dispatch	agent avatar versions	ran=false	err=cli.usageError
 usage	agent avatar versions	ran=false	en=agent avatar versions: unknown flag --golden-unknown-flag	fr=agent avatar versions : option inconnue --golden-unknown-flag
-dispatch	agent create	ran=false	restarter=false	err=cli.usageError
+dispatch	agent create	ran=false	err=cli.usageError
 usage	agent create	ran=false	en=agent create: unknown flag --golden-unknown-flag	fr=agent create : option inconnue --golden-unknown-flag
-dispatch	agent delete	ran=false	restarter=false	err=cli.usageError
+dispatch	agent delete	ran=false	err=cli.usageError
 usage	agent delete	ran=false	en=agent delete: unknown flag --golden-unknown-flag	fr=agent delete : option inconnue --golden-unknown-flag
-dispatch	agent list	ran=true	restarter=true	err=-
+dispatch	agent list	ran=true	err=-
 usage	agent list	ran=false	en=agent list: unknown flag --golden-unknown-flag	fr=agent list : option inconnue --golden-unknown-flag
-dispatch	agent rename	ran=false	restarter=false	err=cli.usageError
+dispatch	agent rename	ran=false	err=cli.usageError
 usage	agent rename	ran=false	en=agent rename: unknown flag --golden-unknown-flag	fr=agent rename : option inconnue --golden-unknown-flag
-dispatch	agent set-account	ran=false	restarter=false	err=cli.usageError
+dispatch	agent set-account	ran=false	err=cli.usageError
 usage	agent set-account	ran=false	en=agent set-account: unknown flag --golden-unknown-flag	fr=agent set-account : option inconnue --golden-unknown-flag
-dispatch	agent set-avatar	ran=false	restarter=false	err=cli.usageError
+dispatch	agent set-avatar	ran=false	err=cli.usageError
 usage	agent set-avatar	ran=false	en=agent set-avatar: unknown flag --golden-unknown-flag	fr=agent set-avatar : option inconnue --golden-unknown-flag
-dispatch	agent set-budget	ran=false	restarter=false	err=cli.usageError
+dispatch	agent set-budget	ran=false	err=cli.usageError
 usage	agent set-budget	ran=false	en=agent set-budget: unknown flag --golden-unknown-flag	fr=agent set-budget : option inconnue --golden-unknown-flag
-dispatch	agent set-color	ran=false	restarter=false	err=cli.usageError
+dispatch	agent set-color	ran=false	err=cli.usageError
 usage	agent set-color	ran=false	en=agent set-color: unknown flag --golden-unknown-flag	fr=agent set-color : option inconnue --golden-unknown-flag
-dispatch	agent set-default	ran=true	restarter=true	err=-
+dispatch	agent set-default	ran=true	err=-
 usage	agent set-default	ran=false	en=agent set-default: unknown flag --golden-unknown-flag	fr=agent set-default : option inconnue --golden-unknown-flag
-dispatch	agent set-default-reviewer	ran=true	restarter=true	err=-
+dispatch	agent set-default-reviewer	ran=true	err=-
 usage	agent set-default-reviewer	ran=false	en=agent set-default-reviewer: unknown flag --golden-unknown-flag	fr=agent set-default-reviewer : option inconnue --golden-unknown-flag
-dispatch	agent set-description	ran=false	restarter=false	err=cli.usageError
+dispatch	agent set-description	ran=false	err=cli.usageError
 usage	agent set-description	ran=false	en=agent set-description: unknown flag --golden-unknown-flag	fr=agent set-description : option inconnue --golden-unknown-flag
-dispatch	agent set-fallback	ran=false	restarter=false	err=cli.usageError
+dispatch	agent set-fallback	ran=false	err=cli.usageError
 usage	agent set-fallback	ran=false	en=agent set-fallback: unknown flag --golden-unknown-flag	fr=agent set-fallback : option inconnue --golden-unknown-flag
-dispatch	agent set-host	ran=false	restarter=false	err=cli.usageError
+dispatch	agent set-host	ran=false	err=cli.usageError
 usage	agent set-host	ran=false	en=agent set-host: unknown flag --golden-unknown-flag	fr=agent set-host : option inconnue --golden-unknown-flag
-dispatch	agent set-language	ran=false	restarter=false	err=cli.usageError
+dispatch	agent set-language	ran=false	err=cli.usageError
 usage	agent set-language	ran=false	en=agent set-language: unknown flag --golden-unknown-flag	fr=agent set-language : option inconnue --golden-unknown-flag
-dispatch	agent set-memory-budget	ran=false	restarter=false	err=cli.usageError
+dispatch	agent set-memory-budget	ran=false	err=cli.usageError
 usage	agent set-memory-budget	ran=false	en=agent set-memory-budget: unknown flag --golden-unknown-flag	fr=agent set-memory-budget : option inconnue --golden-unknown-flag
-dispatch	agent set-model	ran=false	restarter=false	err=cli.usageError
+dispatch	agent set-model	ran=false	err=cli.usageError
 usage	agent set-model	ran=false	en=agent set-model: unknown flag --golden-unknown-flag	fr=agent set-model : option inconnue --golden-unknown-flag
-dispatch	agent set-reply	ran=true	restarter=true	err=-
+dispatch	agent set-reply	ran=true	err=-
 usage	agent set-reply	ran=false	en=agent set-reply: unknown flag --golden-unknown-flag	fr=agent set-reply : option inconnue --golden-unknown-flag
-dispatch	agent set-soul	ran=false	restarter=false	err=cli.usageError
+dispatch	agent set-soul	ran=false	err=cli.usageError
 usage	agent set-soul	ran=false	en=agent set-soul: unknown flag --golden-unknown-flag	fr=agent set-soul : option inconnue --golden-unknown-flag
-dispatch	agent set-tags	ran=false	restarter=false	err=cli.usageError
+dispatch	agent set-tags	ran=false	err=cli.usageError
 usage	agent set-tags	ran=false	en=agent set-tags: unknown flag --golden-unknown-flag	fr=agent set-tags : option inconnue --golden-unknown-flag
-dispatch	agent show	ran=false	restarter=false	err=cli.usageError
+dispatch	agent show	ran=false	err=cli.usageError
 usage	agent show	ran=false	en=agent show: unknown flag --golden-unknown-flag	fr=agent show : option inconnue --golden-unknown-flag
-dispatch	agent soul history	ran=false	restarter=false	err=cli.usageError
+dispatch	agent soul history	ran=false	err=cli.usageError
 usage	agent soul history	ran=false	en=agent soul history: unknown flag --golden-unknown-flag	fr=agent soul history : option inconnue --golden-unknown-flag
-dispatch	agent soul write	ran=false	restarter=false	err=cli.usageError
+dispatch	agent soul write	ran=false	err=cli.usageError
 usage	agent soul write	ran=false	en=agent soul write: unknown flag --golden-unknown-flag	fr=agent soul write : option inconnue --golden-unknown-flag
-dispatch	approve allow	ran=true	restarter=true	err=-
+dispatch	approve allow	ran=true	err=-
 usage	approve allow	ran=false	en=approve allow: unknown flag --golden-unknown-flag	fr=approve allow : option inconnue --golden-unknown-flag
-dispatch	approve ask	ran=false	restarter=false	err=cli.usageError
+dispatch	approve ask	ran=false	err=cli.usageError
 usage	approve ask	ran=false	en=approve ask: unknown flag --golden-unknown-flag	fr=approve ask : option inconnue --golden-unknown-flag
-dispatch	approve defaults	ran=true	restarter=true	err=-
+dispatch	approve defaults	ran=true	err=-
 usage	approve defaults	ran=false	en=approve defaults: unknown flag --golden-unknown-flag	fr=approve defaults : option inconnue --golden-unknown-flag
-dispatch	approve deny	ran=true	restarter=true	err=-
+dispatch	approve deny	ran=true	err=-
 usage	approve deny	ran=false	en=approve deny: unknown flag --golden-unknown-flag	fr=approve deny : option inconnue --golden-unknown-flag
-dispatch	approve granted	ran=true	restarter=true	err=-
+dispatch	approve granted	ran=true	err=-
 usage	approve granted	ran=false	en=approve granted: unknown flag --golden-unknown-flag	fr=approve granted : option inconnue --golden-unknown-flag
-dispatch	approve list	ran=true	restarter=true	err=-
+dispatch	approve list	ran=true	err=-
 usage	approve list	ran=false	en=approve list: unknown flag --golden-unknown-flag	fr=approve list : option inconnue --golden-unknown-flag
-dispatch	approve mode	ran=true	restarter=true	err=-
+dispatch	approve mode	ran=true	err=-
 usage	approve mode	ran=false	en=approve mode: unknown flag --golden-unknown-flag	fr=approve mode : option inconnue --golden-unknown-flag
-dispatch	approve quiet	ran=true	restarter=true	err=-
+dispatch	approve quiet	ran=true	err=-
 usage	approve quiet	ran=false	en=approve quiet: unknown flag --golden-unknown-flag	fr=approve quiet : option inconnue --golden-unknown-flag
-dispatch	approve rule	ran=false	restarter=false	err=localized.SentinelError
+dispatch	approve rule	ran=false	err=*cli.phrase
 usage	approve rule	ran=false	en=approve rule writes or removes a rule: name one, or list the rules with `approve rules`	fr=approve rule writes or removes a rule: name one, or list the rules with `approve rules`
-dispatch	approve rules	ran=true	restarter=true	err=-
+dispatch	approve rules	ran=true	err=-
 usage	approve rules	ran=false	en=approve rules: unknown flag --golden-unknown-flag	fr=approve rules : option inconnue --golden-unknown-flag
-dispatch	attach	ran=false	restarter=false	err=cli.usageError
+dispatch	attach	ran=false	err=cli.usageError
 usage	attach	ran=false	en=attach: unknown flag --golden-unknown-flag	fr=attach : option inconnue --golden-unknown-flag
-dispatch	commands	ran=true	restarter=true	err=-
+dispatch	bot list	ran=true	err=-
+usage	bot list	ran=false	en=bot list: unknown flag --golden-unknown-flag	fr=bot list : option inconnue --golden-unknown-flag
+dispatch	bot set	ran=false	err=cli.usageError
+usage	bot set	ran=false	en=bot set: unknown flag --golden-unknown-flag	fr=bot set : option inconnue --golden-unknown-flag
+dispatch	commands	ran=true	err=-
 usage	commands	ran=false	en=commands: unknown flag --golden-unknown-flag	fr=commands : option inconnue --golden-unknown-flag
-dispatch	condense	ran=false	restarter=false	err=cli.usageError
+dispatch	condense	ran=false	err=cli.usageError
 usage	condense	ran=false	en=unknown command "condense --golden-unknown-flag"	fr=commande inconnue "condense --golden-unknown-flag"
-dispatch	config get	ran=true	restarter=true	err=-
+dispatch	config get	ran=true	err=-
 usage	config get	ran=false	en=config get: unknown flag --golden-unknown-flag	fr=config get : option inconnue --golden-unknown-flag
-dispatch	config set	ran=false	restarter=false	err=cli.usageError
+dispatch	config set	ran=false	err=cli.usageError
 usage	config set	ran=false	en=config set: unknown flag --golden-unknown-flag	fr=config set : option inconnue --golden-unknown-flag
-dispatch	config unset	ran=false	restarter=false	err=cli.usageError
+dispatch	config unset	ran=false	err=cli.usageError
 usage	config unset	ran=false	en=config unset: unknown flag --golden-unknown-flag	fr=config unset : option inconnue --golden-unknown-flag
-dispatch	connect login	ran=true	restarter=true	err=-
+dispatch	connect login	ran=true	err=-
 usage	connect login	ran=false	en=connect login: unknown flag --golden-unknown-flag	fr=connect login : option inconnue --golden-unknown-flag
-dispatch	connect logout	ran=true	restarter=true	err=-
+dispatch	connect logout	ran=true	err=-
 usage	connect logout	ran=false	en=connect logout: unknown flag --golden-unknown-flag	fr=connect logout : option inconnue --golden-unknown-flag
-dispatch	connect status	ran=true	restarter=true	err=-
+dispatch	connect status	ran=true	err=-
 usage	connect status	ran=false	en=connect status: unknown flag --golden-unknown-flag	fr=connect status : option inconnue --golden-unknown-flag
-dispatch	connection add	ran=true	restarter=true	err=-
+dispatch	connection add	ran=true	err=-
 usage	connection add	ran=false	en=connection add: unknown flag --golden-unknown-flag	fr=connection add : option inconnue --golden-unknown-flag
-dispatch	connection default	ran=true	restarter=true	err=-
+dispatch	connection default	ran=true	err=-
 usage	connection default	ran=false	en=connection default: unknown flag --golden-unknown-flag	fr=connection default : option inconnue --golden-unknown-flag
-dispatch	connection list	ran=true	restarter=true	err=-
+dispatch	connection list	ran=true	err=-
 usage	connection list	ran=false	en=connection list: unknown flag --golden-unknown-flag	fr=connection list : option inconnue --golden-unknown-flag
-dispatch	connection log	ran=true	restarter=true	err=-
+dispatch	connection log	ran=true	err=-
 usage	connection log	ran=false	en=connection log: unknown flag --golden-unknown-flag	fr=connection log : option inconnue --golden-unknown-flag
-dispatch	connection move	ran=true	restarter=true	err=-
+dispatch	connection move	ran=true	err=-
 usage	connection move	ran=false	en=connection move: unknown flag --golden-unknown-flag	fr=connection move : option inconnue --golden-unknown-flag
-dispatch	connection remove	ran=true	restarter=true	err=-
+dispatch	connection remove	ran=true	err=-
 usage	connection remove	ran=false	en=connection remove: unknown flag --golden-unknown-flag	fr=connection remove : option inconnue --golden-unknown-flag
-dispatch	connection request	ran=true	restarter=true	err=-
+dispatch	connection request	ran=true	err=-
 usage	connection request	ran=false	en=connection request: unknown flag --golden-unknown-flag	fr=connection request : option inconnue --golden-unknown-flag
-dispatch	connection revoke	ran=true	restarter=true	err=-
+dispatch	connection revoke	ran=true	err=-
 usage	connection revoke	ran=false	en=connection revoke: unknown flag --golden-unknown-flag	fr=connection revoke : option inconnue --golden-unknown-flag
-dispatch	connection share	ran=true	restarter=true	err=-
+dispatch	connection share	ran=true	err=-
 usage	connection share	ran=false	en=connection share: unknown flag --golden-unknown-flag	fr=connection share : option inconnue --golden-unknown-flag
-dispatch	connection unshare	ran=true	restarter=true	err=-
+dispatch	connection unshare	ran=true	err=-
 usage	connection unshare	ran=false	en=connection unshare: unknown flag --golden-unknown-flag	fr=connection unshare : option inconnue --golden-unknown-flag
-dispatch	device approve	ran=true	restarter=true	err=-
+dispatch	device approve	ran=true	err=-
 usage	device approve	ran=false	en=device approve: unknown flag --golden-unknown-flag	fr=device approve : option inconnue --golden-unknown-flag
-dispatch	device deny	ran=true	restarter=true	err=-
+dispatch	device deny	ran=true	err=-
 usage	device deny	ran=false	en=device deny: unknown flag --golden-unknown-flag	fr=device deny : option inconnue --golden-unknown-flag
-dispatch	device list	ran=true	restarter=true	err=-
+dispatch	device list	ran=true	err=-
 usage	device list	ran=false	en=device list: unknown flag --golden-unknown-flag	fr=device list : option inconnue --golden-unknown-flag
-dispatch	device pair	ran=true	restarter=true	err=-
+dispatch	device pair	ran=true	err=-
 usage	device pair	ran=false	en=device pair: unknown flag --golden-unknown-flag	fr=device pair : option inconnue --golden-unknown-flag
-dispatch	device revoke	ran=true	restarter=true	err=-
+dispatch	device revoke	ran=true	err=-
 usage	device revoke	ran=false	en=device revoke: unknown flag --golden-unknown-flag	fr=device revoke : option inconnue --golden-unknown-flag
-dispatch	env get	ran=true	restarter=true	err=-
+dispatch	env get	ran=true	err=-
 usage	env get	ran=false	en=env get: unknown flag --golden-unknown-flag	fr=env get : option inconnue --golden-unknown-flag
-dispatch	env request	ran=false	restarter=false	err=cli.usageError
+dispatch	env request	ran=false	err=cli.usageError
 usage	env request	ran=false	en=env request: unknown flag --golden-unknown-flag	fr=env request : option inconnue --golden-unknown-flag
-dispatch	env set	ran=false	restarter=false	err=cli.usageError
+dispatch	env set	ran=false	err=cli.usageError
 usage	env set	ran=false	en=env set: unknown flag --golden-unknown-flag	fr=env set : option inconnue --golden-unknown-flag
-dispatch	env unset	ran=false	restarter=false	err=cli.usageError
+dispatch	env unset	ran=false	err=cli.usageError
 usage	env unset	ran=false	en=env unset: unknown flag --golden-unknown-flag	fr=env unset : option inconnue --golden-unknown-flag
-dispatch	forge issues	ran=false	restarter=false	err=cli.usageError
+dispatch	forge issues	ran=false	err=cli.usageError
 usage	forge issues	ran=false	en=forge issues: unknown flag --golden-unknown-flag	fr=forge issues : option inconnue --golden-unknown-flag
-dispatch	forge pulls	ran=false	restarter=false	err=cli.usageError
+dispatch	forge pulls	ran=false	err=cli.usageError
 usage	forge pulls	ran=false	en=forge pulls: unknown flag --golden-unknown-flag	fr=forge pulls : option inconnue --golden-unknown-flag
-dispatch	health	ran=true	restarter=true	err=-
+dispatch	gateway defaults	ran=true	err=-
+usage	gateway defaults	ran=false	en=gateway defaults: unknown flag --golden-unknown-flag	fr=gateway defaults : option inconnue --golden-unknown-flag
+dispatch	gateway list	ran=true	err=-
+usage	gateway list	ran=false	en=gateway list: unknown flag --golden-unknown-flag	fr=gateway list : option inconnue --golden-unknown-flag
+dispatch	health	ran=true	err=-
 usage	health	ran=false	en=health: unknown flag --golden-unknown-flag	fr=health : option inconnue --golden-unknown-flag
-dispatch	host accounts	ran=true	restarter=true	err=-
+dispatch	host accounts	ran=true	err=-
 usage	host accounts	ran=false	en=host accounts: unknown flag --golden-unknown-flag	fr=host accounts : option inconnue --golden-unknown-flag
-dispatch	host add	ran=false	restarter=false	err=cli.usageError
+dispatch	host add	ran=false	err=cli.usageError
 usage	host add	ran=false	en=host add: unknown flag --golden-unknown-flag	fr=host add : option inconnue --golden-unknown-flag
-dispatch	host check	ran=true	restarter=true	err=-
+dispatch	host check	ran=true	err=-
 usage	host check	ran=false	en=host check: unknown flag --golden-unknown-flag	fr=host check : option inconnue --golden-unknown-flag
-dispatch	host discover	ran=true	restarter=true	err=-
+dispatch	host discover	ran=true	err=-
 usage	host discover	ran=false	en=host discover: unknown flag --golden-unknown-flag	fr=host discover : option inconnue --golden-unknown-flag
-dispatch	host list	ran=true	restarter=true	err=-
+dispatch	host list	ran=true	err=-
 usage	host list	ran=false	en=host list: unknown flag --golden-unknown-flag	fr=host list : option inconnue --golden-unknown-flag
-dispatch	host provision	ran=true	restarter=true	err=-
+dispatch	host provision	ran=true	err=-
 usage	host provision	ran=false	en=host provision: unknown flag --golden-unknown-flag	fr=host provision : option inconnue --golden-unknown-flag
-dispatch	host rm	ran=true	restarter=true	err=-
+dispatch	host rm	ran=true	err=-
 usage	host rm	ran=false	en=host rm: unknown flag --golden-unknown-flag	fr=host rm : option inconnue --golden-unknown-flag
-dispatch	host set	ran=true	restarter=true	err=-
+dispatch	host set	ran=true	err=-
 usage	host set	ran=false	en=host set: unknown flag --golden-unknown-flag	fr=host set : option inconnue --golden-unknown-flag
-dispatch	host start	ran=true	restarter=true	err=-
+dispatch	host start	ran=true	err=-
 usage	host start	ran=false	en=host start: unknown flag --golden-unknown-flag	fr=host start : option inconnue --golden-unknown-flag
-dispatch	host trust	ran=true	restarter=true	err=-
+dispatch	host trust	ran=true	err=-
 usage	host trust	ran=false	en=host trust: unknown flag --golden-unknown-flag	fr=host trust : option inconnue --golden-unknown-flag
-dispatch	install	ran=false	restarter=false	err=cli.usageError
+dispatch	install	ran=false	err=cli.usageError
 usage	install	ran=false	en=unknown command "install --golden-unknown-flag"	fr=commande inconnue "install --golden-unknown-flag"
-dispatch	mcp add	ran=true	restarter=true	err=-
+dispatch	mcp add	ran=true	err=-
 usage	mcp add	ran=false	en=mcp add: unknown flag --golden-unknown-flag	fr=mcp add : option inconnue --golden-unknown-flag
-dispatch	mcp connect	ran=true	restarter=true	err=-
+dispatch	mcp connect	ran=true	err=-
 usage	mcp connect	ran=false	en=mcp connect: unknown flag --golden-unknown-flag	fr=mcp connect : option inconnue --golden-unknown-flag
-dispatch	mcp disable	ran=true	restarter=true	err=-
+dispatch	mcp disable	ran=true	err=-
 usage	mcp disable	ran=false	en=mcp disable: unknown flag --golden-unknown-flag	fr=mcp disable : option inconnue --golden-unknown-flag
-dispatch	mcp enable	ran=true	restarter=true	err=-
+dispatch	mcp enable	ran=true	err=-
 usage	mcp enable	ran=false	en=mcp enable: unknown flag --golden-unknown-flag	fr=mcp enable : option inconnue --golden-unknown-flag
-dispatch	mcp header	ran=false	restarter=false	err=cli.usageError
+dispatch	mcp header	ran=false	err=cli.usageError
 usage	mcp header	ran=false	en=mcp header: unknown flag --golden-unknown-flag	fr=mcp header : option inconnue --golden-unknown-flag
-dispatch	mcp import	ran=false	restarter=false	err=cli.usageError
+dispatch	mcp import	ran=false	err=cli.usageError
 usage	mcp import	ran=false	en=mcp import: unknown flag --golden-unknown-flag	fr=mcp import : option inconnue --golden-unknown-flag
-dispatch	mcp list	ran=true	restarter=true	err=-
+dispatch	mcp list	ran=true	err=-
 usage	mcp list	ran=false	en=mcp list: unknown flag --golden-unknown-flag	fr=mcp list : option inconnue --golden-unknown-flag
-dispatch	mcp remove	ran=true	restarter=true	err=-
+dispatch	mcp remove	ran=true	err=-
 usage	mcp remove	ran=false	en=mcp remove: unknown flag --golden-unknown-flag	fr=mcp remove : option inconnue --golden-unknown-flag
-dispatch	mcp restart	ran=true	restarter=true	err=-
+dispatch	mcp restart	ran=true	err=-
 usage	mcp restart	ran=false	en=mcp restart: unknown flag --golden-unknown-flag	fr=mcp restart : option inconnue --golden-unknown-flag
-dispatch	mcp rule	ran=true	restarter=true	err=-
+dispatch	mcp rule	ran=true	err=-
 usage	mcp rule	ran=false	en=mcp rule: unknown flag --golden-unknown-flag	fr=mcp rule : option inconnue --golden-unknown-flag
-dispatch	mcp weight	ran=false	restarter=false	err=cli.usageError
+dispatch	mcp weight	ran=false	err=cli.usageError
 usage	mcp weight	ran=false	en=mcp weight: unknown flag --golden-unknown-flag	fr=mcp weight : option inconnue --golden-unknown-flag
-dispatch	memory forget	ran=false	restarter=false	err=cli.usageError
+dispatch	memory forget	ran=false	err=cli.usageError
 usage	memory forget	ran=false	en=memory forget: unknown flag --golden-unknown-flag	fr=memory forget : option inconnue --golden-unknown-flag
-dispatch	memory list	ran=true	restarter=true	err=-
+dispatch	memory list	ran=true	err=-
 usage	memory list	ran=false	en=memory list: unknown flag --golden-unknown-flag	fr=memory list : option inconnue --golden-unknown-flag
-dispatch	memory locate	ran=false	restarter=false	err=cli.usageError
+dispatch	memory locate	ran=false	err=cli.usageError
 usage	memory locate	ran=false	en=memory locate: unknown flag --golden-unknown-flag	fr=memory locate : option inconnue --golden-unknown-flag
-dispatch	memory record	ran=false	restarter=false	err=cli.usageError
+dispatch	memory record	ran=false	err=cli.usageError
 usage	memory record	ran=false	en=memory record: unknown flag --golden-unknown-flag	fr=memory record : option inconnue --golden-unknown-flag
-dispatch	memory search	ran=false	restarter=false	err=cli.usageError
+dispatch	memory search	ran=false	err=cli.usageError
 usage	memory search	ran=false	en=memory search: unknown flag --golden-unknown-flag	fr=memory search : option inconnue --golden-unknown-flag
-dispatch	memory unlink	ran=false	restarter=false	err=cli.usageError
+dispatch	memory unlink	ran=false	err=cli.usageError
 usage	memory unlink	ran=false	en=memory unlink: unknown flag --golden-unknown-flag	fr=memory unlink : option inconnue --golden-unknown-flag
-dispatch	models list	ran=true	restarter=true	err=-
+dispatch	models list	ran=true	err=-
 usage	models list	ran=false	en=models list: unknown flag --golden-unknown-flag	fr=models list : option inconnue --golden-unknown-flag
-dispatch	models refresh	ran=true	restarter=true	err=-
+dispatch	models refresh	ran=true	err=-
 usage	models refresh	ran=false	en=models refresh: unknown flag --golden-unknown-flag	fr=models refresh : option inconnue --golden-unknown-flag
-dispatch	notice list	ran=true	restarter=true	err=-
+dispatch	notice list	ran=true	err=-
 usage	notice list	ran=false	en=notice list: unknown flag --golden-unknown-flag	fr=notice list : option inconnue --golden-unknown-flag
-dispatch	org create	ran=true	restarter=true	err=-
+dispatch	notice route	ran=false	err=cli.usageError
+usage	notice route	ran=false	en=notice route: unknown flag --golden-unknown-flag	fr=notice route : option inconnue --golden-unknown-flag
+dispatch	notice routes	ran=true	err=-
+usage	notice routes	ran=false	en=notice routes: unknown flag --golden-unknown-flag	fr=notice routes : option inconnue --golden-unknown-flag
+dispatch	org create	ran=true	err=-
 usage	org create	ran=false	en=org create: unknown flag --golden-unknown-flag	fr=org create : option inconnue --golden-unknown-flag
-dispatch	org invite	ran=true	restarter=true	err=-
+dispatch	org invite	ran=true	err=-
 usage	org invite	ran=false	en=org invite: unknown flag --golden-unknown-flag	fr=org invite : option inconnue --golden-unknown-flag
-dispatch	org join	ran=true	restarter=true	err=-
+dispatch	org join	ran=true	err=-
 usage	org join	ran=false	en=org join: unknown flag --golden-unknown-flag	fr=org join : option inconnue --golden-unknown-flag
-dispatch	org leave	ran=true	restarter=true	err=-
+dispatch	org leave	ran=true	err=-
 usage	org leave	ran=false	en=org leave: unknown flag --golden-unknown-flag	fr=org leave : option inconnue --golden-unknown-flag
-dispatch	org members	ran=true	restarter=true	err=-
+dispatch	org members	ran=true	err=-
 usage	org members	ran=false	en=org members: unknown flag --golden-unknown-flag	fr=org members : option inconnue --golden-unknown-flag
-dispatch	org remove	ran=true	restarter=true	err=-
+dispatch	org remove	ran=true	err=-
 usage	org remove	ran=false	en=org remove: unknown flag --golden-unknown-flag	fr=org remove : option inconnue --golden-unknown-flag
-dispatch	org usage	ran=true	restarter=true	err=-
+dispatch	org usage	ran=true	err=-
 usage	org usage	ran=false	en=org usage: unknown flag --golden-unknown-flag	fr=org usage : option inconnue --golden-unknown-flag
-dispatch	person add	ran=true	restarter=true	err=-
+dispatch	person add	ran=true	err=-
 usage	person add	ran=false	en=person add: unknown flag --golden-unknown-flag	fr=person add : option inconnue --golden-unknown-flag
-dispatch	person link	ran=true	restarter=true	err=-
+dispatch	person link	ran=true	err=-
 usage	person link	ran=false	en=person link: unknown flag --golden-unknown-flag	fr=person link : option inconnue --golden-unknown-flag
-dispatch	person list	ran=true	restarter=true	err=-
+dispatch	person list	ran=true	err=-
 usage	person list	ran=false	en=person list: unknown flag --golden-unknown-flag	fr=person list : option inconnue --golden-unknown-flag
-dispatch	plugin add	ran=true	restarter=true	err=-
+dispatch	plugin add	ran=true	err=-
 usage	plugin add	ran=false	en=plugin add: unknown flag --golden-unknown-flag	fr=plugin add : option inconnue --golden-unknown-flag
-dispatch	plugin list	ran=true	restarter=true	err=-
+dispatch	plugin list	ran=true	err=-
 usage	plugin list	ran=false	en=plugin list: unknown flag --golden-unknown-flag	fr=plugin list : option inconnue --golden-unknown-flag
-dispatch	plugin pin	ran=true	restarter=true	err=-
+dispatch	plugin pin	ran=true	err=-
 usage	plugin pin	ran=false	en=plugin pin: unknown flag --golden-unknown-flag	fr=plugin pin : option inconnue --golden-unknown-flag
-dispatch	plugin rm	ran=true	restarter=true	err=-
+dispatch	plugin rm	ran=true	err=-
 usage	plugin rm	ran=false	en=plugin rm: unknown flag --golden-unknown-flag	fr=plugin rm : option inconnue --golden-unknown-flag
-dispatch	plugin unpin	ran=true	restarter=true	err=-
+dispatch	plugin unpin	ran=true	err=-
 usage	plugin unpin	ran=false	en=plugin unpin: unknown flag --golden-unknown-flag	fr=plugin unpin : option inconnue --golden-unknown-flag
-dispatch	project abbrev-clear	ran=false	restarter=false	err=cli.usageError
+dispatch	project abbrev-clear	ran=false	err=cli.usageError
 usage	project abbrev-clear	ran=false	en=project abbrev-clear: unknown flag --golden-unknown-flag	fr=project abbrev-clear : option inconnue --golden-unknown-flag
-dispatch	project abbrev-set	ran=false	restarter=false	err=cli.usageError
+dispatch	project abbrev-set	ran=false	err=cli.usageError
 usage	project abbrev-set	ran=false	en=project abbrev-set: unknown flag --golden-unknown-flag	fr=project abbrev-set : option inconnue --golden-unknown-flag
-dispatch	project add	ran=false	restarter=false	err=cli.usageError
+dispatch	project add	ran=false	err=cli.usageError
 usage	project add	ran=false	en=project add: unknown flag --golden-unknown-flag	fr=project add : option inconnue --golden-unknown-flag
-dispatch	project create	ran=false	restarter=false	err=cli.usageError
+dispatch	project create	ran=false	err=cli.usageError
 usage	project create	ran=false	en=project create: unknown flag --golden-unknown-flag	fr=project create : option inconnue --golden-unknown-flag
-dispatch	project element	ran=false	restarter=false	err=cli.usageError
+dispatch	project element	ran=false	err=cli.usageError
 usage	project element	ran=false	en=project element: unknown flag --golden-unknown-flag	fr=project element : option inconnue --golden-unknown-flag
-dispatch	project host-add	ran=false	restarter=false	err=cli.usageError
+dispatch	project host-add	ran=false	err=cli.usageError
 usage	project host-add	ran=false	en=project host-add: unknown flag --golden-unknown-flag	fr=project host-add : option inconnue --golden-unknown-flag
-dispatch	project invite	ran=false	restarter=false	err=cli.usageError
+dispatch	project invite	ran=false	err=cli.usageError
 usage	project invite	ran=false	en=project invite: unknown flag --golden-unknown-flag	fr=project invite : option inconnue --golden-unknown-flag
-dispatch	project invite-revoke	ran=true	restarter=true	err=-
+dispatch	project invite-revoke	ran=true	err=-
 usage	project invite-revoke	ran=false	en=project invite-revoke: unknown flag --golden-unknown-flag	fr=project invite-revoke : option inconnue --golden-unknown-flag
-dispatch	project join	ran=true	restarter=true	err=-
+dispatch	project join	ran=true	err=-
 usage	project join	ran=false	en=project join: unknown flag --golden-unknown-flag	fr=project join : option inconnue --golden-unknown-flag
-dispatch	project list	ran=true	restarter=true	err=-
+dispatch	project list	ran=true	err=-
 usage	project list	ran=false	en=project list: unknown flag --golden-unknown-flag	fr=project list : option inconnue --golden-unknown-flag
-dispatch	project remove	ran=false	restarter=false	err=cli.usageError
+dispatch	project remove	ran=false	err=cli.usageError
 usage	project remove	ran=false	en=project remove: unknown flag --golden-unknown-flag	fr=project remove : option inconnue --golden-unknown-flag
-dispatch	project repo-add	ran=false	restarter=false	err=cli.usageError
+dispatch	project repo-add	ran=false	err=cli.usageError
 usage	project repo-add	ran=false	en=project repo-add: unknown flag --golden-unknown-flag	fr=project repo-add : option inconnue --golden-unknown-flag
-dispatch	project repo-remove	ran=false	restarter=false	err=cli.usageError
+dispatch	project repo-remove	ran=false	err=cli.usageError
 usage	project repo-remove	ran=false	en=project repo-remove: unknown flag --golden-unknown-flag	fr=project repo-remove : option inconnue --golden-unknown-flag
-dispatch	project role	ran=false	restarter=false	err=cli.usageError
+dispatch	project role	ran=false	err=cli.usageError
 usage	project role	ran=false	en=project role: unknown flag --golden-unknown-flag	fr=project role : option inconnue --golden-unknown-flag
-dispatch	project show	ran=false	restarter=false	err=cli.usageError
+dispatch	project show	ran=false	err=cli.usageError
 usage	project show	ran=false	en=project show: unknown flag --golden-unknown-flag	fr=project show : option inconnue --golden-unknown-flag
-dispatch	project visibility	ran=false	restarter=false	err=cli.usageError
+dispatch	project visibility	ran=false	err=cli.usageError
 usage	project visibility	ran=false	en=project visibility: unknown flag --golden-unknown-flag	fr=project visibility : option inconnue --golden-unknown-flag
-dispatch	proxy command	ran=true	restarter=true	err=-
+dispatch	proxy command	ran=true	err=-
 usage	proxy command	ran=false	en=proxy command: unknown flag --golden-unknown-flag	fr=proxy command : option inconnue --golden-unknown-flag
-dispatch	proxy events	ran=true	restarter=true	err=-
+dispatch	proxy events	ran=true	err=-
 usage	proxy events	ran=false	en=proxy events: unknown flag --golden-unknown-flag	fr=proxy events : option inconnue --golden-unknown-flag
-dispatch	queue drop	ran=false	restarter=false	err=cli.usageError
+dispatch	queue drop	ran=false	err=cli.usageError
 usage	queue drop	ran=false	en=queue drop: unknown flag --golden-unknown-flag	fr=queue drop : option inconnue --golden-unknown-flag
-dispatch	queue edit	ran=false	restarter=false	err=cli.usageError
+dispatch	queue edit	ran=false	err=cli.usageError
 usage	queue edit	ran=false	en=queue edit: unknown flag --golden-unknown-flag	fr=queue edit : option inconnue --golden-unknown-flag
-dispatch	queue list	ran=false	restarter=false	err=cli.usageError
+dispatch	queue list	ran=false	err=cli.usageError
 usage	queue list	ran=false	en=queue list: unknown flag --golden-unknown-flag	fr=queue list : option inconnue --golden-unknown-flag
-dispatch	role grant	ran=true	restarter=true	err=-
+dispatch	role grant	ran=true	err=-
 usage	role grant	ran=false	en=role grant: unknown flag --golden-unknown-flag	fr=role grant : option inconnue --golden-unknown-flag
-dispatch	role list	ran=true	restarter=true	err=-
+dispatch	role list	ran=true	err=-
 usage	role list	ran=false	en=role list: unknown flag --golden-unknown-flag	fr=role list : option inconnue --golden-unknown-flag
-dispatch	role map add	ran=true	restarter=true	err=-
+dispatch	role map add	ran=true	err=-
 usage	role map add	ran=false	en=role map add: unknown flag --golden-unknown-flag	fr=role map add : option inconnue --golden-unknown-flag
-dispatch	role map list	ran=true	restarter=true	err=-
+dispatch	role map list	ran=true	err=-
 usage	role map list	ran=false	en=role map list: unknown flag --golden-unknown-flag	fr=role map list : option inconnue --golden-unknown-flag
-dispatch	role map remove	ran=true	restarter=true	err=-
+dispatch	role map remove	ran=true	err=-
 usage	role map remove	ran=false	en=role map remove: unknown flag --golden-unknown-flag	fr=role map remove : option inconnue --golden-unknown-flag
-dispatch	role revoke	ran=true	restarter=true	err=-
+dispatch	role revoke	ran=true	err=-
 usage	role revoke	ran=false	en=role revoke: unknown flag --golden-unknown-flag	fr=role revoke : option inconnue --golden-unknown-flag
-dispatch	role show	ran=true	restarter=true	err=-
+dispatch	role show	ran=true	err=-
 usage	role show	ran=false	en=role show: unknown flag --golden-unknown-flag	fr=role show : option inconnue --golden-unknown-flag
-dispatch	routes	ran=true	restarter=true	err=-
+dispatch	routes	ran=true	err=-
 usage	routes	ran=false	en=routes: unknown flag --golden-unknown-flag	fr=routes : option inconnue --golden-unknown-flag
-dispatch	schedule add	ran=false	restarter=false	err=cli.usageError
+dispatch	schedule add	ran=false	err=cli.usageError
 usage	schedule add	ran=false	en=schedule add: unknown flag --golden-unknown-flag	fr=schedule add : option inconnue --golden-unknown-flag
-dispatch	schedule list	ran=true	restarter=true	err=-
+dispatch	schedule list	ran=true	err=-
 usage	schedule list	ran=false	en=schedule list: unknown flag --golden-unknown-flag	fr=schedule list : option inconnue --golden-unknown-flag
-dispatch	schedule pause	ran=false	restarter=false	err=cli.usageError
+dispatch	schedule pause	ran=false	err=cli.usageError
 usage	schedule pause	ran=false	en=schedule pause: unknown flag --golden-unknown-flag	fr=schedule pause : option inconnue --golden-unknown-flag
-dispatch	schedule resume	ran=false	restarter=false	err=cli.usageError
+dispatch	schedule resume	ran=false	err=cli.usageError
 usage	schedule resume	ran=false	en=schedule resume: unknown flag --golden-unknown-flag	fr=schedule resume : option inconnue --golden-unknown-flag
-dispatch	schedule rm	ran=false	restarter=false	err=cli.usageError
+dispatch	schedule rm	ran=false	err=cli.usageError
 usage	schedule rm	ran=false	en=schedule rm: unknown flag --golden-unknown-flag	fr=schedule rm : option inconnue --golden-unknown-flag
-dispatch	schedule run	ran=false	restarter=false	err=cli.usageError
+dispatch	schedule run	ran=false	err=cli.usageError
 usage	schedule run	ran=false	en=schedule run: unknown flag --golden-unknown-flag	fr=schedule run : option inconnue --golden-unknown-flag
-dispatch	service restart	ran=true	restarter=true	err=-
+dispatch	service restart	ran=true	err=-
 usage	service restart	ran=false	en=service restart: unknown flag --golden-unknown-flag	fr=service restart : option inconnue --golden-unknown-flag
-dispatch	service update	ran=true	restarter=true	err=-
+dispatch	service update	ran=true	err=-
 usage	service update	ran=false	en=service update: unknown flag --golden-unknown-flag	fr=service update : option inconnue --golden-unknown-flag
-dispatch	session accounts	ran=false	restarter=false	err=cli.usageError
+dispatch	session accounts	ran=false	err=cli.usageError
 usage	session accounts	ran=false	en=session accounts: unknown flag --golden-unknown-flag	fr=session accounts : option inconnue --golden-unknown-flag
-dispatch	session adopt-salon	ran=false	restarter=false	err=cli.usageError
+dispatch	session adopt-salon	ran=false	err=cli.usageError
 usage	session adopt-salon	ran=false	en=session adopt-salon: unknown flag --golden-unknown-flag	fr=session adopt-salon : option inconnue --golden-unknown-flag
-dispatch	session archive	ran=false	restarter=false	err=cli.usageError
+dispatch	session archive	ran=false	err=cli.usageError
 usage	session archive	ran=false	en=session archive: unknown flag --golden-unknown-flag	fr=session archive : option inconnue --golden-unknown-flag
-dispatch	session backstage	ran=false	restarter=false	err=cli.usageError
+dispatch	session backstage	ran=false	err=cli.usageError
 usage	session backstage	ran=false	en=session backstage: unknown flag --golden-unknown-flag	fr=session backstage : option inconnue --golden-unknown-flag
-dispatch	session changes	ran=false	restarter=false	err=cli.usageError
+dispatch	session changes	ran=false	err=cli.usageError
 usage	session changes	ran=false	en=session changes: unknown flag --golden-unknown-flag	fr=session changes : option inconnue --golden-unknown-flag
-dispatch	session checkpoints	ran=false	restarter=false	err=cli.usageError
+dispatch	session checkpoints	ran=false	err=cli.usageError
 usage	session checkpoints	ran=false	en=session checkpoints: unknown flag --golden-unknown-flag	fr=session checkpoints : option inconnue --golden-unknown-flag
-dispatch	session close	ran=false	restarter=false	err=cli.usageError
+dispatch	session close	ran=false	err=cli.usageError
 usage	session close	ran=false	en=session close: unknown flag --golden-unknown-flag	fr=session close : option inconnue --golden-unknown-flag
-dispatch	session comment add	ran=false	restarter=false	err=cli.usageError
+dispatch	session comment add	ran=false	err=cli.usageError
 usage	session comment add	ran=false	en=session comment add: unknown flag --golden-unknown-flag	fr=session comment add : option inconnue --golden-unknown-flag
-dispatch	session comment list	ran=false	restarter=false	err=cli.usageError
+dispatch	session comment list	ran=false	err=cli.usageError
 usage	session comment list	ran=false	en=session comment list: unknown flag --golden-unknown-flag	fr=session comment list : option inconnue --golden-unknown-flag
-dispatch	session comment reply	ran=false	restarter=false	err=cli.usageError
+dispatch	session comment reply	ran=false	err=cli.usageError
 usage	session comment reply	ran=false	en=session comment reply: unknown flag --golden-unknown-flag	fr=session comment reply : option inconnue --golden-unknown-flag
-dispatch	session comment resolve	ran=false	restarter=false	err=cli.usageError
+dispatch	session comment resolve	ran=false	err=cli.usageError
 usage	session comment resolve	ran=false	en=session comment resolve: unknown flag --golden-unknown-flag	fr=session comment resolve : option inconnue --golden-unknown-flag
-dispatch	session commit	ran=false	restarter=false	err=cli.usageError
+dispatch	session commit	ran=false	err=cli.usageError
 usage	session commit	ran=false	en=session commit: unknown flag --golden-unknown-flag	fr=session commit : option inconnue --golden-unknown-flag
-dispatch	session commits	ran=false	restarter=false	err=cli.usageError
+dispatch	session commits	ran=false	err=cli.usageError
 usage	session commits	ran=false	en=session commits: unknown flag --golden-unknown-flag	fr=session commits : option inconnue --golden-unknown-flag
-dispatch	session compact	ran=false	restarter=false	err=cli.usageError
+dispatch	session compact	ran=false	err=cli.usageError
 usage	session compact	ran=false	en=session compact: unknown flag --golden-unknown-flag	fr=session compact : option inconnue --golden-unknown-flag
-dispatch	session context	ran=false	restarter=false	err=cli.usageError
+dispatch	session context	ran=false	err=cli.usageError
 usage	session context	ran=false	en=session context: unknown flag --golden-unknown-flag	fr=session context : option inconnue --golden-unknown-flag
-dispatch	session create	ran=false	restarter=false	err=cli.usageError
+dispatch	session create	ran=false	err=cli.usageError
 usage	session create	ran=false	en=session create: unknown flag --golden-unknown-flag	fr=session create : option inconnue --golden-unknown-flag
-dispatch	session delegate	ran=false	restarter=false	err=cli.usageError
+dispatch	session delegate	ran=false	err=cli.usageError
 usage	session delegate	ran=false	en=session delegate: unknown flag --golden-unknown-flag	fr=session delegate : option inconnue --golden-unknown-flag
-dispatch	session done	ran=false	restarter=false	err=cli.usageError
+dispatch	session done	ran=false	err=cli.usageError
 usage	session done	ran=false	en=session done: unknown flag --golden-unknown-flag	fr=session done : option inconnue --golden-unknown-flag
-dispatch	session effort	ran=false	restarter=false	err=cli.usageError
+dispatch	session effort	ran=false	err=cli.usageError
 usage	session effort	ran=false	en=session effort: unknown flag --golden-unknown-flag	fr=session effort : option inconnue --golden-unknown-flag
-dispatch	session end	ran=false	restarter=false	err=cli.usageError
+dispatch	session end	ran=false	err=cli.usageError
 usage	session end	ran=false	en=session end: unknown flag --golden-unknown-flag	fr=session end : option inconnue --golden-unknown-flag
-dispatch	session fanout	ran=false	restarter=false	err=cli.usageError
+dispatch	session fanout	ran=false	err=cli.usageError
 usage	session fanout	ran=false	en=session fanout: unknown flag --golden-unknown-flag	fr=session fanout : option inconnue --golden-unknown-flag
-dispatch	session files	ran=false	restarter=false	err=cli.usageError
+dispatch	session files	ran=false	err=cli.usageError
 usage	session files	ran=false	en=session files: unknown flag --golden-unknown-flag	fr=session files : option inconnue --golden-unknown-flag
-dispatch	session follow	ran=false	restarter=false	err=cli.usageError
+dispatch	session follow	ran=false	err=cli.usageError
 usage	session follow	ran=false	en=session follow: unknown flag --golden-unknown-flag	fr=session follow : option inconnue --golden-unknown-flag
-dispatch	session fork	ran=false	restarter=false	err=cli.usageError
+dispatch	session fork	ran=false	err=cli.usageError
 usage	session fork	ran=false	en=session fork: unknown flag --golden-unknown-flag	fr=session fork : option inconnue --golden-unknown-flag
-dispatch	session get-mode	ran=false	restarter=false	err=cli.usageError
+dispatch	session get-mode	ran=false	err=cli.usageError
 usage	session get-mode	ran=false	en=session get-mode: unknown flag --golden-unknown-flag	fr=session get-mode : option inconnue --golden-unknown-flag
-dispatch	session git	ran=false	restarter=false	err=cli.usageError
+dispatch	session git	ran=false	err=cli.usageError
 usage	session git	ran=false	en=session git: unknown flag --golden-unknown-flag	fr=session git : option inconnue --golden-unknown-flag
-dispatch	session handoff	ran=true	restarter=true	err=-
+dispatch	session handoff	ran=true	err=-
 usage	session handoff	ran=false	en=session handoff: unknown flag --golden-unknown-flag	fr=session handoff : option inconnue --golden-unknown-flag
-dispatch	session history	ran=false	restarter=false	err=cli.usageError
+dispatch	session history	ran=false	err=cli.usageError
 usage	session history	ran=false	en=session history: unknown flag --golden-unknown-flag	fr=session history : option inconnue --golden-unknown-flag
-dispatch	session info	ran=true	restarter=true	err=-
+dispatch	session info	ran=true	err=-
 usage	session info	ran=false	en=session info: unknown flag --golden-unknown-flag	fr=session info : option inconnue --golden-unknown-flag
-dispatch	session interrupt	ran=false	restarter=false	err=cli.usageError
+dispatch	session interrupt	ran=false	err=cli.usageError
 usage	session interrupt	ran=false	en=session interrupt: unknown flag --golden-unknown-flag	fr=session interrupt : option inconnue --golden-unknown-flag
-dispatch	session issue comment	ran=false	restarter=false	err=cli.usageError
+dispatch	session issue comment	ran=false	err=cli.usageError
 usage	session issue comment	ran=false	en=session issue comment: unknown flag --golden-unknown-flag	fr=session issue comment : option inconnue --golden-unknown-flag
-dispatch	session issue list	ran=false	restarter=false	err=cli.usageError
+dispatch	session issue list	ran=false	err=cli.usageError
 usage	session issue list	ran=false	en=session issue list: unknown flag --golden-unknown-flag	fr=session issue list : option inconnue --golden-unknown-flag
-dispatch	session issue open	ran=false	restarter=false	err=cli.usageError
+dispatch	session issue open	ran=false	err=cli.usageError
 usage	session issue open	ran=false	en=session issue open: unknown flag --golden-unknown-flag	fr=session issue open : option inconnue --golden-unknown-flag
-dispatch	session issue show	ran=false	restarter=false	err=cli.usageError
+dispatch	session issue show	ran=false	err=cli.usageError
 usage	session issue show	ran=false	en=session issue show: unknown flag --golden-unknown-flag	fr=session issue show : option inconnue --golden-unknown-flag
-dispatch	session lang	ran=false	restarter=false	err=cli.usageError
+dispatch	session lang	ran=false	err=cli.usageError
 usage	session lang	ran=false	en=session lang: unknown flag --golden-unknown-flag	fr=session lang : option inconnue --golden-unknown-flag
-dispatch	session list	ran=true	restarter=true	err=-
+dispatch	session list	ran=true	err=-
 usage	session list	ran=false	en=session list: unknown flag --golden-unknown-flag	fr=session list : option inconnue --golden-unknown-flag
-dispatch	session log	ran=false	restarter=false	err=cli.usageError
+dispatch	session log	ran=false	err=cli.usageError
 usage	session log	ran=false	en=session log: unknown flag --golden-unknown-flag	fr=session log : option inconnue --golden-unknown-flag
-dispatch	session merge	ran=false	restarter=false	err=cli.usageError
+dispatch	session merge	ran=false	err=cli.usageError
 usage	session merge	ran=false	en=session merge: unknown flag --golden-unknown-flag	fr=session merge : option inconnue --golden-unknown-flag
-dispatch	session move	ran=false	restarter=false	err=cli.usageError
+dispatch	session move	ran=false	err=cli.usageError
 usage	session move	ran=false	en=session move: unknown flag --golden-unknown-flag	fr=session move : option inconnue --golden-unknown-flag
-dispatch	session open-project	ran=false	restarter=false	err=cli.usageError
+dispatch	session open-project	ran=false	err=cli.usageError
 usage	session open-project	ran=false	en=session open-project: unknown flag --golden-unknown-flag	fr=session open-project : option inconnue --golden-unknown-flag
-dispatch	session overview	ran=true	restarter=true	err=-
+dispatch	session overview	ran=true	err=-
 usage	session overview	ran=false	en=session overview: unknown flag --golden-unknown-flag	fr=session overview : option inconnue --golden-unknown-flag
-dispatch	session pick	ran=false	restarter=false	err=cli.usageError
+dispatch	session pick	ran=false	err=cli.usageError
 usage	session pick	ran=false	en=session pick: unknown flag --golden-unknown-flag	fr=session pick : option inconnue --golden-unknown-flag
-dispatch	session pr approve	ran=false	restarter=false	err=cli.usageError
+dispatch	session pr approve	ran=false	err=cli.usageError
 usage	session pr approve	ran=false	en=session pr approve: unknown flag --golden-unknown-flag	fr=session pr approve : option inconnue --golden-unknown-flag
-dispatch	session pr checks	ran=false	restarter=false	err=cli.usageError
+dispatch	session pr checks	ran=false	err=cli.usageError
 usage	session pr checks	ran=false	en=session pr checks: unknown flag --golden-unknown-flag	fr=session pr checks : option inconnue --golden-unknown-flag
-dispatch	session pr comment-line	ran=false	restarter=false	err=cli.usageError
+dispatch	session pr comment-line	ran=false	err=cli.usageError
 usage	session pr comment-line	ran=false	en=session pr comment-line: unknown flag --golden-unknown-flag	fr=session pr comment-line : option inconnue --golden-unknown-flag
-dispatch	session pr comments	ran=false	restarter=false	err=cli.usageError
+dispatch	session pr comments	ran=false	err=cli.usageError
 usage	session pr comments	ran=false	en=session pr comments: unknown flag --golden-unknown-flag	fr=session pr comments : option inconnue --golden-unknown-flag
-dispatch	session pr commits	ran=false	restarter=false	err=cli.usageError
+dispatch	session pr commits	ran=false	err=cli.usageError
 usage	session pr commits	ran=false	en=session pr commits: unknown flag --golden-unknown-flag	fr=session pr commits : option inconnue --golden-unknown-flag
-dispatch	session pr file	ran=false	restarter=false	err=cli.usageError
+dispatch	session pr file	ran=false	err=cli.usageError
 usage	session pr file	ran=false	en=session pr file: unknown flag --golden-unknown-flag	fr=session pr file : option inconnue --golden-unknown-flag
-dispatch	session pr inbox	ran=true	restarter=true	err=-
+dispatch	session pr inbox	ran=true	err=-
 usage	session pr inbox	ran=false	en=session pr inbox: unknown flag --golden-unknown-flag	fr=session pr inbox : option inconnue --golden-unknown-flag
-dispatch	session pr merge	ran=false	restarter=false	err=cli.usageError
+dispatch	session pr merge	ran=false	err=cli.usageError
 usage	session pr merge	ran=false	en=session pr merge: unknown flag --golden-unknown-flag	fr=session pr merge : option inconnue --golden-unknown-flag
-dispatch	session pr open	ran=false	restarter=false	err=cli.usageError
+dispatch	session pr open	ran=false	err=cli.usageError
 usage	session pr open	ran=false	en=session pr open: unknown flag --golden-unknown-flag	fr=session pr open : option inconnue --golden-unknown-flag
-dispatch	session pr ready	ran=false	restarter=false	err=cli.usageError
+dispatch	session pr ready	ran=false	err=cli.usageError
 usage	session pr ready	ran=false	en=session pr ready: unknown flag --golden-unknown-flag	fr=session pr ready : option inconnue --golden-unknown-flag
-dispatch	session pr reply	ran=false	restarter=false	err=cli.usageError
+dispatch	session pr reply	ran=false	err=cli.usageError
 usage	session pr reply	ran=false	en=session pr reply: unknown flag --golden-unknown-flag	fr=session pr reply : option inconnue --golden-unknown-flag
-dispatch	session pr request-changes	ran=false	restarter=false	err=cli.usageError
+dispatch	session pr request-changes	ran=false	err=cli.usageError
 usage	session pr request-changes	ran=false	en=session pr request-changes: unknown flag --golden-unknown-flag	fr=session pr request-changes : option inconnue --golden-unknown-flag
-dispatch	session pr resolve	ran=false	restarter=false	err=cli.usageError
+dispatch	session pr resolve	ran=false	err=cli.usageError
 usage	session pr resolve	ran=false	en=session pr resolve: unknown flag --golden-unknown-flag	fr=session pr resolve : option inconnue --golden-unknown-flag
-dispatch	session pr review	ran=false	restarter=false	err=cli.usageError
+dispatch	session pr review	ran=false	err=cli.usageError
 usage	session pr review	ran=false	en=session pr review: unknown flag --golden-unknown-flag	fr=session pr review : option inconnue --golden-unknown-flag
-dispatch	session pr reviewers	ran=false	restarter=false	err=cli.usageError
+dispatch	session pr reviewers	ran=false	err=cli.usageError
 usage	session pr reviewers	ran=false	en=session pr reviewers: unknown flag --golden-unknown-flag	fr=session pr reviewers : option inconnue --golden-unknown-flag
-dispatch	session pr show	ran=false	restarter=false	err=cli.usageError
+dispatch	session pr show	ran=false	err=cli.usageError
 usage	session pr show	ran=false	en=session pr show: unknown flag --golden-unknown-flag	fr=session pr show : option inconnue --golden-unknown-flag
-dispatch	session pr status	ran=false	restarter=false	err=cli.usageError
+dispatch	session pr status	ran=false	err=cli.usageError
 usage	session pr status	ran=false	en=session pr status: unknown flag --golden-unknown-flag	fr=session pr status : option inconnue --golden-unknown-flag
-dispatch	session pr verdict	ran=false	restarter=false	err=cli.usageError
+dispatch	session pr verdict	ran=false	err=cli.usageError
 usage	session pr verdict	ran=false	en=session pr verdict: unknown flag --golden-unknown-flag	fr=session pr verdict : option inconnue --golden-unknown-flag
-dispatch	session pre-review	ran=false	restarter=false	err=cli.usageError
+dispatch	session pre-review	ran=false	err=cli.usageError
 usage	session pre-review	ran=false	en=session pre-review: unknown flag --golden-unknown-flag	fr=session pre-review : option inconnue --golden-unknown-flag
-dispatch	session push	ran=false	restarter=false	err=cli.usageError
+dispatch	session push	ran=false	err=cli.usageError
 usage	session push	ran=false	en=session push: unknown flag --golden-unknown-flag	fr=session push : option inconnue --golden-unknown-flag
-dispatch	session relaunch	ran=false	restarter=false	err=cli.usageError
+dispatch	session relaunch	ran=false	err=cli.usageError
 usage	session relaunch	ran=false	en=session relaunch: unknown flag --golden-unknown-flag	fr=session relaunch : option inconnue --golden-unknown-flag
-dispatch	session relay	ran=false	restarter=false	err=cli.usageError
+dispatch	session relay	ran=false	err=cli.usageError
 usage	session relay	ran=false	en=session relay: unknown flag --golden-unknown-flag	fr=session relay : option inconnue --golden-unknown-flag
-dispatch	session rename	ran=false	restarter=false	err=cli.usageError
+dispatch	session rename	ran=false	err=cli.usageError
 usage	session rename	ran=false	en=session rename: unknown flag --golden-unknown-flag	fr=session rename : option inconnue --golden-unknown-flag
-dispatch	session resume	ran=false	restarter=false	err=cli.usageError
+dispatch	session resume	ran=false	err=cli.usageError
 usage	session resume	ran=false	en=session resume: unknown flag --golden-unknown-flag	fr=session resume : option inconnue --golden-unknown-flag
-dispatch	session revert	ran=false	restarter=false	err=cli.usageError
+dispatch	session revert	ran=false	err=cli.usageError
 usage	session revert	ran=false	en=session revert: unknown flag --golden-unknown-flag	fr=session revert : option inconnue --golden-unknown-flag
-dispatch	session rewind	ran=false	restarter=false	err=cli.usageError
+dispatch	session rewind	ran=false	err=cli.usageError
 usage	session rewind	ran=false	en=session rewind: unknown flag --golden-unknown-flag	fr=session rewind : option inconnue --golden-unknown-flag
-dispatch	session route	ran=false	restarter=false	err=cli.usageError
+dispatch	session route	ran=false	err=cli.usageError
 usage	session route	ran=false	en=session route: unknown flag --golden-unknown-flag	fr=session route : option inconnue --golden-unknown-flag
-dispatch	session scrollback	ran=false	restarter=false	err=cli.usageError
+dispatch	session scrollback	ran=false	err=cli.usageError
 usage	session scrollback	ran=false	en=session scrollback: unknown flag --golden-unknown-flag	fr=session scrollback : option inconnue --golden-unknown-flag
-dispatch	session seal	ran=false	restarter=false	err=cli.usageError
+dispatch	session seal	ran=false	err=cli.usageError
 usage	session seal	ran=false	en=session seal: unknown flag --golden-unknown-flag	fr=session seal : option inconnue --golden-unknown-flag
-dispatch	session seed	ran=false	restarter=false	err=cli.usageError
+dispatch	session seed	ran=false	err=cli.usageError
 usage	session seed	ran=false	en=session seed: unknown flag --golden-unknown-flag	fr=session seed : option inconnue --golden-unknown-flag
-dispatch	session seen	ran=false	restarter=false	err=cli.usageError
+dispatch	session seen	ran=false	err=cli.usageError
 usage	session seen	ran=false	en=session seen: unknown flag --golden-unknown-flag	fr=session seen : option inconnue --golden-unknown-flag
-dispatch	session send	ran=false	restarter=false	err=cli.usageError
+dispatch	session send	ran=false	err=cli.usageError
 usage	session send	ran=false	en=session send: unknown flag --golden-unknown-flag	fr=session send : option inconnue --golden-unknown-flag
-dispatch	session set-account	ran=false	restarter=false	err=cli.usageError
+dispatch	session set-account	ran=false	err=cli.usageError
 usage	session set-account	ran=false	en=session set-account: unknown flag --golden-unknown-flag	fr=session set-account : option inconnue --golden-unknown-flag
-dispatch	session set-budget	ran=false	restarter=false	err=cli.usageError
+dispatch	session set-budget	ran=false	err=cli.usageError
 usage	session set-budget	ran=false	en=session set-budget: unknown flag --golden-unknown-flag	fr=session set-budget : option inconnue --golden-unknown-flag
-dispatch	session set-compact	ran=false	restarter=false	err=cli.usageError
+dispatch	session set-compact	ran=false	err=cli.usageError
 usage	session set-compact	ran=false	en=session set-compact: unknown flag --golden-unknown-flag	fr=session set-compact : option inconnue --golden-unknown-flag
-dispatch	session set-mode	ran=false	restarter=false	err=cli.usageError
+dispatch	session set-mode	ran=false	err=cli.usageError
 usage	session set-mode	ran=false	en=session set-mode: unknown flag --golden-unknown-flag	fr=session set-mode : option inconnue --golden-unknown-flag
-dispatch	session set-project	ran=false	restarter=false	err=cli.usageError
+dispatch	session set-project	ran=false	err=cli.usageError
 usage	session set-project	ran=false	en=session set-project: unknown flag --golden-unknown-flag	fr=session set-project : option inconnue --golden-unknown-flag
-dispatch	session set-title	ran=false	restarter=false	err=cli.usageError
+dispatch	session set-title	ran=false	err=cli.usageError
 usage	session set-title	ran=false	en=session set-title: unknown flag --golden-unknown-flag	fr=session set-title : option inconnue --golden-unknown-flag
-dispatch	session shell	ran=false	restarter=false	err=cli.usageError
+dispatch	session shell	ran=false	err=cli.usageError
 usage	session shell	ran=false	en=session shell: unknown flag --golden-unknown-flag	fr=session shell : option inconnue --golden-unknown-flag
-dispatch	session switch	ran=false	restarter=false	err=cli.usageError
+dispatch	session switch	ran=false	err=cli.usageError
 usage	session switch	ran=false	en=session switch: unknown flag --golden-unknown-flag	fr=session switch : option inconnue --golden-unknown-flag
-dispatch	session undo	ran=false	restarter=false	err=cli.usageError
+dispatch	session undo	ran=false	err=cli.usageError
 usage	session undo	ran=false	en=session undo: unknown flag --golden-unknown-flag	fr=session undo : option inconnue --golden-unknown-flag
-dispatch	session unfollow	ran=false	restarter=false	err=cli.usageError
+dispatch	session unfollow	ran=false	err=cli.usageError
 usage	session unfollow	ran=false	en=session unfollow: unknown flag --golden-unknown-flag	fr=session unfollow : option inconnue --golden-unknown-flag
-dispatch	session watch	ran=false	restarter=false	err=cli.usageError
+dispatch	session watch	ran=false	err=cli.usageError
 usage	session watch	ran=false	en=session watch: unknown flag --golden-unknown-flag	fr=session watch : option inconnue --golden-unknown-flag
-dispatch	session who	ran=false	restarter=false	err=cli.usageError
+dispatch	session who	ran=false	err=cli.usageError
 usage	session who	ran=false	en=session who: unknown flag --golden-unknown-flag	fr=session who : option inconnue --golden-unknown-flag
-dispatch	set home	ran=false	restarter=false	err=cli.usageError
+dispatch	set home	ran=false	err=cli.usageError
 usage	set home	ran=false	en=set home: unknown flag --golden-unknown-flag	fr=set home : option inconnue --golden-unknown-flag
-dispatch	set lang	ran=true	restarter=true	err=-
+dispatch	set lang	ran=true	err=-
 usage	set lang	ran=false	en=set lang: unknown flag --golden-unknown-flag	fr=set lang : option inconnue --golden-unknown-flag
-dispatch	set source	ran=false	restarter=false	err=cli.usageError
+dispatch	set source	ran=false	err=cli.usageError
 usage	set source	ran=false	en=set source: unknown flag --golden-unknown-flag	fr=set source : option inconnue --golden-unknown-flag
-dispatch	settings describe	ran=true	restarter=true	err=-
+dispatch	settings describe	ran=true	err=-
 usage	settings describe	ran=false	en=settings describe: unknown flag --golden-unknown-flag	fr=settings describe : option inconnue --golden-unknown-flag
-dispatch	settings get	ran=true	restarter=true	err=-
+dispatch	settings get	ran=true	err=-
 usage	settings get	ran=false	en=settings get: unknown flag --golden-unknown-flag	fr=settings get : option inconnue --golden-unknown-flag
-dispatch	settings set	ran=false	restarter=false	err=cli.usageError
+dispatch	settings set	ran=false	err=cli.usageError
 usage	settings set	ran=false	en=settings set: unknown flag --golden-unknown-flag	fr=settings set : option inconnue --golden-unknown-flag
-dispatch	setup check	ran=true	restarter=true	err=-
+dispatch	setup check	ran=true	err=-
 usage	setup check	ran=false	en=setup check: unknown flag --golden-unknown-flag	fr=setup check : option inconnue --golden-unknown-flag
-dispatch	setup run	ran=true	restarter=true	err=-
+dispatch	setup run	ran=true	err=-
 usage	setup run	ran=false	en=setup run: unknown flag --golden-unknown-flag	fr=setup run : option inconnue --golden-unknown-flag
-dispatch	setup screen	ran=true	restarter=true	err=-
+dispatch	setup screen	ran=true	err=-
 usage	setup screen	ran=false	en=setup screen: unknown flag --golden-unknown-flag	fr=setup screen : option inconnue --golden-unknown-flag
-dispatch	skill accept	ran=true	restarter=true	err=-
+dispatch	skill accept	ran=true	err=-
 usage	skill accept	ran=false	en=skill accept: unknown flag --golden-unknown-flag	fr=skill accept : option inconnue --golden-unknown-flag
-dispatch	skill activate	ran=true	restarter=true	err=-
+dispatch	skill activate	ran=true	err=-
 usage	skill activate	ran=false	en=skill activate: unknown flag --golden-unknown-flag	fr=skill activate : option inconnue --golden-unknown-flag
-dispatch	skill create	ran=true	restarter=true	err=-
+dispatch	skill create	ran=true	err=-
 usage	skill create	ran=false	en=skill create: unknown flag --golden-unknown-flag	fr=skill create : option inconnue --golden-unknown-flag
-dispatch	skill edit	ran=true	restarter=true	err=-
+dispatch	skill edit	ran=true	err=-
 usage	skill edit	ran=false	en=skill edit: unknown flag --golden-unknown-flag	fr=skill edit : option inconnue --golden-unknown-flag
-dispatch	skill import	ran=true	restarter=true	err=-
+dispatch	skill import	ran=true	err=-
 usage	skill import	ran=false	en=skill import: unknown flag --golden-unknown-flag	fr=skill import : option inconnue --golden-unknown-flag
-dispatch	skill list	ran=true	restarter=true	err=-
+dispatch	skill list	ran=true	err=-
 usage	skill list	ran=false	en=skill list: unknown flag --golden-unknown-flag	fr=skill list : option inconnue --golden-unknown-flag
-dispatch	skill promote	ran=true	restarter=true	err=-
+dispatch	skill promote	ran=true	err=-
 usage	skill promote	ran=false	en=skill promote: unknown flag --golden-unknown-flag	fr=skill promote : option inconnue --golden-unknown-flag
-dispatch	skill proposal	ran=true	restarter=true	err=-
+dispatch	skill proposal	ran=true	err=-
 usage	skill proposal	ran=false	en=skill proposal: unknown flag --golden-unknown-flag	fr=skill proposal : option inconnue --golden-unknown-flag
-dispatch	skill proposals	ran=true	restarter=true	err=-
+dispatch	skill proposals	ran=true	err=-
 usage	skill proposals	ran=false	en=skill proposals: unknown flag --golden-unknown-flag	fr=skill proposals : option inconnue --golden-unknown-flag
-dispatch	skill propose	ran=true	restarter=true	err=-
+dispatch	skill propose	ran=true	err=-
 usage	skill propose	ran=false	en=skill propose: unknown flag --golden-unknown-flag	fr=skill propose : option inconnue --golden-unknown-flag
-dispatch	skill refuse	ran=true	restarter=true	err=-
+dispatch	skill refuse	ran=true	err=-
 usage	skill refuse	ran=false	en=skill refuse: unknown flag --golden-unknown-flag	fr=skill refuse : option inconnue --golden-unknown-flag
-dispatch	skill repo check	ran=true	restarter=true	err=-
+dispatch	skill repo check	ran=true	err=-
 usage	skill repo check	ran=false	en=skill repo check: unknown flag --golden-unknown-flag	fr=skill repo check : option inconnue --golden-unknown-flag
-dispatch	skill repo follow	ran=true	restarter=true	err=-
+dispatch	skill repo follow	ran=true	err=-
 usage	skill repo follow	ran=false	en=skill repo follow: unknown flag --golden-unknown-flag	fr=skill repo follow : option inconnue --golden-unknown-flag
-dispatch	skill repo list	ran=true	restarter=true	err=-
+dispatch	skill repo list	ran=true	err=-
 usage	skill repo list	ran=false	en=skill repo list: unknown flag --golden-unknown-flag	fr=skill repo list : option inconnue --golden-unknown-flag
-dispatch	skill repo unfollow	ran=true	restarter=true	err=-
+dispatch	skill repo unfollow	ran=true	err=-
 usage	skill repo unfollow	ran=false	en=skill repo unfollow: unknown flag --golden-unknown-flag	fr=skill repo unfollow : option inconnue --golden-unknown-flag
-dispatch	skill revert	ran=false	restarter=false	err=cli.usageError
+dispatch	skill revert	ran=false	err=cli.usageError
 usage	skill revert	ran=false	en=skill revert: unknown flag --golden-unknown-flag	fr=skill revert : option inconnue --golden-unknown-flag
-dispatch	skill share	ran=false	restarter=false	err=cli.usageError
+dispatch	skill share	ran=false	err=cli.usageError
 usage	skill share	ran=false	en=skill share: unknown flag --golden-unknown-flag	fr=skill share : option inconnue --golden-unknown-flag
-dispatch	skill show	ran=true	restarter=true	err=-
+dispatch	skill show	ran=true	err=-
 usage	skill show	ran=false	en=skill show: unknown flag --golden-unknown-flag	fr=skill show : option inconnue --golden-unknown-flag
-dispatch	skill usage	ran=true	restarter=true	err=-
+dispatch	skill usage	ran=true	err=-
 usage	skill usage	ran=false	en=skill usage: unknown flag --golden-unknown-flag	fr=skill usage : option inconnue --golden-unknown-flag
-dispatch	skill versions	ran=true	restarter=true	err=-
+dispatch	skill versions	ran=true	err=-
 usage	skill versions	ran=false	en=skill versions: unknown flag --golden-unknown-flag	fr=skill versions : option inconnue --golden-unknown-flag
-dispatch	soul set-shared	ran=false	restarter=false	err=cli.usageError
+dispatch	soul set-shared	ran=false	err=cli.usageError
 usage	soul set-shared	ran=false	en=soul set-shared: unknown flag --golden-unknown-flag	fr=soul set-shared : option inconnue --golden-unknown-flag
-dispatch	soul shared	ran=true	restarter=true	err=-
+dispatch	soul shared	ran=true	err=-
 usage	soul shared	ran=false	en=soul shared: unknown flag --golden-unknown-flag	fr=soul shared : option inconnue --golden-unknown-flag
-dispatch	soul templates	ran=true	restarter=true	err=-
+dispatch	soul templates	ran=true	err=-
 usage	soul templates	ran=false	en=soul templates: unknown flag --golden-unknown-flag	fr=soul templates : option inconnue --golden-unknown-flag
-dispatch	ui apps delete	ran=false	restarter=false	err=cli.usageError
+dispatch	ui apps delete	ran=false	err=cli.usageError
 usage	ui apps delete	ran=false	en=ui apps delete: unknown flag --golden-unknown-flag	fr=ui apps delete : option inconnue --golden-unknown-flag
-dispatch	ui apps get	ran=false	restarter=false	err=cli.usageError
+dispatch	ui apps get	ran=false	err=cli.usageError
 usage	ui apps get	ran=false	en=ui apps get: unknown flag --golden-unknown-flag	fr=ui apps get : option inconnue --golden-unknown-flag
-dispatch	ui apps list	ran=true	restarter=true	err=-
+dispatch	ui apps list	ran=true	err=-
 usage	ui apps list	ran=false	en=ui apps list: unknown flag --golden-unknown-flag	fr=ui apps list : option inconnue --golden-unknown-flag
-dispatch	ui apps set	ran=false	restarter=false	err=cli.usageError
+dispatch	ui apps set	ran=false	err=cli.usageError
 usage	ui apps set	ran=false	en=ui apps set: unknown flag --golden-unknown-flag	fr=ui apps set : option inconnue --golden-unknown-flag
-dispatch	ui catalog	ran=true	restarter=true	err=-
+dispatch	ui catalog	ran=true	err=-
 usage	ui catalog	ran=false	en=ui catalog: unknown flag --golden-unknown-flag	fr=ui catalog : option inconnue --golden-unknown-flag
-dispatch	ui contributions	ran=true	restarter=true	err=-
+dispatch	ui contributions	ran=true	err=-
 usage	ui contributions	ran=false	en=ui contributions: unknown flag --golden-unknown-flag	fr=ui contributions : option inconnue --golden-unknown-flag
-dispatch	ui prefs get	ran=true	restarter=true	err=-
+dispatch	ui prefs get	ran=true	err=-
 usage	ui prefs get	ran=false	en=ui prefs get: unknown flag --golden-unknown-flag	fr=ui prefs get : option inconnue --golden-unknown-flag
-dispatch	ui prefs reset	ran=true	restarter=true	err=-
+dispatch	ui prefs reset	ran=true	err=-
 usage	ui prefs reset	ran=false	en=ui prefs reset: unknown flag --golden-unknown-flag	fr=ui prefs reset : option inconnue --golden-unknown-flag
-dispatch	ui prefs set	ran=false	restarter=false	err=cli.usageError
+dispatch	ui prefs set	ran=false	err=cli.usageError
 usage	ui prefs set	ran=false	en=ui prefs set: unknown flag --golden-unknown-flag	fr=ui prefs set : option inconnue --golden-unknown-flag
-dispatch	update	ran=false	restarter=false	err=cli.usageError
+dispatch	update	ran=false	err=cli.usageError
 usage	update	ran=false	en=unknown command "update --golden-unknown-flag"	fr=commande inconnue "update --golden-unknown-flag"
-dispatch	usage	ran=true	restarter=true	err=-
+dispatch	usage	ran=true	err=-
 usage	usage	ran=false	en=usage: unknown flag --golden-unknown-flag	fr=usage : option inconnue --golden-unknown-flag
-dispatch	vault export	ran=false	restarter=false	err=cli.usageError
+dispatch	vault export	ran=false	err=cli.usageError
 usage	vault export	ran=false	en=vault export: unknown flag --golden-unknown-flag	fr=vault export : option inconnue --golden-unknown-flag
-dispatch	vault list	ran=true	restarter=true	err=-
+dispatch	vault list	ran=true	err=-
 usage	vault list	ran=false	en=vault list: unknown flag --golden-unknown-flag	fr=vault list : option inconnue --golden-unknown-flag
-dispatch	vault rm	ran=false	restarter=false	err=cli.usageError
+dispatch	vault rm	ran=false	err=cli.usageError
 usage	vault rm	ran=false	en=vault rm: unknown flag --golden-unknown-flag	fr=vault rm : option inconnue --golden-unknown-flag
-dispatch	vault rotate	ran=true	restarter=true	err=-
+dispatch	vault rotate	ran=true	err=-
 usage	vault rotate	ran=false	en=vault rotate: unknown flag --golden-unknown-flag	fr=vault rotate : option inconnue --golden-unknown-flag
-dispatch	vault set	ran=false	restarter=false	err=cli.usageError
+dispatch	vault set	ran=false	err=cli.usageError
 usage	vault set	ran=false	en=vault set: unknown flag --golden-unknown-flag	fr=vault set : option inconnue --golden-unknown-flag
-dispatch	whoami	ran=true	restarter=true	err=-
+dispatch	whoami	ran=true	err=-
 usage	whoami	ran=false	en=whoami: unknown flag --golden-unknown-flag	fr=whoami : option inconnue --golden-unknown-flag
-dispatch	worktree attach	ran=false	restarter=false	err=cli.usageError
+dispatch	worktree attach	ran=false	err=cli.usageError
 usage	worktree attach	ran=false	en=worktree attach: unknown flag --golden-unknown-flag	fr=worktree attach : option inconnue --golden-unknown-flag
-dispatch	worktree branches	ran=false	restarter=false	err=cli.usageError
+dispatch	worktree branches	ran=false	err=cli.usageError
 usage	worktree branches	ran=false	en=worktree branches: unknown flag --golden-unknown-flag	fr=worktree branches : option inconnue --golden-unknown-flag
-dispatch	worktree delete	ran=false	restarter=false	err=cli.usageError
+dispatch	worktree delete	ran=false	err=cli.usageError
 usage	worktree delete	ran=false	en=worktree delete: unknown flag --golden-unknown-flag	fr=worktree delete : option inconnue --golden-unknown-flag
-dispatch	worktree delete-branch	ran=false	restarter=false	err=cli.usageError
+dispatch	worktree delete-branch	ran=false	err=cli.usageError
 usage	worktree delete-branch	ran=false	en=worktree delete-branch: unknown flag --golden-unknown-flag	fr=worktree delete-branch : option inconnue --golden-unknown-flag
-dispatch	worktree list	ran=true	restarter=true	err=-
+dispatch	worktree list	ran=true	err=-
 usage	worktree list	ran=false	en=worktree list: unknown flag --golden-unknown-flag	fr=worktree list : option inconnue --golden-unknown-flag
-dispatch	worktree prune-merged	ran=false	restarter=false	err=cli.usageError
+dispatch	worktree prune-merged	ran=false	err=cli.usageError
 usage	worktree prune-merged	ran=false	en=worktree prune-merged: unknown flag --golden-unknown-flag	fr=worktree prune-merged : option inconnue --golden-unknown-flag
-dispatch	worktree rules	ran=false	restarter=false	err=cli.usageError
+dispatch	worktree rules	ran=false	err=cli.usageError
 usage	worktree rules	ran=false	en=worktree rules: unknown flag --golden-unknown-flag	fr=worktree rules : option inconnue --golden-unknown-flag
-dispatch	worktree set-rules	ran=false	restarter=false	err=cli.usageError
+dispatch	worktree set-rules	ran=false	err=cli.usageError
 usage	worktree set-rules	ran=false	en=worktree set-rules: unknown flag --golden-unknown-flag	fr=worktree set-rules : option inconnue --golden-unknown-flag
 caller	account add	session	ran=false	err=*cli.phrase
 caller	account add	operator	ran=true	err=-
@@ -1912,8 +1948,8 @@ caller	approve mode	device	ran=false	err=*cli.phrase
 caller	approve quiet	session	ran=false	err=*cli.phrase
 caller	approve quiet	operator	ran=true	err=-
 caller	approve quiet	device	ran=false	err=*cli.phrase
-caller	approve rule	session	ran=false	err=localized.SentinelError
-caller	approve rule	operator	ran=false	err=localized.SentinelError
+caller	approve rule	session	ran=false	err=*cli.phrase
+caller	approve rule	operator	ran=false	err=*cli.phrase
 caller	approve rule	device	ran=false	err=*cli.phrase
 caller	approve rules	session	ran=true	err=-
 caller	approve rules	operator	ran=true	err=-
@@ -1921,6 +1957,12 @@ caller	approve rules	device	ran=false	err=*cli.phrase
 caller	attach	session	ran=false	err=*cli.phrase
 caller	attach	operator	ran=false	err=cli.renderedError
 caller	attach	device	ran=false	err=*cli.phrase
+caller	bot list	session	ran=true	err=-
+caller	bot list	operator	ran=true	err=-
+caller	bot list	device	ran=false	err=*cli.phrase
+caller	bot set	session	ran=false	err=*cli.phrase
+caller	bot set	operator	ran=false	err=cli.renderedError
+caller	bot set	device	ran=false	err=*cli.phrase
 caller	commands	session	ran=true	err=-
 caller	commands	operator	ran=true	err=-
 caller	commands	device	ran=false	err=*cli.phrase
@@ -1996,10 +2038,10 @@ caller	env get	device	ran=false	err=*cli.phrase
 caller	env request	session	ran=false	err=cli.renderedError
 caller	env request	operator	ran=false	err=cli.renderedError
 caller	env request	device	ran=false	err=*cli.phrase
-caller	env set	session	ran=false	err=*host.accessDeniedError
+caller	env set	session	ran=false	err=*cli.phrase
 caller	env set	operator	ran=false	err=cli.renderedError
 caller	env set	device	ran=false	err=*cli.phrase
-caller	env unset	session	ran=false	err=*host.accessDeniedError
+caller	env unset	session	ran=false	err=*cli.phrase
 caller	env unset	operator	ran=false	err=cli.renderedError
 caller	env unset	device	ran=false	err=*cli.phrase
 caller	forge issues	session	ran=false	err=*cli.phrase
@@ -2008,6 +2050,12 @@ caller	forge issues	device	ran=false	err=*cli.phrase
 caller	forge pulls	session	ran=false	err=*cli.phrase
 caller	forge pulls	operator	ran=false	err=cli.renderedError
 caller	forge pulls	device	ran=false	err=*cli.phrase
+caller	gateway defaults	session	ran=false	err=*cli.phrase
+caller	gateway defaults	operator	ran=true	err=-
+caller	gateway defaults	device	ran=false	err=*cli.phrase
+caller	gateway list	session	ran=false	err=*cli.phrase
+caller	gateway list	operator	ran=true	err=-
+caller	gateway list	device	ran=false	err=*cli.phrase
 caller	health	session	ran=true	err=-
 caller	health	operator	ran=true	err=-
 caller	health	device	ran=false	err=*cli.phrase
@@ -2104,6 +2152,12 @@ caller	models refresh	device	ran=false	err=*cli.phrase
 caller	notice list	session	ran=false	err=*cli.phrase
 caller	notice list	operator	ran=true	err=-
 caller	notice list	device	ran=false	err=*cli.phrase
+caller	notice route	session	ran=false	err=*cli.phrase
+caller	notice route	operator	ran=false	err=cli.renderedError
+caller	notice route	device	ran=false	err=*cli.phrase
+caller	notice routes	session	ran=false	err=*cli.phrase
+caller	notice routes	operator	ran=true	err=-
+caller	notice routes	device	ran=false	err=*cli.phrase
 caller	org create	session	ran=false	err=*cli.phrase
 caller	org create	operator	ran=true	err=-
 caller	org create	device	ran=false	err=*cli.phrase
@@ -2773,6 +2827,10 @@ argv	approve rules	json=false	approve rules --session golden-value
 argv	approve rules	json=true	approve rules --session golden-value --json
 argv	attach	json=false	attach --name golden-value --since golden-value --history golden-value --since-turn golden-value
 argv	attach	json=true	attach --name golden-value --since golden-value --history golden-value --since-turn golden-value --json
+argv	bot list	json=false	bot list
+argv	bot list	json=true	bot list --json
+argv	bot set	json=false	bot set --name golden-value --gateway golden-value --active golden-value --answers-to golden-value --hourly golden-value --per-minute golden-value --daily golden-value
+argv	bot set	json=true	bot set --name golden-value --gateway golden-value --active golden-value --answers-to golden-value --hourly golden-value --per-minute golden-value --daily golden-value --json
 argv	commands	json=false	commands
 argv	commands	json=true	commands --json
 argv	condense	json=false	
@@ -2831,6 +2889,10 @@ argv	forge issues	json=false	forge issues --project golden-value --repo golden-v
 argv	forge issues	json=true	forge issues --project golden-value --repo golden-value --json
 argv	forge pulls	json=false	forge pulls --project golden-value --repo golden-value
 argv	forge pulls	json=true	forge pulls --project golden-value --repo golden-value --json
+argv	gateway defaults	json=false	gateway defaults --surfaces golden-value --ask golden-value
+argv	gateway defaults	json=true	gateway defaults --surfaces golden-value --ask golden-value --json
+argv	gateway list	json=false	gateway list
+argv	gateway list	json=true	gateway list --json
 argv	health	json=false	health --deep golden-value --repo golden-value --watch golden-value --quiet golden-value
 argv	health	json=true	health --deep golden-value --repo golden-value --watch golden-value --quiet golden-value --json
 argv	host accounts	json=false	host accounts --name golden-value
@@ -2895,6 +2957,10 @@ argv	models refresh	json=false	models refresh --state golden-value
 argv	models refresh	json=true	models refresh --state golden-value --json
 argv	notice list	json=false	notice list
 argv	notice list	json=true	notice list --json
+argv	notice route	json=false	notice route --event golden-value --surface golden-value --value golden-value
+argv	notice route	json=true	notice route --event golden-value --surface golden-value --value golden-value --json
+argv	notice routes	json=false	notice routes
+argv	notice routes	json=true	notice routes --json
 argv	org create	json=false	org create
 argv	org create	json=true	org create --json
 argv	org invite	json=false	org invite --role golden-value
@@ -3371,6 +3437,13 @@ shown	attach	name	masked=false	canary=true
 shown	attach	since	masked=false	canary=true
 shown	attach	history	masked=false	canary=true
 shown	attach	since-turn	masked=false	canary=true
+shown	bot set	name	masked=false	canary=true
+shown	bot set	gateway	masked=false	canary=true
+shown	bot set	active	masked=false	canary=true
+shown	bot set	answers-to	masked=false	canary=true
+shown	bot set	hourly	masked=false	canary=true
+shown	bot set	per-minute	masked=false	canary=true
+shown	bot set	daily	masked=false	canary=true
 shown	config get	key	masked=false	canary=true
 shown	config set	key	masked=false	canary=true
 shown	config set	value	masked=true	canary=false
@@ -3412,6 +3485,8 @@ shown	forge issues	project	masked=false	canary=true
 shown	forge issues	repo	masked=false	canary=true
 shown	forge pulls	project	masked=false	canary=true
 shown	forge pulls	repo	masked=false	canary=true
+shown	gateway defaults	surfaces	masked=false	canary=true
+shown	gateway defaults	ask	masked=false	canary=true
 shown	health	deep	masked=false	canary=true
 shown	health	repo	masked=false	canary=true
 shown	health	watch	masked=false	canary=true
@@ -3490,6 +3565,9 @@ shown	memory unlink	to	masked=false	canary=true
 shown	models list	state	masked=false	canary=true
 shown	models list	all	masked=false	canary=true
 shown	models refresh	state	masked=false	canary=true
+shown	notice route	event	masked=false	canary=true
+shown	notice route	surface	masked=false	canary=true
+shown	notice route	value	masked=false	canary=true
 shown	org invite	role	masked=false	canary=true
 shown	org usage	member	masked=false	canary=true
 shown	org usage	range	masked=false	canary=true
@@ -3985,6 +4063,9 @@ novalue	attach	name	en=attach: flag --name needs a value	fr=attach : l'option --
 novalue	attach	since	en=attach: flag --since needs a value	fr=attach : l'option --since attend une valeur
 novalue	attach	history	en=attach: flag --history needs a value	fr=attach : l'option --history attend une valeur
 novalue	attach	since-turn	en=attach: flag --since-turn needs a value	fr=attach : l'option --since-turn attend une valeur
+missing	bot set	en=bot set: missing required --name	fr=bot set : --name est obligatoire
+novalue	bot set	name	en=bot set: flag --name needs a value	fr=bot set : l'option --name attend une valeur
+novalue	bot set	gateway	en=bot set: flag --gateway needs a value	fr=bot set : l'option --gateway attend une valeur
 missing	condense	en=unknown command "condense"	fr=commande inconnue "condense"
 novalue	config get	key	en=config get: flag --key needs a value	fr=config get : l'option --key attend une valeur
 missing	config set	en=config set: missing required --key	fr=config set : --key est obligatoire
@@ -4027,6 +4108,8 @@ missing	forge issues	en=forge issues: missing required --project	fr=forge issues
 novalue	forge issues	project	en=forge issues: flag --project needs a value	fr=forge issues : l'option --project attend une valeur
 missing	forge pulls	en=forge pulls: missing required --project	fr=forge pulls : --project est obligatoire
 novalue	forge pulls	project	en=forge pulls: flag --project needs a value	fr=forge pulls : l'option --project attend une valeur
+novalue	gateway defaults	surfaces	en=gateway defaults: flag --surfaces needs a value	fr=gateway defaults : l'option --surfaces attend une valeur
+novalue	gateway defaults	ask	en=gateway defaults: flag --ask needs a value	fr=gateway defaults : l'option --ask attend une valeur
 novalue	host accounts	name	en=host accounts: flag --name needs a value	fr=host accounts : l'option --name attend une valeur
 missing	host add	en=host add: missing required --ssh	fr=host add : --ssh est obligatoire
 novalue	host add	name	en=host add: flag --name needs a value	fr=host add : l'option --name attend une valeur
@@ -4099,6 +4182,10 @@ novalue	memory unlink	from	en=memory unlink: flag --from needs a value	fr=memory
 novalue	memory unlink	to	en=memory unlink: flag --to needs a value	fr=memory unlink : l'option --to attend une valeur
 novalue	models list	state	en=models list: flag --state needs a value	fr=models list : l'option --state attend une valeur
 novalue	models refresh	state	en=models refresh: flag --state needs a value	fr=models refresh : l'option --state attend une valeur
+missing	notice route	en=notice route: missing required --event	fr=notice route : --event est obligatoire
+novalue	notice route	event	en=notice route: flag --event needs a value	fr=notice route : l'option --event attend une valeur
+novalue	notice route	surface	en=notice route: flag --surface needs a value	fr=notice route : l'option --surface attend une valeur
+novalue	notice route	value	en=notice route: flag --value needs a value	fr=notice route : l'option --value attend une valeur
 novalue	org invite	role	en=org invite: flag --role needs a value	fr=org invite : l'option --role attend une valeur
 novalue	person add	id	en=person add: flag --id needs a value	fr=person add : l'option --id attend une valeur
 novalue	person link	id	en=person link: flag --id needs a value	fr=person link : l'option --id attend une valeur
@@ -4652,6 +4739,8 @@ help	en	  approve quiet [--from <from>] [--to <to>] [--remind <remind>]: show or
 help	en	  approve rule [--rule <rule>] [--rm <rm>] [--session <session>]: add a rule or remove one with --rm; list them with `approve rules`; never a broad Bash rule (Bash(*), Bash(herrscher*), a shell or an interpreter): it gives every session the operator's rights
 help	en	  approve rules [--session <session>]: list the rules: the session's own with no argument, the session's with --session, the global ones for the operator
 help	en	  attach --name <name> [--since <since>] [--history <history>] [--since-turn <since-turn>]: follow a session live in the terminal, the same events as session watch; herrscher attach NAME
+help	en	  bot list: lists each agent's bots and how each answers on each gateway
+help	en	  bot set --name <name> --gateway <gateway> [--active] [--answers-to] [--hourly] [--per-minute] [--daily]: sets how an agent answers on a gateway; a setting left out keeps its value
 help	en	  commands: list every command this daemon dispatches, with its params
 help	en	  config get [--key <key>]: print config.json, or the value at one dotted key
 help	en	  config set --key <key> --value <value>: set one dotted key of config.json, checked as the daemon reads it
@@ -4680,6 +4769,8 @@ help	en	  env set --key <key> --value <value>: set one variable in the daemon's 
 help	en	  env unset --key <key>: remove one variable from the daemon's settings file
 help	en	  forge issues --project <project> [--repo]: list the open issues of a project repository, without a session
 help	en	  forge pulls --project <project> [--repo]: list the open pull requests of a project repository, without a session
+help	en	  gateway defaults [--surfaces <surfaces>] [--ask <ask>]: set the gateways a new session is bound to (--surfaces, app for none) and where an approval is asked (--ask)
+help	en	  gateway list: list the chat gateways plugged on this host and the defaults of new sessions
 help	en	  health [--deep] [--repo] [--watch] [--quiet]: show the health of the daemon services, by group
 help	en	  host accounts [--name <name>]: list the vendor accounts connected on the hosts, with their state
 help	en	  host add [--name <name>] --ssh <ssh> --workspace <workspace> [--host-key <host-key>] [--allow-project <allow-project>] [--allow-all-projects] [--max-sessions <max-sessions>] [--when-full <when-full>] [--ephemeral <ephemeral>] [--hourly-price <hourly-price>] [--currency <currency>] [--start-at <start-at>] [--start-command <start-command>]: register a machine sessions can run on, and provision herrscher there
@@ -4711,6 +4802,8 @@ help	en	  memory unlink --from <from> --to <to>: remove the edge from→to betwe
 help	en	  models list [--state <state>] [--all]: list the models every compiled backend offers, under the active route policy, with their source; --all adds the hidden ones; --json for the app
 help	en	  models refresh [--state <state>]: ask every backend for its live model list now and store it; a failed backend keeps its last known list
 help	en	  notice list: list the recent announcements of the sessions and the end of their last completed turn, the newest last
+help	en	  notice route --event <event> --surface <surface> --value <value>: send or cut one event on one gateway; a cut notice still shows in the app and in notice list
+help	en	  notice routes: list which events reach each gateway
 help	en	  org create: create an organisation; you become its admin
 help	en	  org invite [--role <role>]: create a single-use invitation link to an organisation; only its admins can
 help	en	  org join: join an organisation with an invitation token
@@ -4947,6 +5040,8 @@ help	fr	  approve quiet [--from <from>] [--to <to>] [--remind <remind>]: affiche
 help	fr	  approve rule [--rule <rule>] [--rm <rm>] [--session <session>]: ajouter une règle ou en retirer une avec --rm ; les lister avec `approve rules` ; jamais de règle Bash large (Bash(*), Bash(herrscher*), un shell ou un interpréteur) : elle donne les droits de l'opérateur à chaque session
 help	fr	  approve rules [--session <session>]: lister les règles : celles de la session sans argument, celles de la session nommée avec --session, les globales pour l'opérateur
 help	fr	  attach --name <name> [--since <since>] [--history <history>] [--since-turn <since-turn>]: suivre une session en direct dans le terminal, avec les mêmes événements que session watch ; herrscher attach NOM
+help	fr	  bot list: liste les bots de chaque agent et la réponse de chacun sur chaque passerelle
+help	fr	  bot set --name <name> --gateway <gateway> [--active] [--answers-to] [--hourly] [--per-minute] [--daily]: règle la réponse d'un agent sur une passerelle ; un réglage omis garde sa valeur
 help	fr	  commands: lister toutes les commandes que ce démon route, avec leurs paramètres
 help	fr	  config get [--key <key>]: afficher config.json, ou la valeur d'une clé pointée
 help	fr	  config set --key <key> --value <value>: régler une clé pointée de config.json, vérifiée comme le démon la lit
@@ -4975,6 +5070,8 @@ help	fr	  env set --key <key> --value <value>: régler une variable du fichier d
 help	fr	  env unset --key <key>: retirer une variable du fichier de réglages du démon
 help	fr	  forge issues --project <project> [--repo]: liste les issues ouvertes du dépôt d'un projet, sans session
 help	fr	  forge pulls --project <project> [--repo]: liste les pull requests ouvertes du dépôt d'un projet, sans session
+help	fr	  gateway defaults [--surfaces <surfaces>] [--ask <ask>]: régler les passerelles auxquelles une nouvelle session est liée (--surfaces, app pour aucune) et où une approbation est demandée (--ask)
+help	fr	  gateway list: lister les passerelles de discussion branchées sur cet hôte et les défauts des nouvelles sessions
 help	fr	  health [--deep] [--repo] [--watch] [--quiet]: afficher la santé des services du démon, par groupe
 help	fr	  host accounts [--name <name>]: lister les comptes de fournisseur connectés sur les hôtes, avec leur état
 help	fr	  host add [--name <name>] --ssh <ssh> --workspace <workspace> [--host-key <host-key>] [--allow-project <allow-project>] [--allow-all-projects] [--max-sessions <max-sessions>] [--when-full <when-full>] [--ephemeral <ephemeral>] [--hourly-price <hourly-price>] [--currency <currency>] [--start-at <start-at>] [--start-command <start-command>]: enregistrer une machine où les sessions peuvent tourner, et y installer herrscher
@@ -5006,6 +5103,8 @@ help	fr	  memory unlink --from <from> --to <to>: supprimer le lien from→to ent
 help	fr	  models list [--state <state>] [--all]: lister les modèles proposés par chaque backend compilé, selon la politique de routage active, avec leur source ; --all ajoute les cachés ; --json pour l'app
 help	fr	  models refresh [--state <state>]: demander maintenant à chaque backend sa liste de modèles et la stocker ; un backend en échec garde sa dernière liste connue
 help	fr	  notice list: lister les annonces récentes des sessions et la fin de leur dernier tour abouti, les plus récentes en dernier
+help	fr	  notice route --event <event> --surface <surface> --value <value>: envoyer ou couper un événement sur une passerelle ; un avis coupé reste visible dans l'app et dans notice list
+help	fr	  notice routes: lister les événements qui atteignent chaque passerelle
 help	fr	  org create: crée une organisation ; vous en devenez l'admin
 help	fr	  org invite [--role <role>]: crée un lien d'invitation à usage unique pour une organisation ; seuls ses admins le peuvent
 help	fr	  org join: rejoint une organisation avec un jeton d'invitation
@@ -5242,6 +5341,8 @@ specs-json	en	[{"path":["approve","quiet"],"help":"show or set the do-not-distur
 specs-json	en	[{"path":["approve","rule"],"help":"add a rule or remove one with --rm; list them with `approve rules`; never a broad Bash rule (Bash(*), Bash(herrscher*), a shell or an interpreter): it gives every session the operator's rights","params":[{"name":"rule","help":"e.g. `ask Bash(git push*)`; also takes a bare argument","value":true,"shown":"plain"},{"name":"rm","help":"the rule to remove, written exactly as it is listed","value":true,"shown":"plain"},{"name":"session","help":"bind the rule to this session alone; a session asking for a rule always gets one of its own","value":true,"shown":"plain"}],"effect":"admin","access":{"Resource":"approve","Level":"administrer"},"bound":60000000000}]
 specs-json	en	[{"path":["approve","rules"],"help":"list the rules: the session's own with no argument, the session's with --session, the global ones for the operator","params":[{"name":"session","help":"list the rules of this session; a session may only name itself or a session it delegated","value":true,"shown":"plain"}],"effect":"read","bound":60000000000}]
 specs-json	en	[{"path":["attach"],"help":"follow a session live in the terminal, the same events as session watch; herrscher attach NAME","params":[{"name":"name","help":"session name","required":true,"value":true,"shown":"plain"},{"name":"since","help":"sequence number of the last event already seen","value":true,"shown":"plain"},{"name":"history","help":"number of finished turns to replay from the transcript before the live events","value":true,"shown":"plain"},{"name":"since-turn","help":"id of the finished turn after which the turns of the transcript are replayed","value":true,"shown":"plain"}],"effect":"read","access":{"Resource":"session","Level":"lire"},"bound":60000000000}]
+specs-json	en	[{"path":["bot","list"],"help":"lists each agent's bots and how each answers on each gateway","effect":"read","bound":60000000000}]
+specs-json	en	[{"path":["bot","set"],"help":"sets how an agent answers on a gateway; a setting left out keeps its value","params":[{"name":"name","help":"the agent","required":true,"value":true,"operand":true,"shown":"plain"},{"name":"gateway","help":"the gateway the bot is on","required":true,"value":true,"operand":true,"shown":"plain"},{"name":"active","help":"on or off; off stays silent to every message","shown":"plain"},{"name":"answers-to","help":"mentions, replies or private, comma-separated; empty answers to nothing","shown":"plain"},{"name":"hourly","help":"messages accepted per hour from each person; 0 removes the limit","shown":"plain"},{"name":"per-minute","help":"messages accepted per minute from all people; 0 removes the limit","shown":"plain"},{"name":"daily","help":"dollars the bot may spend per day, counted from local midnight; 0 removes the cap","shown":"plain"}],"effect":"write","access":{"Resource":"agent","Level":"écrire"},"bound":60000000000}]
 specs-json	en	[{"path":["commands"],"help":"list every command this daemon dispatches, with its params","effect":"read","bound":60000000000}]
 specs-json	en	[{"path":["config","get"],"help":"print config.json, or the value at one dotted key","params":[{"name":"key","help":"dotted key, such as telemetry.enabled; empty prints the whole file","value":true,"shown":"plain"}],"effect":"read","tool":true,"bound":60000000000}]
 specs-json	en	[{"path":["config","set"],"help":"set one dotted key of config.json, checked as the daemon reads it","params":[{"name":"key","help":"dotted key, such as compactAt or skills.enabled","required":true,"value":true,"shown":"plain"},{"name":"value","help":"the value, as JSON (80, true, [\"a\"]) or as plain text","required":true,"value":true,"shown":"secret"}],"effect":"admin","access":{"Resource":"config","Level":"administrer"},"bound":60000000000}]
@@ -5270,6 +5371,8 @@ specs-json	en	[{"path":["env","set"],"help":"set one variable in the daemon's se
 specs-json	en	[{"path":["env","unset"],"help":"remove one variable from the daemon's settings file","params":[{"name":"key","help":"the variable name, such as HERRSCHER_BACKEND","required":true,"value":true,"shown":"plain"}],"effect":"admin","access":{"Resource":"env","Level":"administrer"},"bound":60000000000}]
 specs-json	en	[{"path":["forge","issues"],"help":"list the open issues of a project repository, without a session","params":[{"name":"project","help":"the project that holds the repository","required":true,"value":true,"shown":"plain"},{"name":"repo","help":"the repository of the project, when the project holds several","shown":"plain"}],"effect":"read","bound":60000000000}]
 specs-json	en	[{"path":["forge","pulls"],"help":"list the open pull requests of a project repository, without a session","params":[{"name":"project","help":"the project that holds the repository","required":true,"value":true,"shown":"plain"},{"name":"repo","help":"the repository of the project, when the project holds several","shown":"plain"}],"effect":"read","bound":60000000000}]
+specs-json	en	[{"path":["gateway","defaults"],"help":"set the gateways a new session is bound to (--surfaces, app for none) and where an approval is asked (--ask)","params":[{"name":"surfaces","help":"comma-separated gateways bound to new sessions, such as chat; app alone binds none","value":true,"shown":"plain"},{"name":"ask","help":"where an approval is asked: everywhere (default), active (the surface of the current turn and the app) or app (the app only)","value":true,"shown":"plain"}],"effect":"admin","access":{"Resource":"approve","Level":"administrer"},"bound":60000000000}]
+specs-json	en	[{"path":["gateway","list"],"help":"list the chat gateways plugged on this host and the defaults of new sessions","effect":"read","bound":60000000000}]
 specs-json	en	[{"path":["health"],"help":"show the health of the daemon services, by group","params":[{"name":"deep","help":"run real round trips instead of the cheap checks","shown":"plain"},{"name":"repo","help":"Repository of the current directory, the session worktree when an agent runs it: the right the account holds on it is reported","shown":"plain"},{"name":"watch","help":"Keep the forge facts for five minutes between checks, so a watch spends the forge rate limit once","shown":"plain"},{"name":"quiet","help":"Print nothing and only set the exit code","shown":"plain"}],"effect":"read","tool":true,"bound":60000000000}]
 specs-json	en	[{"path":["host","accounts"],"help":"list the vendor accounts connected on the hosts, with their state","params":[{"name":"name","help":"host name, every host when absent; also takes a bare argument","value":true,"shown":"plain"}],"effect":"read","bound":30000000000}]
 specs-json	en	[{"path":["host","add"],"help":"register a machine sessions can run on, and provision herrscher there","params":[{"name":"name","help":"host name (unique; `local` is reserved); also takes a bare argument","value":true,"shown":"plain"},{"name":"ssh","help":"ssh target, e.g. me@build1","required":true,"value":true,"shown":"plain"},{"name":"workspace","help":"absolute path to the workspace root over there","required":true,"value":true,"shown":"plain"},{"name":"host-key","help":"the fingerprint shown by host add, to confirm and register the host (SHA256:...)","value":true,"shown":"plain"},{"name":"allow-project","help":"projects allowed on the host, comma separated (a name cannot contain a comma)","value":true,"shown":"plain"},{"name":"allow-all-projects","help":"allow every project on the host, required unless --allow-project is given","shown":"plain"},{"name":"max-sessions","help":"sessions running at once on the host, zero for no cap","value":true,"shown":"plain"},{"name":"when-full","help":"what a session does when the host is full: refuse (default) or wait","value":true,"shown":"plain"},{"name":"ephemeral","help":"whether the host is ephemeral: true or false","value":true,"shown":"plain"},{"name":"hourly-price","help":"what the host costs per hour, a plain decimal such as 0.0104, empty to clear","value":true,"shown":"plain"},{"name":"currency","help":"three uppercase letters of the currency of the hourly price, such as EUR","value":true,"shown":"plain"},{"name":"start-at","help":"when the ephemeral host starts, as an RFC 3339 time, empty to clear; a past time is accepted, since the host may have started before it was added, and it is stored in UTC","value":true,"shown":"plain"},{"name":"start-command","help":"command that starts the ephemeral host, run on this machine without a shell: the words are split on blanks, quotes group them","value":true,"shown":"command"}],"effect":"admin","access":{"Resource":"host","Level":"administrer"},"bound":660000000000}]
@@ -5301,6 +5404,8 @@ specs-json	en	[{"path":["memory","unlink"],"help":"remove the edge from→to bet
 specs-json	en	[{"path":["models","list"],"help":"list the models every compiled backend offers, under the active route policy, with their source; --all adds the hidden ones; --json for the app","params":[{"name":"state","help":"daemon state file whose model cache is read (default: the daemon default)","value":true,"shown":"plain"},{"name":"all","help":"also list the hidden models, marked hidden, which still resolve when requested","shown":"plain"}],"effect":"read","tool":true,"bound":60000000000}]
 specs-json	en	[{"path":["models","refresh"],"help":"ask every backend for its live model list now and store it; a failed backend keeps its last known list","params":[{"name":"state","help":"daemon state file whose model cache is written (default: the daemon default)","value":true,"shown":"plain"}],"effect":"write","access":{"Resource":"models","Level":"écrire"},"bound":120000000000}]
 specs-json	en	[{"path":["notice","list"],"help":"list the recent announcements of the sessions and the end of their last completed turn, the newest last","effect":"read","bound":60000000000}]
+specs-json	en	[{"path":["notice","route"],"help":"send or cut one event on one gateway; a cut notice still shows in the app and in notice list","params":[{"name":"event","help":"event to route: approval, turn, failure, pullRequest, host, quota or skill","required":true,"value":true,"shown":"plain"},{"name":"surface","help":"kind of gateway that receives the event or not, such as chat","required":true,"value":true,"shown":"plain"},{"name":"value","help":"on to send the event to this gateway, off to cut it","required":true,"value":true,"shown":"plain"}],"effect":"admin","access":{"Resource":"approve","Level":"administrer"},"bound":60000000000}]
+specs-json	en	[{"path":["notice","routes"],"help":"list which events reach each gateway","effect":"read","bound":60000000000}]
 specs-json	en	[{"path":["org","create"],"help":"create an organisation; you become its admin","effect":"write","access":{"Resource":"org","Level":"écrire"},"bound":60000000000}]
 specs-json	en	[{"path":["org","invite"],"help":"create a single-use invitation link to an organisation; only its admins can","params":[{"name":"role","help":"the role of the invitee: admin, membre or member (membre by default)","value":true,"shown":"plain"}],"effect":"write","access":{"Resource":"org","Level":"écrire"},"bound":60000000000}]
 specs-json	en	[{"path":["org","join"],"help":"join an organisation with an invitation token","effect":"write","bound":60000000000}]
@@ -5537,6 +5642,8 @@ specs-json	fr	[{"path":["approve","quiet"],"help":"affiche ou règle la plage ne
 specs-json	fr	[{"path":["approve","rule"],"help":"ajouter une règle ou en retirer une avec --rm ; les lister avec `approve rules` ; jamais de règle Bash large (Bash(*), Bash(herrscher*), un shell ou un interpréteur) : elle donne les droits de l'opérateur à chaque session","params":[{"name":"rule","help":"ex. `ask Bash(git push*)` ; accepte aussi un argument nu","value":true,"shown":"plain"},{"name":"rm","help":"la règle à retirer, écrite exactement comme elle est listée","value":true,"shown":"plain"},{"name":"session","help":"lier la règle à cette seule session ; une session qui demande une règle en obtient toujours une à elle","value":true,"shown":"plain"}],"effect":"admin","access":{"Resource":"approve","Level":"administrer"},"bound":60000000000}]
 specs-json	fr	[{"path":["approve","rules"],"help":"lister les règles : celles de la session sans argument, celles de la session nommée avec --session, les globales pour l'opérateur","params":[{"name":"session","help":"lister les règles de cette session ; une session ne peut nommer qu'elle-même ou une session qu'elle a déléguée","value":true,"shown":"plain"}],"effect":"read","bound":60000000000}]
 specs-json	fr	[{"path":["attach"],"help":"suivre une session en direct dans le terminal, avec les mêmes événements que session watch ; herrscher attach NOM","params":[{"name":"name","help":"nom de la session","required":true,"value":true,"shown":"plain"},{"name":"since","help":"numéro du dernier événement déjà vu","value":true,"shown":"plain"},{"name":"history","help":"nombre de tours terminés à rejouer depuis la transcription avant les événements en direct","value":true,"shown":"plain"},{"name":"since-turn","help":"id du tour terminé après lequel rejouer les tours de la transcription","value":true,"shown":"plain"}],"effect":"read","access":{"Resource":"session","Level":"lire"},"bound":60000000000}]
+specs-json	fr	[{"path":["bot","list"],"help":"liste les bots de chaque agent et la réponse de chacun sur chaque passerelle","effect":"read","bound":60000000000}]
+specs-json	fr	[{"path":["bot","set"],"help":"règle la réponse d'un agent sur une passerelle ; un réglage omis garde sa valeur","params":[{"name":"name","help":"l'agent","required":true,"value":true,"operand":true,"shown":"plain"},{"name":"gateway","help":"la passerelle du bot","required":true,"value":true,"operand":true,"shown":"plain"},{"name":"active","help":"on ou off ; off reste muet devant chaque message","shown":"plain"},{"name":"answers-to","help":"mentions, replies ou private, séparés par des virgules ; vide ne répond à rien","shown":"plain"},{"name":"hourly","help":"messages acceptés par heure pour chaque personne ; 0 retire la limite","shown":"plain"},{"name":"per-minute","help":"messages acceptés par minute, toutes personnes confondues ; 0 retire la limite","shown":"plain"},{"name":"daily","help":"dollars que le bot peut dépenser par jour, compté depuis minuit local ; 0 retire le plafond","shown":"plain"}],"effect":"write","access":{"Resource":"agent","Level":"écrire"},"bound":60000000000}]
 specs-json	fr	[{"path":["commands"],"help":"lister toutes les commandes que ce démon route, avec leurs paramètres","effect":"read","bound":60000000000}]
 specs-json	fr	[{"path":["config","get"],"help":"afficher config.json, ou la valeur d'une clé pointée","params":[{"name":"key","help":"clé pointée, comme telemetry.enabled ; vide affiche tout le fichier","value":true,"shown":"plain"}],"effect":"read","tool":true,"bound":60000000000}]
 specs-json	fr	[{"path":["config","set"],"help":"régler une clé pointée de config.json, vérifiée comme le démon la lit","params":[{"name":"key","help":"clé pointée, comme compactAt ou skills.enabled","required":true,"value":true,"shown":"plain"},{"name":"value","help":"la valeur, en JSON (80, true, [\"a\"]) ou en texte brut","required":true,"value":true,"shown":"secret"}],"effect":"admin","access":{"Resource":"config","Level":"administrer"},"bound":60000000000}]
@@ -5565,6 +5672,8 @@ specs-json	fr	[{"path":["env","set"],"help":"régler une variable du fichier de 
 specs-json	fr	[{"path":["env","unset"],"help":"retirer une variable du fichier de réglages du démon","params":[{"name":"key","help":"le nom de la variable, comme HERRSCHER_BACKEND","required":true,"value":true,"shown":"plain"}],"effect":"admin","access":{"Resource":"env","Level":"administrer"},"bound":60000000000}]
 specs-json	fr	[{"path":["forge","issues"],"help":"liste les issues ouvertes du dépôt d'un projet, sans session","params":[{"name":"project","help":"le projet qui porte le dépôt","required":true,"value":true,"shown":"plain"},{"name":"repo","help":"le dépôt du projet, quand le projet en porte plusieurs","shown":"plain"}],"effect":"read","bound":60000000000}]
 specs-json	fr	[{"path":["forge","pulls"],"help":"liste les pull requests ouvertes du dépôt d'un projet, sans session","params":[{"name":"project","help":"le projet qui porte le dépôt","required":true,"value":true,"shown":"plain"},{"name":"repo","help":"le dépôt du projet, quand le projet en porte plusieurs","shown":"plain"}],"effect":"read","bound":60000000000}]
+specs-json	fr	[{"path":["gateway","defaults"],"help":"régler les passerelles auxquelles une nouvelle session est liée (--surfaces, app pour aucune) et où une approbation est demandée (--ask)","params":[{"name":"surfaces","help":"passerelles liées aux nouvelles sessions, séparées par des virgules, par exemple chat ; app seul n'en lie aucune","value":true,"shown":"plain"},{"name":"ask","help":"où demander une approbation : everywhere (par défaut), active (la surface du tour en cours et l'app) ou app (l'app seulement)","value":true,"shown":"plain"}],"effect":"admin","access":{"Resource":"approve","Level":"administrer"},"bound":60000000000}]
+specs-json	fr	[{"path":["gateway","list"],"help":"lister les passerelles de discussion branchées sur cet hôte et les défauts des nouvelles sessions","effect":"read","bound":60000000000}]
 specs-json	fr	[{"path":["health"],"help":"afficher la santé des services du démon, par groupe","params":[{"name":"deep","help":"lancer de vrais allers-retours au lieu des vérifications rapides","shown":"plain"},{"name":"repo","help":"Dépôt du répertoire courant, le worktree de la session quand un agent le lance : le droit du compte sur ce dépôt est indiqué","shown":"plain"},{"name":"watch","help":"Garder les faits de la forge cinq minutes entre deux relevés, pour qu'une surveillance ne consomme la limite de la forge qu'une fois","shown":"plain"},{"name":"quiet","help":"N'afficher rien, seulement le code de sortie","shown":"plain"}],"effect":"read","tool":true,"bound":60000000000}]
 specs-json	fr	[{"path":["host","accounts"],"help":"lister les comptes de fournisseur connectés sur les hôtes, avec leur état","params":[{"name":"name","help":"nom de l'hôte, tous les hôtes si absent ; accepte aussi un argument nu","value":true,"shown":"plain"}],"effect":"read","bound":30000000000}]
 specs-json	fr	[{"path":["host","add"],"help":"enregistrer une machine où les sessions peuvent tourner, et y installer herrscher","params":[{"name":"name","help":"nom de l'hôte (unique ; `local` est réservé) ; accepte aussi un argument nu","value":true,"shown":"plain"},{"name":"ssh","help":"cible ssh, ex. me@build1","required":true,"value":true,"shown":"plain"},{"name":"workspace","help":"chemin absolu de la racine de l'espace de travail, côté distant","required":true,"value":true,"shown":"plain"},{"name":"host-key","help":"l'empreinte affichée par host add, pour confirmer et enregistrer l'hôte (SHA256:...)","value":true,"shown":"plain"},{"name":"allow-project","help":"projets autorisés sur l'hôte, séparés par des virgules (un nom ne peut pas contenir de virgule)","value":true,"shown":"plain"},{"name":"allow-all-projects","help":"autoriser tous les projets sur l'hôte, obligatoire sans --allow-project","shown":"plain"},{"name":"max-sessions","help":"sessions simultanées sur l'hôte, zéro pour aucun plafond","value":true,"shown":"plain"},{"name":"when-full","help":"ce que fait une session quand l'hôte est plein : refuse (défaut) ou wait","value":true,"shown":"plain"},{"name":"ephemeral","help":"hôte éphémère ou non : true ou false","value":true,"shown":"plain"},{"name":"hourly-price","help":"coût horaire de l’hôte, décimal simple comme 0.0104, vide pour effacer","value":true,"shown":"plain"},{"name":"currency","help":"trois lettres majuscules de la devise du prix horaire, comme EUR","value":true,"shown":"plain"},{"name":"start-at","help":"moment où l'hôte éphémère démarre, au format RFC 3339, vide pour effacer ; une heure passée est acceptée, l'hôte ayant pu démarrer avant son ajout, et elle est stockée en UTC","value":true,"shown":"plain"},{"name":"start-command","help":"commande qui démarre l'hôte éphémère, lancée sur cette machine sans shell : les mots sont découpés sur les espaces, les guillemets les regroupent","value":true,"shown":"command"}],"effect":"admin","access":{"Resource":"host","Level":"administrer"},"bound":660000000000}]
@@ -5596,6 +5705,8 @@ specs-json	fr	[{"path":["memory","unlink"],"help":"supprimer le lien from→to e
 specs-json	fr	[{"path":["models","list"],"help":"lister les modèles proposés par chaque backend compilé, selon la politique de routage active, avec leur source ; --all ajoute les cachés ; --json pour l'app","params":[{"name":"state","help":"fichier d'état du démon dont le cache de modèles est lu (par défaut : celui du démon)","value":true,"shown":"plain"},{"name":"all","help":"lister aussi les modèles cachés, marqués comme tels, qui restent résolus si on les demande","shown":"plain"}],"effect":"read","tool":true,"bound":60000000000}]
 specs-json	fr	[{"path":["models","refresh"],"help":"demander maintenant à chaque backend sa liste de modèles et la stocker ; un backend en échec garde sa dernière liste connue","params":[{"name":"state","help":"fichier d'état du démon dont le cache de modèles est écrit (par défaut : celui du démon)","value":true,"shown":"plain"}],"effect":"write","access":{"Resource":"models","Level":"écrire"},"bound":120000000000}]
 specs-json	fr	[{"path":["notice","list"],"help":"lister les annonces récentes des sessions et la fin de leur dernier tour abouti, les plus récentes en dernier","effect":"read","bound":60000000000}]
+specs-json	fr	[{"path":["notice","route"],"help":"envoyer ou couper un événement sur une passerelle ; un avis coupé reste visible dans l'app et dans notice list","params":[{"name":"event","help":"événement à router : approval, turn, failure, pullRequest, host, quota ou skill","required":true,"value":true,"shown":"plain"},{"name":"surface","help":"type de passerelle qui reçoit ou non l'événement, par exemple chat","required":true,"value":true,"shown":"plain"},{"name":"value","help":"on pour envoyer l'événement à cette passerelle, off pour le couper","required":true,"value":true,"shown":"plain"}],"effect":"admin","access":{"Resource":"approve","Level":"administrer"},"bound":60000000000}]
+specs-json	fr	[{"path":["notice","routes"],"help":"lister les événements qui atteignent chaque passerelle","effect":"read","bound":60000000000}]
 specs-json	fr	[{"path":["org","create"],"help":"crée une organisation ; vous en devenez l'admin","effect":"write","access":{"Resource":"org","Level":"écrire"},"bound":60000000000}]
 specs-json	fr	[{"path":["org","invite"],"help":"crée un lien d'invitation à usage unique pour une organisation ; seuls ses admins le peuvent","params":[{"name":"role","help":"le rôle de l'invité : admin, membre ou member (membre par défaut)","value":true,"shown":"plain"}],"effect":"write","access":{"Resource":"org","Level":"écrire"},"bound":60000000000}]
 specs-json	fr	[{"path":["org","join"],"help":"rejoint une organisation avec un jeton d'invitation","effect":"write","bound":60000000000}]
@@ -5833,6 +5944,8 @@ exposure	approve quiet	core=false
 exposure	approve rule	core=false
 exposure	approve rules	core=false
 exposure	attach	core=false
+exposure	bot list	core=false
+exposure	bot set	core=false
 exposure	commands	core=false
 exposure	config get	core=true
 exposure	config set	core=false
@@ -5861,6 +5974,8 @@ exposure	env set	core=false
 exposure	env unset	core=false
 exposure	forge issues	core=false
 exposure	forge pulls	core=false
+exposure	gateway defaults	core=false
+exposure	gateway list	core=false
 exposure	health	core=true
 exposure	host accounts	core=false
 exposure	host add	core=false
@@ -5892,6 +6007,8 @@ exposure	memory unlink	core=false
 exposure	models list	core=true
 exposure	models refresh	core=false
 exposure	notice list	core=false
+exposure	notice route	core=false
+exposure	notice routes	core=false
 exposure	org create	core=false
 exposure	org invite	core=false
 exposure	org join	core=false

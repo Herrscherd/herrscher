@@ -7,7 +7,8 @@ import (
 	"unicode/utf8"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	contractsforge "github.com/Herrscherd/herrscher-contracts/forge"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/termpaint"
@@ -62,8 +63,8 @@ type AgentVerdict struct {
 	Axes    string
 }
 
-// RequestReview starts a session of agent that reviews the pull request of the session name.
-func (d *Desk) RequestReview(ctx context.Context, name, agent string) (Reviewing, error) {
+// RequestReview has delegate start a session of agent that reviews the pull request of the session name.
+func (d *Desk) RequestReview(ctx context.Context, name, agent string, delegate Delegate) (Reviewing, error) {
 	d.reviewStarts.Lock()
 	defer d.reviewStarts.Unlock()
 	number, live, err := d.reviewable(ctx, name)
@@ -82,41 +83,41 @@ func (d *Desk) RequestReview(ctx context.Context, name, agent string) (Reviewing
 		return Reviewing{}, err
 	}
 	asked := forge.AgentReview{PullRequest: number, Agent: strings.TrimSpace(agent), Commit: head, State: forge.AgentReviewRunning}
-	reviewer, err := d.startReview(ctx, name, brief, asked)
+	reviewer, err := d.startReview(ctx, name, brief, asked, delegate)
 	return Reviewing{Reviewer: reviewer, Number: number}, err
 }
 
-func (d *Desk) reviewable(ctx context.Context, name string) (int, contracts.PullRequest, error) {
+func (d *Desk) reviewable(ctx context.Context, name string) (int, contractsforge.PullRequest, error) {
 	ctx, cancel := d.bounded(ctx)
 	defer cancel()
 	subject, err := d.target(ctx, name, contracts.EffectRead)
 	if err != nil {
-		return 0, contracts.PullRequest{}, err
+		return 0, contractsforge.PullRequest{}, err
 	}
 	number := subject.ref.Number()
 	live, _, err := d.refresh(ctx, subject)
 	if err != nil {
-		return 0, contracts.PullRequest{}, err
+		return 0, contractsforge.PullRequest{}, err
 	}
 	if live.State != contracts.PullRequestOpen {
-		return 0, contracts.PullRequest{}, refuse(ErrReviewEnded, Facts{Number: number, State: live.State})
+		return 0, contractsforge.PullRequest{}, refuse(ErrReviewEnded, Facts{Number: number, State: live.State})
 	}
 	sess, err := d.session(name)
 	if err != nil {
-		return 0, contracts.PullRequest{}, err
+		return 0, contractsforge.PullRequest{}, err
 	}
 	head := live.HeadSHA.String()
 	if sess.PullRequest.Review.RunningOn(head) {
-		return 0, contracts.PullRequest{}, refuse(ErrReviewRunning, Facts{Number: number, Head: head})
+		return 0, contractsforge.PullRequest{}, refuse(ErrReviewRunning, Facts{Number: number, Head: head})
 	}
 	return number, live, nil
 }
 
-func (d *Desk) startReview(ctx context.Context, name, brief string, asked forge.AgentReview) (string, error) {
+func (d *Desk) startReview(ctx context.Context, name, brief string, asked forge.AgentReview, delegate Delegate) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, d.needs.SpawnLimit)
 	defer cancel()
 	recorded := false
-	reviewer, err := d.needs.Delegate(ctx, contracts.DelegateRequest{FromSession: name, ToAgent: asked.Agent, Task: brief}, func(reviewer string) error {
+	reviewer, err := delegate(ctx, gateway.DelegateRequest{FromSession: name, ToAgent: asked.Agent, Task: brief}, func(reviewer string) error {
 		asked.Session = reviewer
 		asked.Incarnation = d.needs.Store.SessionIncarnation(reviewer)
 		asked.At = d.needs.Clock.Now()

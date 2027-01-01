@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 )
 
 func TestResolveAttachmentsContainsTraversalMessageIDs(t *testing.T) {
@@ -20,7 +21,7 @@ func TestResolveAttachmentsContainsTraversalMessageIDs(t *testing.T) {
 
 	for _, msgID := range []string{"../../evil", "../..", "a/../../b", ""} {
 		t.Run(msgID, func(t *testing.T) {
-			m := contracts.Message{
+			m := gateway.Message{
 				ID:          msgID,
 				Attachments: []contracts.Attachment{{Filename: "x.png", URL: srv.URL + "/x.png", ContentType: "image/png"}},
 			}

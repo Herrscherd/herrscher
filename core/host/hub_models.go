@@ -4,7 +4,7 @@ import (
 	"log/slog"
 	"sync"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/state/sessionview"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
@@ -13,7 +13,7 @@ import (
 type sessionTerms func(session state.Session) (modelcatalog.Terms, error)
 
 func termsOfSessions(models *modelcatalog.Discovery) sessionTerms {
-	resolve := models.Terms(contracts.Default.Backends())
+	resolve := models.Terms(plugin.Default.Backends())
 	return func(session state.Session) (modelcatalog.Terms, error) {
 		return resolve(session.Vendor, session.LaunchedModel())
 	}

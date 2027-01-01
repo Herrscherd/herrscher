@@ -10,7 +10,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher-contracts/memory"
 	"github.com/Herrscherd/herrscher/core/identity"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
@@ -51,19 +51,19 @@ func splitBlocks(text string) []string {
 }
 
 type stubMemory struct {
-	contracts.Orchestrator
+	memory.Orchestrator
 
 	recall string
-	nodes  []contracts.Node
+	nodes  []memory.Node
 }
 
 func (m stubMemory) Context(context.Context) string { return m.recall }
 
-func (m stubMemory) ContextWithItems(context.Context) (string, []contracts.Node) {
+func (m stubMemory) ContextWithItems(context.Context) (string, []memory.Node) {
 	return m.recall, m.nodes
 }
 
-func (m stubMemory) ContextForWithItems(context.Context, string, int) (string, []contracts.Node) {
+func (m stubMemory) ContextForWithItems(context.Context, string, int) (string, []memory.Node) {
 	return m.recall, m.nodes
 }
 
@@ -127,15 +127,15 @@ func TestTurnContextSizesTheSelfToolsDeclarationsWithoutInjectingThem(t *testing
 
 func TestTurnReplyWithNothingInjectedStillCarriesZeroSizes(t *testing.T) {
 	sink := &recordSink{}
-	if err := runOneTurn(context.Background(), sink, &captureBackend{reply: "ok"}, stubMemory{}, contracts.Event{T: eventwire.EventInput, Text: "hi"}, nil, nil,
+	if err := runOneTurn(context.Background(), sink, &captureBackend{reply: "ok"}, stubMemory{}, contracts.Event{Body: contracts.InputEvent{Text: "hi"}}, contracts.InputEvent{Text: "hi"}, nil, nil,
 		affordances{log: testLogger(), messages: testMessages()}, nil, 0); err != nil {
 		t.Fatalf("turn failed: %v", err)
 	}
 	reply := sink.events[len(sink.events)-1]
-	if !reply.Done || len(reply.Injected) != 5 {
-		t.Fatalf("an empty turn must still say it measured every block: %+v", reply.Injected)
+	if !isDone(reply) || len(bodyAs[contracts.ReplyEvent](reply).Injected) != 5 {
+		t.Fatalf("an empty turn must still say it measured every block: %+v", bodyAs[contracts.ReplyEvent](reply).Injected)
 	}
-	for _, part := range reply.Injected {
+	for _, part := range bodyAs[contracts.ReplyEvent](reply).Injected {
 		if part.Tokens != 0 {
 			t.Fatalf("empty turn sized %s at %d", part.Part, part.Tokens)
 		}
@@ -164,9 +164,9 @@ func TestTurnReplyCarriesTheInjectedSizes(t *testing.T) {
 				user:     identity.Identity{Name: "Jane Doe"},
 			}
 			recall := strings.Repeat("remembered fact ", 40)
-			nodes := []contracts.Node{{Key: "first"}, {Key: "second"}, {Key: "third"}}
+			nodes := []memory.Node{{Key: "first"}, {Key: "second"}, {Key: "third"}}
 			sink := &recordSink{}
-			if err := runOneTurn(context.Background(), sink, &captureBackend{reply: "ok"}, stubMemory{recall: recall, nodes: nodes}, contracts.Event{T: eventwire.EventInput, Text: "hi"}, nil, eng,
+			if err := runOneTurn(context.Background(), sink, &captureBackend{reply: "ok"}, stubMemory{recall: recall, nodes: nodes}, contracts.Event{Body: contracts.InputEvent{Text: "hi"}}, contracts.InputEvent{Text: "hi"}, nil, eng,
 				aff, nil, i18n.English); err != nil {
 				t.Fatalf("turn failed: %v", err)
 			}
@@ -179,8 +179,8 @@ func TestTurnReplyCarriesTheInjectedSizes(t *testing.T) {
 				{Part: contracts.ContextCapabilities, Tokens: (capabilitiesBytes + 3) / 4},
 				{Part: contracts.ContextIdentity, Tokens: (identityBytes + 3) / 4},
 			}
-			if !reply.Done || !sameJSON(t, reply.Injected, want) {
-				t.Fatalf("reply injected = %s (done %v), want %s", describeInjected(reply.Injected), reply.Done, describeInjected(want))
+			if !isDone(reply) || !sameJSON(t, bodyAs[contracts.ReplyEvent](reply).Injected, want) {
+				t.Fatalf("reply injected = %s (done %v), want %s", describeInjected(bodyAs[contracts.ReplyEvent](reply).Injected), isDone(reply), describeInjected(want))
 			}
 		})
 	}

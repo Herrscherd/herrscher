@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 )
 
 type peers struct {
@@ -23,7 +24,7 @@ func (p peers) Peer(ctx context.Context, name contracts.ConnectorName) (any, err
 		return nil, err
 	}
 	if !slices.Contains(declared, name) {
-		return nil, &contracts.PeerNotPermittedError{Peer: name}
+		return nil, &connector.PeerNotPermittedError{Peer: name}
 	}
 	peer, instance, err := p.from.findPeer(name)
 	if err != nil {
@@ -37,8 +38,8 @@ func (p peers) Peer(ctx context.Context, name contracts.ConnectorName) (any, err
 }
 
 // WithPeerFamilies is the service that resolves its peers among the connectors given, in order: the first family holding the name answers.
-func (s Service) WithPeerFamilies(families []*contracts.Connector) Service {
-	s.families = append([]*contracts.Connector(nil), families...)
+func (s Service) WithPeerFamilies(families []*connector.Connector) Service {
+	s.families = append([]*connector.Connector(nil), families...)
 	return s
 }
 
@@ -69,5 +70,5 @@ func (s Service) findPeer(name contracts.ConnectorName) (Service, Instance, erro
 		}
 		return NewService(catalog, family).WithPeerFamilies(s.families), instance, nil
 	}
-	return Service{}, Instance{}, &contracts.PeerAbsentError{Peer: name}
+	return Service{}, Instance{}, &connector.PeerAbsentError{Peer: name}
 }

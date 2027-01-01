@@ -18,12 +18,14 @@ const (
 	UsageStartSetup       = "cli.usage.start.setup"
 	UsageSessionVerbs     = "cli.usage.session.verbs"
 	UsageAgentVerbs       = "cli.usage.agent.verbs"
+	UsageBotVerbs         = "cli.usage.bot.verbs"
 	UsageSoulVerbs        = "cli.usage.soul.verbs"
 	UsagePersonVerbs      = "cli.usage.person.verbs"
 	UsageProjectVerbs     = "cli.usage.project.verbs"
 	UsageScheduleVerbs    = "cli.usage.schedule.verbs"
 	UsageQueueVerbs       = "cli.usage.queue.verbs"
 	UsageNoticeVerbs      = "cli.usage.notice.verbs"
+	UsageGatewayVerbs     = "cli.usage.gateway.verbs"
 	UsageWorktreeVerbs    = "cli.usage.worktree.verbs"
 	UsageForgeVerbs       = "cli.usage.forge.verbs"
 	UsageSkillVerbs       = "cli.usage.skill.verbs"
@@ -85,12 +87,14 @@ func usageKeys() map[Key][]string {
 		UsageStartSetup:       nil,
 		UsageSessionVerbs:     nil,
 		UsageAgentVerbs:       nil,
+		UsageBotVerbs:         nil,
 		UsageSoulVerbs:        nil,
 		UsagePersonVerbs:      nil,
 		UsageProjectVerbs:     nil,
 		UsageScheduleVerbs:    nil,
 		UsageQueueVerbs:       nil,
 		UsageNoticeVerbs:      nil,
+		UsageGatewayVerbs:     nil,
 		UsageWorktreeVerbs:    nil,
 		UsageForgeVerbs:       nil,
 		UsageSkillVerbs:       nil,

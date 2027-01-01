@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/roster"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
+	"github.com/Herrscherd/herrscher/core/internal/worktreerules"
 )
 
 // Writes is told when a write starts and when it ends, so that a stopping daemon waits for the writes in flight.
@@ -84,6 +85,16 @@ func (r Records) FolderGone(name string) bool {
 	}
 	_, gone := supervisor.MissingDir(Supervised(recorded))
 	return gone
+}
+
+// RetiresAfterMerge tells whether closing name deletes its branches once they are merged: its project asks for it, and
+// the session worked on this machine in a worktree of its own.
+func (r Records) RetiresAfterMerge(name string) bool {
+	if r.Store.SessionWorktreeRules(name).AfterMergeRule() != worktreerules.AfterMergeDelete {
+		return false
+	}
+	session, found := r.Store.FindSession(name)
+	return found && session.Host == "" && session.Worktree != "" && !session.Scratch
 }
 
 // Hold records reason as why a session is paused, unless it is paused already.

@@ -4,14 +4,13 @@ import (
 	"context"
 	"strings"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
 // Handoff opens a session of another agent on the work of one, and gives it the task. The new session has no lead.
-func (c *Coordinator) Handoff(ctx context.Context, req contracts.HandoffRequest) (string, error) {
+func (c *Coordinator) Handoff(ctx context.Context, req gateway.HandoffRequest) (string, error) {
 	target, known := c.Agents.Get(req.ToAgent)
 	if !known {
 		return "", c.failure(&UnknownAgentError{Name: req.ToAgent}, clitext.HandoffWrap)
@@ -24,22 +23,22 @@ func (c *Coordinator) Handoff(ctx context.Context, req contracts.HandoffRequest)
 }
 
 // Delegate spawns a worker of a lead and gives it the task.
-func (c *Coordinator) Delegate(ctx context.Context, req contracts.DelegateRequest) (string, error) {
+func (c *Coordinator) Delegate(ctx context.Context, req gateway.DelegateRequest) (string, error) {
 	return c.delegate(ctx, req, assignment{})
 }
 
 // DelegateWithPosture delegates under the approval mode given, or refuses it when the lead does not hold as much itself.
-func (c *Coordinator) DelegateWithPosture(ctx context.Context, req contracts.DelegateRequest, approvals string) (string, error) {
+func (c *Coordinator) DelegateWithPosture(ctx context.Context, req gateway.DelegateRequest, approvals string) (string, error) {
 	return c.delegate(ctx, req, assignment{approvals: approvals})
 }
 
 // DelegateRecording delegates and calls beforeSeed with the name of the worker before it receives its task. The worker is
 // dropped when beforeSeed fails.
-func (c *Coordinator) DelegateRecording(ctx context.Context, req contracts.DelegateRequest, beforeSeed func(worker string) error) (string, error) {
+func (c *Coordinator) DelegateRecording(ctx context.Context, req gateway.DelegateRequest, beforeSeed func(worker string) error) (string, error) {
 	return c.delegate(ctx, req, assignment{beforeSeed: beforeSeed})
 }
 
-func (c *Coordinator) delegate(ctx context.Context, req contracts.DelegateRequest, work assignment) (string, error) {
+func (c *Coordinator) delegate(ctx context.Context, req gateway.DelegateRequest, work assignment) (string, error) {
 	agent, role, err := splitAgentRole(req.ToAgent, req.Role)
 	if err != nil {
 		return "", c.failure(err, clitext.DelegateWrap)
@@ -75,7 +74,7 @@ func (c *Coordinator) delegate(ctx context.Context, req contracts.DelegateReques
 
 // FanOut spawns one worker for each task and seals the cohort on the ones that started. It stops at the first that fails, and
 // returns the names of the ones before it.
-func (c *Coordinator) FanOut(ctx context.Context, req contracts.FanOutRequest) ([]string, error) {
+func (c *Coordinator) FanOut(ctx context.Context, req gateway.FanOutRequest) ([]string, error) {
 	agent, role, err := splitAgentRole(req.ToAgent, req.Role)
 	if err != nil {
 		return nil, c.failure(err, clitext.FanoutWrap)
@@ -99,10 +98,10 @@ func (c *Coordinator) FanOut(ctx context.Context, req contracts.FanOutRequest) (
 			return nil, c.failure(err, clitext.FanoutWrap)
 		}
 	}
-	already := c.cohorts.size(sessions, lead.Name)
+	already := c.Cohorts.size(sessions, lead.Name)
 	spawned, err := c.spawnEach(ctx, work, req.Tasks)
 	if len(spawned) > 0 {
-		c.cohorts.seal(lead.Name, already+len(spawned))
+		c.Cohorts.seal(lead.Name, already+len(spawned))
 	}
 	return spawned, err
 }
@@ -121,7 +120,7 @@ func (c *Coordinator) spawnEach(ctx context.Context, work assignment, tasks []st
 }
 
 // Route picks the agent whose tags match the task best and delegates to it. It returns the agent and the worker.
-func (c *Coordinator) Route(ctx context.Context, req contracts.RouteRequest) (string, string, error) {
+func (c *Coordinator) Route(ctx context.Context, req gateway.RouteRequest) (string, string, error) {
 	if strings.TrimSpace(req.Task) == "" {
 		return "", "", errRouteEmptyTask
 	}
@@ -149,7 +148,7 @@ func (c *Coordinator) Route(ctx context.Context, req contracts.RouteRequest) (st
 	return chosen.Name, worker, nil
 }
 
-func (c *Coordinator) routeAsRole(ctx context.Context, lead Session, roster []Agent, req contracts.RouteRequest) (string, string, error) {
+func (c *Coordinator) routeAsRole(ctx context.Context, lead Session, roster []Agent, req gateway.RouteRequest) (string, string, error) {
 	chosen, matched := pickForRole(roster, req.Role, req.Task)
 	if !matched {
 		return "", "", c.failure(&noRoleAgentError{Role: req.Role}, clitext.RouteWrap)

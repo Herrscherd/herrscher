@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -62,9 +61,8 @@ func TestHubResumeRefusesAProjectOffTheListBeforeReady(t *testing.T) {
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "api", Host: "box", Project: "api", Archived: true}, nil); err != nil {
 		t.Fatal(err)
 	}
-	h := newHub(st, nil, nil, t.TempDir(), nil, nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow)
 	hosts := &resumeHosts{allowed: "app"}
-	h.hosts = hosts
+	h := newHub(hubNeeds{store: st, bridges: &stubBridges{}, partDir: t.TempDir(), approvals: testApprovals(t), sessions: idleTable(), writes: config.PluginWritesAllow, machines: hosts})
 	if err := h.Resume("api"); !errors.Is(err, errResumeProject) {
 		t.Fatalf("a resume of a session whose project the host no longer takes must be refused, got %v", err)
 	}
@@ -82,8 +80,7 @@ func TestHubResumeWaitingForARoomEndsWhenTheHubStops(t *testing.T) {
 		t.Fatal(err)
 	}
 	lifetime, stop := context.WithCancel(t.Context())
-	h := newHub(st, nil, nil, t.TempDir(), nil, nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow, withLifetime(lifetime))
-	h.hosts = stallHosts{}
+	h := newHub(hubNeeds{store: st, bridges: &stubBridges{}, partDir: t.TempDir(), approvals: testApprovals(t), sessions: idleTable(), writes: config.PluginWritesAllow, stopped: lifetime.Done(), machines: stallHosts{}})
 	stop()
 	if err := h.Resume("parked"); !errors.Is(err, context.Canceled) {
 		t.Fatalf("a resume waiting for a place must end when the hub stops, got %v", err)

@@ -4,9 +4,10 @@ import (
 	"context"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -75,11 +76,11 @@ func TestApproveRoutesAreDeclaredByTheTree(t *testing.T) {
 	reg := cli.NewRegistry(clitext.NewMessages())
 	mountApproveForTest(t, reg)
 	allow := mountedRoute(t, reg, []string{nsApprove, verbAllow})
-	if allow.daemon != contracts.DaemonIfRunning || !allow.writes {
+	if allow.daemon != command.DaemonIfRunning || !allow.writes {
 		t.Fatalf("approve allow route = %+v, want daemon if running and writes", allow)
 	}
 	ask := mountedRoute(t, reg, []string{nsApprove, "ask"})
-	if ask.daemon != contracts.DaemonRequired || !ask.writes {
+	if ask.daemon != command.DaemonRequired || !ask.writes {
 		t.Fatalf("approve ask route = %+v, want daemon required and writes", ask)
 	}
 }
@@ -87,7 +88,7 @@ func TestApproveRoutesAreDeclaredByTheTree(t *testing.T) {
 func TestApproveAllowDenyAndAskDoNotHoldTheDispatchLock(t *testing.T) {
 	reg := cli.NewRegistry(clitext.NewMessages())
 	mountApproveForTest(t, reg)
-	h := &hub{reg: reg}
+	h := testHub(t, hubNeeds{reg: reg})
 	for _, verb := range []string{verbAllow, verbDeny} {
 		if h.reconciles([]string{nsApprove, verb}) {
 			t.Fatalf("approve %s reconciles: an answer must not wait behind a long command", verb)
@@ -96,10 +97,10 @@ func TestApproveAllowDenyAndAskDoNotHoldTheDispatchLock(t *testing.T) {
 	if h.reconciles([]string{nsApprove, "ask"}) {
 		t.Fatal("approve ask reconciles: it would hold the dispatch lock for the whole wait for an answer")
 	}
-	if announcedRun(reg.Index(), []string{nsApprove, "ask"}) {
+	if admission.Announced(reg.Index(), []string{nsApprove, "ask"}) {
 		t.Fatal("approve ask is announced, but the hook asks at each tool call")
 	}
-	if !announcedRun(reg.Index(), []string{nsApprove, verbAllow}) {
+	if !admission.Announced(reg.Index(), []string{nsApprove, verbAllow}) {
 		t.Fatal("approve allow is not announced")
 	}
 }

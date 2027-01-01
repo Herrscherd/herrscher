@@ -7,7 +7,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
 )
@@ -49,7 +49,7 @@ func TestApprovalMenuAndHelpFollowTheSessionLanguage(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			gw := &frenchMenuGateway{eventGateway: eventGateway{menuGatewayFake: &menuGatewayFake{}}}
-			d := testDriver(driverNeeds{name: "s1", following: followedBy(contracts.GatewaySet{Gateway: gw, Reader: gw}), operator: fixedLanguageSource(tt.lang)})
+			d := testDriver(driverNeeds{name: "s1", following: followedBy(plugin.GatewaySet{Gateway: gw, Reader: gw}), operator: fixedLanguageSource(tt.lang)})
 			prompterOf(d).AskApproval(context.Background(), approvalview.Asked{ID: "id1", Request: approval.Request{Tool: "Bash", Subject: "ls"}, Deadline: time.Now().Add(time.Minute)})
 			gw.mu.Lock()
 			defer gw.mu.Unlock()
@@ -65,7 +65,7 @@ func TestApprovalMenuAndHelpFollowTheSessionLanguage(t *testing.T) {
 
 func hasSubjectEvent(events []contracts.Event, id, subject string) bool {
 	for index := range events {
-		if events[index].T == eventwire.EventApprovalSubject && events[index].Value == id && events[index].Text == subject {
+		if events[index].Body.Type() == contracts.EventApprovalSubject && approvalID(events[index].Body) == id && approvalText(events[index].Body) == subject {
 			return true
 		}
 	}

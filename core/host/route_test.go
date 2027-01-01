@@ -3,7 +3,7 @@ package host
 import (
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpcmd"
 )
 
@@ -12,14 +12,14 @@ func TestTheRouteOfEachVerbComesFromItsLeaf(t *testing.T) {
 	cases := []struct {
 		name   string
 		path   []string
-		daemon contracts.Daemon
+		daemon command.Daemon
 	}{
-		{"mcp weight is decided by the daemon only", []string{mcpcmd.FamilyName, "weight"}, contracts.DaemonRequired},
-		{"session seed runs locally", []string{nsSession, verbSeed}, contracts.DaemonNone},
-		{"session close is owned by the running daemon", []string{nsSession, "close"}, contracts.DaemonIfRunning},
-		{"role grant is owned by the running daemon", []string{"role", "grant"}, contracts.DaemonIfRunning},
-		{"approve list is owned by the running daemon", []string{nsApprove, "list"}, contracts.DaemonIfRunning},
-		{"memory record is handed to the running daemon", []string{"memory", "record"}, contracts.DaemonIfRunning},
+		{"mcp weight is decided by the daemon only", []string{mcpcmd.FamilyName, "weight"}, command.DaemonRequired},
+		{"session seed runs locally", []string{nsSession, verbSeed}, command.DaemonNone},
+		{"session close is owned by the running daemon", []string{nsSession, "close"}, command.DaemonIfRunning},
+		{"role grant is owned by the running daemon", []string{"role", "grant"}, command.DaemonIfRunning},
+		{"approve list is owned by the running daemon", []string{nsApprove, "list"}, command.DaemonIfRunning},
+		{"memory record is handed to the running daemon", []string{"memory", "record"}, command.DaemonIfRunning},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

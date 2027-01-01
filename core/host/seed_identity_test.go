@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
-	"errors"
 	"net"
 	"os"
 	"path/filepath"
@@ -13,16 +12,17 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/daemonsocket"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/daemontest"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
+	"github.com/Herrscherd/herrscher/core/memorylink"
 )
 
 func textDispatch(reg *cli.Registry) daemontest.DispatcherFunc {
@@ -31,71 +31,17 @@ func textDispatch(reg *cli.Registry) daemontest.DispatcherFunc {
 	}
 }
 
-func TestResolveTurnIDPreservesSuppliedValueExactly(t *testing.T) {
-	const supplied = "request-01_alpha.beta~v2"
-	got, err := resolveTurnID(supplied, true)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got != supplied {
-		t.Fatalf("resolved turn id = %q, want exact %q", got, supplied)
-	}
-}
-
-func TestResolveTurnIDGeneratesUniqueSafeValuesWhenOmitted(t *testing.T) {
-	first, err := resolveTurnID("", false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	second, err := resolveTurnID("", false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if first == "" || second == "" || first == second {
-		t.Fatalf("generated ids = %q, %q; want non-empty distinct values", first, second)
-	}
-	if got, err := resolveTurnID(first, true); err != nil || got != first {
-		t.Fatalf("generated id is not accepted as safe: got=%q err=%v", got, err)
-	}
-}
-
-func TestResolveTurnIDRejectsInvalidSuppliedValues(t *testing.T) {
-	tests := []struct {
-		name  string
-		value string
-	}{
-		{name: "empty", value: ""},
-		{name: "blank", value: " \t "},
-		{name: "space", value: "two words"},
-		{name: "slash", value: "turn/one"},
-		{name: "looks like next flag", value: "--other"},
-		{name: "too long", value: strings.Repeat("a", 129)},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			_, err := resolveTurnID(tt.value, true)
-			var typed *TurnIDError
-			if !errors.As(err, &typed) {
-				t.Fatalf("resolveTurnID(%q) error = %T %v, want *TurnIDError", tt.value, err, err)
-			}
-			if !strings.Contains(err.Error(), "turn-id") {
-				t.Fatalf("error %q does not name turn-id", err)
-			}
-		})
-	}
-}
-
 type identitySeedBackend struct{}
 
-func (identitySeedBackend) Respond(_ context.Context, _ contracts.Prompt, onEvent func(contracts.BackendEvent)) (string, error) {
-	onEvent(contracts.BackendEvent{Kind: "tool", Tool: "inspect", Detail: "state"})
+func (identitySeedBackend) Respond(_ context.Context, _ contracts.Prompt, onEvent func(backend.Event)) (string, error) {
+	onEvent(backend.Event{Kind: "tool", Tool: "inspect", Detail: "state"})
 	return "seeded", nil
 }
 func (identitySeedBackend) Close() error { return nil }
 
 func identitySeedRegistry(t *testing.T) (*cli.Registry, state.Session, *[]contracts.Event, context.Context) {
 	t.Helper()
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessionTab := idleTable()
 	approvalTab := testApprovals(t, servedTo(sessionTab))
 	ctx := context.Background()
 	dir := t.TempDir()
@@ -106,25 +52,23 @@ func identitySeedRegistry(t *testing.T) (*cli.Registry, state.Session, *[]contra
 		t.Fatal(err)
 	}
 	sess, _ := st.FindSession("solo")
-	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
-	reg, _, err := buildTestRegistry(ctx, Options{Runtime: testRuntime(t), StatePath: path}, st, sup, nil, approvalTab, sessionTab)
-	if err != nil {
-		t.Fatal(err)
-	}
-
 	var events []contracts.Event
-	ctx = withOneShotSeedRuntime(ctx, func() oneShotSeedRuntime {
+	live := serving{seeds: func() oneShotSeedRuntime {
 		return oneShotSeedRuntime{
 			asked:    seedDesk(t),
 			persists: newPersistWrites(),
 			messages: clitext.NewMessages(),
-			memories: localMemory{messages: clitext.NewMessages()},
-			backend: func(context.Context, state.Session) (contracts.Backend, error) {
+			memories: memorylink.NewLocal(clitext.NewMessages()),
+			backend: func(context.Context, state.Session) (backend.Backend, error) {
 				return identitySeedBackend{}, nil
 			},
 			publish: func(_ string, event contracts.Event) { events = append(events, event) },
 		}
-	})
+	}}
+	reg, _, err := servedTestRegistry(ctx, Options{Runtime: testRuntime(t), StatePath: path}, st, approvalTab, sessionTab, live)
+	if err != nil {
+		t.Fatal(err)
+	}
 	return reg, sess, &events, ctx
 }
 
@@ -163,7 +107,7 @@ func dispatchCommandPipe(ctx context.Context, t *testing.T, disp daemonsocket.Di
 func turnEventsOnly(events []contracts.Event) []contracts.Event {
 	kept := make([]contracts.Event, 0, len(events))
 	for idx := range events {
-		if events[idx].T != eventwire.EventQueue {
+		if events[idx].Body.Type() != contracts.EventQueue {
 			kept = append(kept, events[idx])
 		}
 	}
@@ -175,11 +119,11 @@ func assertSeedEventIdentity(t *testing.T, events []contracts.Event, sess state.
 	if len(events) != 3 {
 		t.Fatalf("seed events = %+v, want human/status/reply", events)
 	}
-	wantTypes := []string{eventwire.EventHuman, eventwire.EventStatus, eventwire.EventReply}
+	wantTypes := []contracts.EventType{contracts.EventHuman, contracts.EventStatus, contracts.EventReply}
 	for i := range events {
 		event := events[i]
-		if event.T != wantTypes[i] {
-			t.Fatalf("event %d type = %q, want %q", i, event.T, wantTypes[i])
+		if eventview.Of(event).Type != wantTypes[i] {
+			t.Fatalf("event %d type = %q, want %q", i, event.Body.Type(), wantTypes[i])
 		}
 		assertTurnIdentity(t, event, sess.Incarnation, turnID, sess.Agent)
 	}

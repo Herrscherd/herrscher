@@ -10,6 +10,7 @@ import (
 	"sync"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -47,8 +48,8 @@ type oauthTokens struct {
 	unreadable sync.Map
 }
 
-func newOAuthTokens(connector *contracts.Connector, store oauthflow.Store, client *http.Client) *oauthTokens {
-	kinds := connector.Kinds()
+func newOAuthTokens(conn *connector.Connector, store oauthflow.Store, client *http.Client) *oauthTokens {
+	kinds := conn.Kinds()
 	refreshers := make(map[string]*oauthflow.Refresher)
 	for index := range kinds {
 		if tokenized(kinds[index]) {
@@ -58,8 +59,8 @@ func newOAuthTokens(connector *contracts.Connector, store oauthflow.Store, clien
 	return &oauthTokens{store: store, client: client, gate: new(oauthflow.Gate), refreshers: refreshers}
 }
 
-func tokenized(kind contracts.ConnectorKind) bool {
-	return kind.SignIn == contracts.SignInOAuth || kind.RenewsTokens()
+func tokenized(kind connector.Kind) bool {
+	return kind.SignIn == connector.SignInOAuth || kind.RenewsTokens()
 }
 
 func (s Service) tokenSlot(instance string) string {
@@ -82,7 +83,7 @@ func (s Service) WithOAuthClient(client *http.Client) Service {
 
 // ConnectOAuth runs the browser sign in of instance, and records it through guard when guard is not nil.
 func (s Service) ConnectOAuth(ctx context.Context, instance Instance, link func(string), pages OAuthPages, guard func(record func() error) error) error {
-	if s.kindOf(instance.Kind).SignIn != contracts.SignInOAuth {
+	if s.kindOf(instance.Kind).SignIn != connector.SignInOAuth {
 		return ErrNotOAuthKind
 	}
 	endpoint, err := s.endpointOf(instance)
@@ -123,7 +124,7 @@ func (s Service) recordOAuth(ctx context.Context, instance Instance, name contra
 	return nil
 }
 
-func (s Service) endpointOf(instance Instance) (contracts.OAuthEndpoint, error) {
+func (s Service) endpointOf(instance Instance) (connector.OAuthEndpoint, error) {
 	kind := s.kindOf(instance.Kind)
 	if kind.RenewsTokens() {
 		return kind.RenewalEndpoint(instance.Settings)
@@ -134,7 +135,7 @@ func (s Service) endpointOf(instance Instance) (contracts.OAuthEndpoint, error) 
 	}
 	clientID := strings.TrimSpace(instance.Settings[endpoint.ClientIDSetting])
 	if clientID == "" {
-		return contracts.OAuthEndpoint{}, ErrClientIDMissing
+		return connector.OAuthEndpoint{}, ErrClientIDMissing
 	}
 	endpoint.ClientID = clientID
 	endpoint.ClientIDSetting = ""
@@ -210,8 +211,8 @@ func (s Service) forgetSlot(ctx context.Context, kind, slot string) error {
 	return s.oauth.store.Forget(ctx, slot)
 }
 
-func (s Service) secretsFor(instance Instance) (contracts.ConnectorSecrets, error) {
-	var secrets contracts.ConnectorSecrets = instanceSecrets{catalog: s.catalog, name: instance.Name, sole: soleSecret(s.kindOf(instance.Kind))}
+func (s Service) secretsFor(instance Instance) (connector.Secrets, error) {
+	var secrets connector.Secrets = instanceSecrets{catalog: s.catalog, name: instance.Name, sole: soleSecret(s.kindOf(instance.Kind))}
 	refresher, tokened := s.oauth.refreshers[instance.Kind]
 	if !tokened {
 		return secrets, nil
@@ -223,7 +224,7 @@ func (s Service) secretsFor(instance Instance) (contracts.ConnectorSecrets, erro
 	return oauthSecrets{inner: secrets, refresher: refresher, slot: s.tokenSlot(instance.Name), endpoint: endpoint}, nil
 }
 
-func (s Service) addGranted(ctx context.Context, instance Instance, grant contracts.ConnectorGrant) error {
+func (s Service) addGranted(ctx context.Context, instance Instance, grant connector.Grant) error {
 	if grant.Tokens == nil {
 		return s.add(ctx, instance, grant.Secrets)
 	}
@@ -256,7 +257,7 @@ func (s Service) ensureAbsent(instance Instance) error {
 	return err
 }
 
-func grantMatches(kind contracts.ConnectorKind, grant contracts.ConnectorGrant) error {
+func grantMatches(kind connector.Kind, grant connector.Grant) error {
 	if kind.RenewsTokens() != (grant.Tokens != nil) {
 		return ErrGrantTokens
 	}
@@ -271,26 +272,43 @@ func grantMatches(kind contracts.ConnectorKind, grant contracts.ConnectorGrant) 
 }
 
 type oauthSecrets struct {
-	inner     contracts.ConnectorSecrets
+	inner     connector.Secrets
 	refresher *oauthflow.Refresher
 	slot      string
-	endpoint  contracts.OAuthEndpoint
+	endpoint  connector.OAuthEndpoint
 }
 
-func (s oauthSecrets) Secret(ctx context.Context, key string) (contracts.ConnectorSecret, error) {
-	if key != contracts.ConnectorAccessToken {
+func (s oauthSecrets) Secret(ctx context.Context, key string) (connector.Secret, error) {
+	if key != connector.AccessToken {
 		return s.inner.Secret(ctx, key)
 	}
 	access, err := s.refresher.AccessFor(ctx, s.slot, s.endpoint)
-	if err != nil {
-		return contracts.ConnectorSecret{}, err
+	if onlyANewSignInRepairs(err) {
+		return connector.Secret{}, accessTokenMissingError{cause: err}
 	}
-	return contracts.NewConnectorSecret(access)
+	if err != nil {
+		return connector.Secret{}, err
+	}
+	return connector.NewSecret(access)
 }
 
-func (s oauthSecrets) Replace(ctx context.Context, key string, secret contracts.ConnectorSecret) error {
-	if key == contracts.ConnectorAccessToken {
-		return contracts.ErrUndeclaredSecret
+type accessTokenMissingError struct {
+	cause error
+}
+
+func (e accessTokenMissingError) Error() string { return e.cause.Error() }
+
+func (e accessTokenMissingError) Unwrap() []error {
+	return []error{e.cause, connector.ErrSecretMissing}
+}
+
+func onlyANewSignInRepairs(err error) bool {
+	return errors.Is(err, oauthflow.ErrReconnect) || errors.Is(err, oauthflow.ErrNeedsSignIn) || errors.Is(err, oauthflow.ErrNoTokens)
+}
+
+func (s oauthSecrets) Replace(ctx context.Context, key string, secret connector.Secret) error {
+	if key == connector.AccessToken {
+		return connector.ErrUndeclaredSecret
 	}
 	return s.inner.Replace(ctx, key, secret)
 }

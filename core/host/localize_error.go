@@ -2,221 +2,26 @@ package host
 
 import (
 	"context"
-	"errors"
-	"slices"
-	"strings"
-
-	"github.com/Herrscherd/herrscher/core/config"
-	"github.com/Herrscherd/herrscher/core/internal/supervisor"
-	"github.com/Herrscherd/herrscher/core/keyproxy"
-	"github.com/Herrscherd/herrscher/core/usage"
-	"github.com/Herrscherd/herrscher/core/vault"
-	"github.com/Herrscherd/herrscher/core/vault/vaultcmd"
-	"github.com/Herrscherd/herrscher/internal/filelock"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	transport "github.com/Herrscherd/herrscher-transport"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/errortext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/internal/tailscale"
-	"github.com/Herrscherd/herrscher/core/localized"
 )
 
-type sentinelPhrase struct {
-	key      clitext.Key
-	original string
-	params   clitext.Params
-}
-
-type externalSentinel struct {
-	sentinel error
-	key      clitext.Key
-}
-
-func externalSentinels() []externalSentinel {
-	return []externalSentinel{
-		{contracts.ErrPeerAbsent, clitext.HostFaultPeerAbsent},
-		{contracts.ErrPeerNotPermitted, clitext.HostFaultPeerNotPermitted},
-		{config.ErrKeysVaultName, clitext.HostFaultKeysVaultName},
-		{filelock.ErrNotOwned, clitext.HostFaultLockNotOwned},
-		{filelock.ErrSymlink, clitext.HostFaultLockSymlink},
-		{filelock.ErrUnsupportedPlatform, clitext.HostFaultLockUnsupportedPlatform},
-		{keyproxy.ErrKeyVault, clitext.HostFaultKeyVault},
-		{supervisor.ErrStillStopping, clitext.HostFaultStillStopping},
-		{usage.ErrEmptyValue, clitext.HostFaultUsageEmptyValue},
-		{vault.ErrBadName, clitext.HostFaultVaultBadName},
-		{vault.ErrBadRecipient, clitext.HostFaultVaultBadRecipient},
-		{vault.ErrEmptySecret, clitext.HostFaultVaultEmptySecret},
-		{vault.ErrExportExists, clitext.HostFaultVaultExportExists},
-		{vaultcmd.ErrExportOut, clitext.HostFaultVaultExportOut},
-		{errHostFlagOnDaemon, clitext.HostFaultHostFlagDaemon},
-		{vault.ErrExportTooLarge, clitext.HostFaultVaultExportTooLarge},
-		{vault.ErrExportWrite, clitext.HostFaultVaultExportWrite},
-		{vault.ErrKeyAbsent, clitext.HostFaultVaultKeyAbsent},
-		{vault.ErrKeyEncoding, clitext.HostFaultVaultKeyEncoding},
-		{vault.ErrKeyFileOpen, clitext.HostFaultVaultKeyFileOpen},
-		{vault.ErrKeyLength, clitext.HostFaultVaultKeyLength},
-		{vault.ErrKeyNotRegular, clitext.HostFaultVaultKeyNotRegular},
-		{vault.ErrKeyringTimeout, clitext.HostFaultVaultKeyringTimeout},
-		{vault.ErrLocked, clitext.HostFaultVaultLocked},
-		{vault.ErrNotFound, clitext.HostFaultVaultNotFound},
-		{vault.ErrNothingToRotate, clitext.HostFaultVaultNothingToRotate},
-		{vault.ErrNotPostQuantum, clitext.HostFaultVaultNotPostQuantum},
-		{vault.ErrUnknownVersion, clitext.HostFaultVaultUnknownVersion},
-		{vault.ErrWriteInProgress, clitext.HostFaultVaultWriteInProgress},
-	}
-}
-
-func externalSentinelPhrases(err error) []sentinelPhrase {
-	var phrases []sentinelPhrase
-	for _, external := range externalSentinels() {
-		if errors.Is(err, external.sentinel) {
-			phrases = append(phrases, sentinelPhrase{external.key, external.sentinel.Error(), nil})
-		}
-	}
-	return phrases
-}
-
-func sentinelPhrases(err error) []sentinelPhrase {
-	var phrases []sentinelPhrase
-	for _, sentinel := range stateFaultSentinels(err) {
-		phrases = append(phrases, sentinelPhrase{sentinel.Key(), sentinel.Error(), nil})
-	}
-	return append(phrases, externalSentinelPhrases(err)...)
-}
-
-func oauthSignInKeys() []clitext.Key {
-	return []clitext.Key{
-		clitext.HostFaultOAuthReconnect,
-		clitext.HostFaultOAuthNoTokens,
-		clitext.HostFaultOAuthLate,
-		clitext.HostFaultOAuthRefused,
-		clitext.HostFaultOAuthUnavailable,
-		clitext.HostFaultOAuthUnnamed,
-		clitext.HostFaultOAuthNeedsSignIn,
-		clitext.HostFaultOAuthLoopback,
-		clitext.HostFaultOAuthBusy,
-		clitext.HostFaultOAuthTokensBusy,
-		clitext.HostFaultRemoveAgain,
-		clitext.HostFaultOAuthNameBusy,
-		clitext.HostFaultOAuthClientID,
-	}
-}
-
-// OAuthSignInKey returns the catalog key of a failure of a browser sign in, and false when err is none of them.
-func OAuthSignInKey(err error) (clitext.Key, bool) {
-	oauthKeys := oauthSignInKeys()
-	for _, sentinel := range localized.Sentinels(err) {
-		if slices.Contains(oauthKeys, sentinel.Key()) {
-			return sentinel.Key(), true
-		}
-	}
-	return "", false
-}
-
-// LocalizeError returns err written in lang, from the catalog messages and the faults of the packages the host assembles.
-func LocalizeError(messages *clitext.Messages, lang i18n.Language, err error) error {
-	if err == nil {
-		return nil
-	}
-	resolved := i18n.Resolve(lang)
-	if refusedText, ok := authzRefusalText(messages, resolved, err); ok {
-		return cli.Phrase(refusedText, err)
-	}
-	if terminalText, ok := terminalOnlyText(messages, resolved, err); ok {
-		return cli.Phrase(terminalText, err)
-	}
-	return localizeResolvedHostError(messages, resolved, err)
-}
-
-func errorText(messages *clitext.Messages, lang i18n.Language, err error) string {
-	text, _ := messages.ErrorText(i18n.Resolve(lang), err)
-	return text
-}
-
-func localizeResolvedHostError(messages *clitext.Messages, resolved i18n.Language, err error) error {
-	text, translated := messages.ErrorText(resolved, err)
-	for _, phraseOf := range [...]func(*clitext.Messages, i18n.Language, error) (string, string, bool){symlinkPhrase, tailscaleTimeoutPhrase, tlsHalfConfiguredPhrase, tlsCAFilePhrase} {
-		if phrase, original, ok := phraseOf(messages, resolved, err); ok {
-			text = strings.Replace(text, original, phrase, 1)
-			translated = true
-		}
-	}
-	for _, known := range sentinelPhrases(err) {
-		phrase, textErr := messages.Text(resolved, known.key, known.params)
-		if textErr != nil {
-			continue
-		}
-		text = strings.Replace(text, known.original, phrase, 1)
-		translated = true
-	}
-	if !translated {
-		return err
-	}
-	return cli.Phrase(text, err)
-}
-
-func symlinkPhrase(messages *clitext.Messages, lang i18n.Language, err error) (string, string, bool) {
-	linkErr, found := errors.AsType[*agent.SymlinkedFileError](err)
-	if !found {
-		return "", "", false
-	}
-	phrase, textErr := messages.Text(lang, clitext.HostErrMaterializeSymlink, clitext.Params{clitext.ParamPath: linkErr.Path})
-	if textErr != nil {
-		return "", "", false
-	}
-	return phrase, linkErr.Error(), true
-}
-
-func tlsHalfConfiguredPhrase(messages *clitext.Messages, lang i18n.Language, err error) (string, string, bool) {
-	half, found := errors.AsType[*transport.TLSHalfConfiguredError](err)
-	if !found {
-		return "", "", false
-	}
-	phrase, textErr := messages.Text(lang, clitext.HostFaultTLSPartial, clitext.Params{clitext.ParamSettings: strings.Join(half.Missing, ", ")})
-	if textErr != nil {
-		return "", "", false
-	}
-	return phrase, half.Error(), true
-}
-
-func tlsCAFilePhrase(messages *clitext.Messages, lang i18n.Language, err error) (string, string, bool) {
-	caErr, found := errors.AsType[*transport.CAFileError](err)
-	if !found {
-		return "", "", false
-	}
-	phrase, textErr := messages.Text(lang, clitext.HostFaultTLSCAFile, clitext.Params{clitext.ParamFile: caErr.File})
-	if textErr != nil {
-		return "", "", false
-	}
-	return phrase, caErr.Error(), true
-}
-
-func tailscaleTimeoutPhrase(messages *clitext.Messages, lang i18n.Language, err error) (string, string, bool) {
-	timeout, found := errors.AsType[*tailscale.TimeoutError](err)
-	if !found {
-		return "", "", false
-	}
-	phrase, textErr := messages.Text(lang, clitext.DeviceFaultTailscaleTimeout, clitext.Params{clitext.ParamDuration: clitext.FormatDuration(lang, timeout.After)})
-	if textErr != nil {
-		return "", "", false
-	}
-	return phrase, tailscale.ErrTimeout.Error(), true
-}
-
 func localizeCommandErrors(messages *clitext.Messages, reg *cli.Registry, store *state.State, live *operatorLanguage) {
-	reg.Intercept(nil, func(facts contracts.Facts, next cli.Runner) cli.Runner {
-		return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	reg.Intercept(nil, func(facts command.Facts, next cli.Runner) cli.Runner {
+		return func(ctx context.Context, input command.Input) (contracts.Result, error) {
 			res, err := next(ctx, input)
-			return res, LocalizeError(messages, commandErrorLanguage(store, live.Get(), input, facts.SessionParam), err)
+			return res, errortext.Localize(messages, commandErrorLanguage(store, live.Get(), input, facts.SessionParam), err)
 		}
 	})
 }
 
-func commandErrorLanguage(store *state.State, operator i18n.Language, input contracts.Input, sessionParam string) i18n.Language {
+func commandErrorLanguage(store *state.State, operator i18n.Language, input command.Input, sessionParam string) i18n.Language {
 	if sessionParam == "" {
 		return operator
 	}

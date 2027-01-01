@@ -11,7 +11,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/contextwindow"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
 // MaxCalls bounds the calls one turn keeps.
@@ -56,7 +55,7 @@ type Measures struct {
 	Lines   *int     `json:"lines,omitempty"`
 }
 
-func measuresOf(call *contracts.ToolCall) Measures {
+func measuresOf(call contracts.ToolCall) Measures {
 	return Measures{Added: call.Added, Removed: call.Removed, Paths: boundedPaths(call.Paths), Results: call.Results, Files: call.Files, Lines: call.Lines}
 }
 
@@ -145,17 +144,23 @@ func (r *Recorder) Last() []Call {
 
 // Apply feeds one event of the turn to the recorder, and returns a copy of the call it started or finished, whether it touched a call, and ErrFull on the first call the turn cannot keep.
 func (r *Recorder) Apply(event contracts.Event) (Call, bool, error) {
-	switch {
-	case event.T == eventwire.EventReset:
+	switch body := event.Body.(type) {
+	case contracts.ResetEvent:
 		r.reset()
 		return Call{}, false, nil
-	case event.ToolCall != nil && event.T == eventwire.EventStatus && event.ToolCall.State == contracts.ToolCallStarted:
-		return r.open(event)
-	case event.ToolCall != nil && event.T == eventwire.EventToolDone && event.ToolCall.State.Finished():
-		call, touched := r.close(event)
-		return call, touched, nil
+	case contracts.StatusToolEvent:
+		if body.ToolCall.State == contracts.ToolCallStarted {
+			return r.open(body)
+		}
+	case contracts.ToolDoneEvent:
+		if body.ToolCall.State.Finished() {
+			call, touched := r.close(body)
+			return call, touched, nil
+		}
 	}
-	r.observeTokens(event)
+	if spend, carries := SpendOf(event.Body); carries {
+		r.observeTokens(spend)
+	}
 	return Call{}, false, nil
 }
 
@@ -188,9 +193,10 @@ const (
 func (h Handover) hands(event contracts.Event) bool {
 	switch h {
 	case AtToolDone:
-		return event.T == eventwire.EventToolDone
+		_, done := event.Body.(contracts.ToolDoneEvent)
+		return done
 	case AtGap:
-		return event.T == eventwire.EventGap
+		return event.Body.Type() == contracts.EventGap
 	}
 	return false
 }
@@ -211,20 +217,19 @@ func (r *Recorder) Settle(event contracts.Event, handover Handover) ([]Call, err
 }
 
 func endsTurn(event contracts.Event) bool {
-	switch event.T {
-	case eventwire.EventReply:
-		return event.Done
-	case eventwire.EventAbandoned:
+	switch body := event.Body.(type) {
+	case contracts.ReplyEvent, contracts.AbandonedEvent:
 		return true
-	case eventwire.EventClosed:
-		return event.Value != eventwire.ClosedRenamed
+	case contracts.ClosedEvent:
+		return body.Reason != contracts.ClosedRenamed
 	}
 	return false
 }
 
 // Replays reports whether the event starts a call the turn already knows, a replay that adds nothing to the turn.
 func (r *Recorder) Replays(event contracts.Event) bool {
-	return event.T == eventwire.EventStatus && event.ToolCall != nil && r.knows(event.ToolCall.ID)
+	body, isTool := event.Body.(contracts.StatusToolEvent)
+	return isTool && r.knows(body.ToolCall.ID)
 }
 
 func (r *Recorder) hand(open bool) []Call {
@@ -244,8 +249,8 @@ func (r *Recorder) reset() {
 	r.started = nil
 }
 
-func (r *Recorder) open(event contracts.Event) (Call, bool, error) {
-	call := event.ToolCall
+func (r *Recorder) open(body contracts.StatusToolEvent) (Call, bool, error) {
+	call := body.ToolCall
 	if r.started[call.ID] {
 		return Call{}, false, nil
 	}
@@ -261,7 +266,7 @@ func (r *Recorder) open(event contracts.Event) (Call, bool, error) {
 		r.openIndex = make(map[string]int)
 	}
 	r.started[call.ID] = true
-	r.observeTokens(event)
+	r.observeTokens(body.Spend)
 	entry := Call{ID: call.ID, Tool: call.Tool, Detail: BoundField(call.Detail), State: contracts.ToolCallStarted, StartedAt: call.At, Tokens: r.tokensSinceMark(), Measures: measuresOf(call)}
 	r.setMark()
 	r.calls = append(r.calls, entry)
@@ -270,13 +275,13 @@ func (r *Recorder) open(event contracts.Event) (Call, bool, error) {
 	return entry, true, nil
 }
 
-func (r *Recorder) close(event contracts.Event) (Call, bool) {
-	call := event.ToolCall
+func (r *Recorder) close(body contracts.ToolDoneEvent) (Call, bool) {
+	call := body.ToolCall
 	index, open := r.openIndex[call.ID]
 	if !open {
 		return Call{}, false
 	}
-	r.observeTokens(event)
+	r.observeTokens(body.Spend)
 	entry := &r.calls[index]
 	ended := call.At
 	elapsed := ended.Sub(entry.StartedAt).Milliseconds()
@@ -326,14 +331,10 @@ func (r *Recorder) tokensSinceMark() int {
 	return r.cumulative - r.mark
 }
 
-func (r *Recorder) observeTokens(event contracts.Event) {
-	if reportsCount(event) {
-		r.cumulative = event.Tokens
+func (r *Recorder) observeTokens(spend contracts.Spend) {
+	if ReportsCount(spend.Tokens) {
+		r.cumulative = spend.Tokens
 	}
-}
-
-func reportsCount(event contracts.Event) bool {
-	return carriesTokens(event.T) && ReportsCount(event.Tokens)
 }
 
 // ReportsCount reports whether a figure from the backend replaces the running one: only a strictly positive, finite figure does, so zero, negative, NaN and infinite figures report nothing.
@@ -355,12 +356,4 @@ func finite[N int | float64](figure N) bool {
 func (r *Recorder) setMark() {
 	r.mark = r.cumulative
 	r.marked = true
-}
-
-func carriesTokens(eventType string) bool {
-	switch eventType {
-	case eventwire.EventChunk, eventwire.EventThinking, eventwire.EventStatus, eventwire.EventToolDone, eventwire.EventReply:
-		return true
-	}
-	return false
 }

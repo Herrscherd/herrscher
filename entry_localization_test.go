@@ -8,12 +8,11 @@ import (
 	"strings"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
-	"github.com/Herrscherd/herrscher/core/language"
 )
 
 func TestRunRegistryVerbRefusesAConfigThatIsNotJSONInBothLanguages(t *testing.T) {
@@ -83,7 +82,7 @@ func TestARegistryVerbAnswersInTheClientLanguage(t *testing.T) {
 
 func fillRequiredSettings(t *testing.T) {
 	t.Helper()
-	memories := contracts.Default.Memories()
+	memories := plugin.Default.Memories()
 	for index := range memories {
 		settings := memories[index].Manifest.Config
 		for position := range settings {
@@ -98,7 +97,7 @@ func refusedEntryOutput(t *testing.T, lang string, enter func() error) string {
 	t.Helper()
 	stateDir := t.TempDir()
 	t.Setenv("HERRSCHER_STATE_DIR", stateDir)
-	t.Setenv(language.EnvVar, lang)
+	t.Setenv(i18n.OperatorLanguageEnv, lang)
 	if err := os.WriteFile(filepath.Join(stateDir, "config.json"), []byte(`{"contextDelta": {"enabled": true}`), 0o600); err != nil {
 		t.Fatal(err)
 	}

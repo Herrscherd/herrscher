@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/envfile"
 	"github.com/Herrscherd/herrscher/core/internal/settings"
 	"github.com/Herrscherd/herrscher/core/vault"
@@ -194,7 +195,7 @@ func TestSettingsTextWithASecretNameGoesToTheVault(t *testing.T) {
 
 func TestSettingsSecretNeedsASecretName(t *testing.T) {
 	_, envFile := useEnvState(t)
-	plugins := []contracts.Plugin{{Manifest: contracts.Manifest{
+	plugins := []plugin.Plugin{{Manifest: contracts.Manifest{
 		Kind:   "fixture",
 		Config: []contracts.Setting{{Key: "label", Env: "HERRSCHER_FIXTURE_LABEL", Kind: contracts.SettingSecret}},
 	}}}
@@ -221,7 +222,7 @@ func TestSettingsGetHidesAValueNamedLikeASecretEvenWhenItIsText(t *testing.T) {
 	if err := os.WriteFile(envFile, []byte("PROBE_API_KEY=hunter2\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	plugins := []contracts.Plugin{{Manifest: contracts.Manifest{
+	plugins := []plugin.Plugin{{Manifest: contracts.Manifest{
 		Kind:   "fixture",
 		Config: []contracts.Setting{{Key: "probe", Env: "PROBE_API_KEY"}},
 	}}}
@@ -277,7 +278,7 @@ func TestSettingsSecretKindWithAPlainNameHidesAHandWrittenValue(t *testing.T) {
 	if err := os.WriteFile(envFile, []byte("HERRSCHER_FIXTURE_PIN=hunter3\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	plugins := []contracts.Plugin{{Manifest: contracts.Manifest{
+	plugins := []plugin.Plugin{{Manifest: contracts.Manifest{
 		Kind:   "fixture",
 		Config: []contracts.Setting{{Key: "pin", Env: "HERRSCHER_FIXTURE_PIN", Kind: contracts.SettingSecret, Default: "not-shown"}},
 	}}}

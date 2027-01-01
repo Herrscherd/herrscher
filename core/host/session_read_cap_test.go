@@ -5,8 +5,9 @@ import (
 	"context"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/internal/session/pause"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 )
 
 func TestATurnKeptByTheCapRunsOnceAfterARestart(t *testing.T) {
@@ -14,7 +15,7 @@ func TestATurnKeptByTheCapRunsOnceAfterARestart(t *testing.T) {
 	seedCursor(t, st, "m5")
 	gate := &lockedGate{reason: pause.Cost}
 	driver := testDriver(driverNeeds{name: "alpha", warnings: &bytes.Buffer{}, cursors: st, kept: st, gate: gate})
-	pollBatches(t, driver, []contracts.Message{humanMessage("m6")})
+	pollBatches(t, driver, []gateway.Message{humanMessage("m6")})
 	item, ok := driver.Backlog.Next()
 	if !ok {
 		t.Fatal("the read message was not queued")
@@ -33,8 +34,8 @@ func TestATurnKeptByTheCapRunsOnceAfterARestart(t *testing.T) {
 	expectNoItem(t, restarted)
 	gate.set(0)
 	restarted.Backlog.Resume()
-	if got := awaitItem(t, restarted); got.Event.Text != "m6" {
-		t.Fatalf("relaunched %q after the restart, want m6", got.Event.Text)
+	if got := awaitItem(t, restarted); eventview.Of(got.Event).Text != "m6" {
+		t.Fatalf("relaunched %q after the restart, want m6", eventview.Of(got.Event).Text)
 	}
 	expectNoItem(t, restarted)
 }

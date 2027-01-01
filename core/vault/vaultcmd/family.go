@@ -7,8 +7,8 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/vault"
@@ -42,28 +42,28 @@ func (c commands) keeper() Keeper {
 }
 
 // Family returns the vault commands over needs.
-func Family(needs Needs) (contracts.FamilyNode, error) {
+func Family(needs Needs) (command.FamilyNode, error) {
 	verbs := commands{needs}
 	var failures []error
-	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
-	node := contracts.Family(
+	name := func(text string) command.Name { return cli.TreeName(text, &failures) }
+	node := command.Family(
 		name(FamilyName), contracts.RoleOwner,
-		contracts.Leaf(name(verbSet), contracts.EffectAdmin, verbs.setRun).HumanDecides(cli.AlwaysHuman).Access(resource).
+		command.Leaf(name(verbSet), contracts.EffectAdmin, verbs.setRun).HumanDecides(cli.AlwaysHuman).Access(resource).
 			Param(paramName, clitext.CmdParamVaultName, true).
 			ValueParam(paramType, clitext.CmdParamVaultType, false),
-		contracts.Leaf(name(verbRemove), contracts.EffectAdmin, verbs.removeRun).HumanDecides(cli.AlwaysHuman).Access(resource).
+		command.Leaf(name(verbRemove), contracts.EffectAdmin, verbs.removeRun).HumanDecides(cli.AlwaysHuman).Access(resource).
 			Param(paramName, clitext.CmdParamVaultName, true),
-		contracts.Leaf(name(verbRotate), contracts.EffectAdmin, verbs.rotateRun).HumanDecides(cli.AlwaysHuman).Access(resource),
-		contracts.Leaf(name(verbList), contracts.EffectRead, verbs.listRun),
+		command.Leaf(name(verbRotate), contracts.EffectAdmin, verbs.rotateRun).HumanDecides(cli.AlwaysHuman).Access(resource),
+		command.Leaf(name(verbList), contracts.EffectRead, verbs.listRun),
 		exportLeaf(name(VerbExport), verbs.exportRun),
-	).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever)
+	).Sessions(command.SessionNever).Stewards(command.SessionNever)
 	if len(failures) > 0 {
-		return contracts.FamilyNode{}, errors.Join(failures...)
+		return command.FamilyNode{}, errors.Join(failures...)
 	}
 	return node, nil
 }
 
-func (c commands) setRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) setRun(ctx context.Context, input command.Input) (contracts.Result, error) {
 	name := strings.TrimSpace(input.Get(paramName))
 	kind := strings.TrimSpace(input.Get(paramType))
 	if kind == "" {
@@ -82,7 +82,7 @@ func (c commands) setRun(ctx context.Context, input contracts.Input) (contracts.
 	}))
 }
 
-func (c commands) removeRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) removeRun(ctx context.Context, input command.Input) (contracts.Result, error) {
 	name := strings.TrimSpace(input.Get(paramName))
 	keeper := c.keeper()
 	return cli.Data(keeper.edit(ctx, false, func(opened *vault.Editor) (string, error) {
@@ -93,7 +93,7 @@ func (c commands) removeRun(ctx context.Context, input contracts.Input) (contrac
 	}))
 }
 
-func (c commands) rotateRun(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
+func (c commands) rotateRun(ctx context.Context, _ command.Input) (contracts.Result, error) {
 	keeper := c.keeper()
 	return cli.Data(keeper.edit(ctx, false, func(opened *vault.Editor) (string, error) {
 		if err := opened.Rotate(ctx); err != nil {
@@ -103,7 +103,7 @@ func (c commands) rotateRun(ctx context.Context, _ contracts.Input) (contracts.R
 	}))
 }
 
-func (c commands) listRun(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
+func (c commands) listRun(ctx context.Context, _ command.Input) (contracts.Result, error) {
 	keeper := c.keeper()
 	var home vault.KeyHome
 	var infos []vault.Info

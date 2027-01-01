@@ -17,14 +17,14 @@ func bridgeStandIn(t *testing.T, name string) *Supervisor {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return NewSupervisor(context.Background(), bin, testLayout(t), nil)
+	return New(context.Background(), Needs{Bin: bin, Layout: testLayout(t)})
 }
 
 func exitStages(ctx context.Context, s *Supervisor) []Stage {
 	var stages []Stage
-	s.SetFailureSink(func(_ Session, stage Stage, _ error) {
+	s.needs.Failed = func(_ Session, stage Stage, _ error) {
 		stages = append(stages, stage)
-	})
+	}
 	s.runBridgeCommand(ctx, Session{Name: "revue", ChannelID: "chan", Command: "backend"})
 	return stages
 }

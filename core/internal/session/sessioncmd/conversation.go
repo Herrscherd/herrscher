@@ -6,8 +6,8 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/session/roster"
@@ -18,7 +18,7 @@ import (
 
 const logLimit = 200
 
-func (n ReadNeeds) log(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (n ReadNeeds) log(ctx context.Context, input command.Input) (contracts.Result, error) {
 	raw, given := input.Lookup(paramName)
 	if !given {
 		return contracts.Result{}, errMissingName
@@ -51,7 +51,7 @@ func saidIn(entry transcripts.Entry, lang i18n.Language) string {
 	return entry.ShownText()
 }
 
-func (n ReadNeeds) history(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (n ReadNeeds) history(ctx context.Context, input command.Input) (contracts.Result, error) {
 	raw, given := input.Lookup(paramName)
 	if !given {
 		return contracts.Result{}, errMissingName
@@ -66,7 +66,7 @@ func (n ReadNeeds) history(ctx context.Context, input contracts.Input) (contract
 	}), nil
 }
 
-func (n ReadNeeds) turnsOf(raw string, input contracts.Input) ([]sessionturns.Turn, error) {
+func (n ReadNeeds) turnsOf(raw string, input command.Input) ([]sessionturns.Turn, error) {
 	name := slug.Of(raw)
 	if name == "" {
 		return nil, &roster.NotFoundError{Name: raw}

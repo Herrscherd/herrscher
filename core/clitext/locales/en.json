@@ -1730,6 +1730,16 @@
     "other": "picked {{.Name}}"
   },
   {
+    "id": "cli.session.shell.exit",
+    "description": "Last line of session shell when the command failed: its exit code",
+    "other": "[exit code {{.Code}}]"
+  },
+  {
+    "id": "cli.session.shell.truncated",
+    "description": "Line of session shell after an output cut at the limit",
+    "other": "[output truncated]"
+  },
+  {
     "id": "cli.session.interrupted",
     "description": "Confirmation of session interrupt: the turn in flight was cancelled",
     "other": "interrupted {{.Name}}"
@@ -3843,6 +3853,11 @@
     "other": "Agents:"
   },
   {
+    "id": "cli.host.agent.hint_name",
+    "description": "Hint of an invalid agent name",
+    "other": "use letters, digits, - or _ (max 64)"
+  },
+  {
     "id": "cli.host.fault.conversation_account",
     "description": "Host command error shown to the operator (conversation account)",
     "other": "the session has a conversation under another account: rerun with fresh to start a new conversation, or cancel"
@@ -4126,6 +4141,16 @@
     "id": "cli.host.fault.approve_rule_unknown",
     "description": "Refusal when the rule to remove from the approval rules is not among them. Rule is the rule as it was typed",
     "other": "no such rule: {{.Rule}}"
+  },
+  {
+    "id": "cli.host.fault.approve_rule_malformed",
+    "description": "Refusal of an approval rule that does not read as one. Rule is the rule as it was typed",
+    "other": "malformed rule \"{{.Rule}}\": expected `<allow|ask|deny> <Tool>[(<pattern>)]`"
+  },
+  {
+    "id": "cli.host.fault.approve_rule_decision",
+    "description": "Refusal of an approval rule that starts with a word that is no decision. Decision is that word, Rule the rule as it was typed",
+    "other": "unknown decision \"{{.Decision}}\" in rule \"{{.Rule}}\": use allow, ask or deny"
   },
   {
     "id": "cli.host.fault.approve_rule_locked",
@@ -11204,6 +11229,16 @@
     "other": "herrscher: this approval is addressed to {{.Person}}; only an owner, or an operator or device linked to {{.Person}}, may answer it"
   },
   {
+    "id": "cli.host.fault.cap_above_parent",
+    "description": "Error of session set-budget: a session asks for a cap above the one its parent lives under; OwnSession asks, Cap is the option, Value what it asked and Limit the cap of Parent",
+    "other": "herrscher: session \"{{.OwnSession}}\" may not set {{.Cap}} of \"{{.Session}}\" to {{.Value}}: its parent \"{{.Parent}}\" is capped at {{.Limit}}, and a session never goes above its parent."
+  },
+  {
+    "id": "cli.host.fault.restart_too_soon",
+    "description": "Error of a host command: a session asks to restart the daemon too soon after its last restart; Elapsed is the time since that one and Window the time between two",
+    "other": "herrscher: session \"{{.Session}}\" already restarted the daemon {{.Elapsed}} ago; a session restarts it once every {{.Window}}."
+  },
+  {
     "id": "cli.host.fault.refusal_other_session",
     "description": "Error of a host command: a session asks for an action on another session than its own or the sessions it delegated; names the verb and both sessions",
     "other": "herrscher: `{{.Verb}}` names session \"{{.Session}}\", and you are session \"{{.OwnSession}}\". A session reaches itself and the sessions it delegated, nothing else."
@@ -15169,11 +15204,6 @@
     "other": "herrscher: the approval wait of {{.Wait}} outlives the call that asks, so it is cut at {{.Bound}}"
   },
   {
-    "id": "cli.approval.request_unreadable",
-    "description": "The daemon refuses an approval request from the bridge that it cannot read, Detail carries the cause",
-    "other": "herrscher: the approval request could not be read, so this tool call is refused"
-  },
-  {
     "id": "cli.approval.no_desk",
     "description": "The daemon refuses an approval request from the bridge because the session has no approval desk",
     "other": "herrscher: this session has no approval desk, so this tool call is refused"
@@ -17115,5 +17145,190 @@
     "id": "cli.session.no_turn",
     "description": "Refusal of session interrupt: Name names a session that has no turn in flight",
     "other": "the session \"{{.Name}}\" has no turn in flight"
+  },
+  {
+    "id": "cli.usage.bot.verbs",
+    "description": "Usage line: the bot verbs",
+    "other": "bot rules of agents per gateway (list, set)"
+  },
+  {
+    "id": "cli.help.cmd.bot.list",
+    "description": "Help of the command bot list",
+    "other": "lists each agent's bots and how each answers on each gateway"
+  },
+  {
+    "id": "cli.help.cmd.bot.set",
+    "description": "Help of the command bot set",
+    "other": "sets how an agent answers on a gateway; a setting left out keeps its value"
+  },
+  {
+    "id": "cli.help.param.bot.set.name",
+    "description": "Help of the --name param of the command bot set",
+    "other": "the agent"
+  },
+  {
+    "id": "cli.help.param.bot.set.gateway",
+    "description": "Help of the --gateway param of the command bot set",
+    "other": "the gateway the bot is on"
+  },
+  {
+    "id": "cli.help.param.bot.set.active",
+    "description": "Help of the --active param of the command bot set",
+    "other": "{{.Choices}}; off stays silent to every message"
+  },
+  {
+    "id": "cli.help.param.bot.set.answers_to",
+    "description": "Help of the --answers-to param of the command bot set",
+    "other": "{{.Choices}}, comma-separated; empty answers to nothing"
+  },
+  {
+    "id": "cli.help.param.bot.set.hourly",
+    "description": "Help of the --hourly param of the command bot set",
+    "other": "messages accepted per hour from each person; 0 removes the limit"
+  },
+  {
+    "id": "cli.help.param.bot.set.per_minute",
+    "description": "Help of the --per-minute param of the command bot set",
+    "other": "messages accepted per minute from all people; 0 removes the limit"
+  },
+  {
+    "id": "cli.help.param.bot.set.daily",
+    "description": "Help of the --daily param of the command bot set",
+    "other": "dollars the bot may spend per day, counted from local midnight; 0 removes the cap"
+  },
+  {
+    "id": "cli.host.bot.set",
+    "description": "Reply of a host command, bot rule set",
+    "other": "bot of {{.Name}} on {{.Gateway}} updated."
+  },
+  {
+    "id": "cli.host.err.bot_value",
+    "description": "Reply of a host command, err bot value",
+    "other": "{{.Field}} takes {{.Choices}}, not {{.Value}}"
+  },
+  {
+    "id": "cli.host.err.bot_gateway",
+    "description": "Reply of a host command, err bot gateway",
+    "other": "gateway {{.Gateway}} does not run here, use {{.Choices}}"
+  },
+  {
+    "id": "cli.host.err.bot_nothing",
+    "description": "Reply of a host command, err bot nothing",
+    "other": "nothing to set: give --active, --answers-to, --hourly, --per-minute or --daily"
+  },
+  {
+    "id": "cli.host.err.bot_whole",
+    "description": "Reply of a host command, a bot limit that is not a whole number from 0, Field names the flag, Value the text given",
+    "other": "{{.Field}} takes a whole number from 0, not {{.Value}}"
+  },
+  {
+    "id": "cli.host.err.bot_amount",
+    "description": "Reply of a host command, a bot daily cap that is not an amount of dollars from 0, Field names the flag, Value the text given",
+    "other": "{{.Field}} takes an amount in dollars from 0, not {{.Value}}"
+  },
+  {
+    "id": "cli.usage.gateway.verbs",
+    "description": "Usage line: the gateway verbs",
+    "other": "chat gateways and the defaults of new sessions: list, defaults"
+  },
+  {
+    "id": "cli.help.cmd.gateway.list",
+    "description": "Help of the command gateway list",
+    "other": "list the chat gateways plugged on this host and the defaults of new sessions"
+  },
+  {
+    "id": "cli.help.cmd.gateway.defaults",
+    "description": "Help of the command gateway defaults",
+    "other": "set the gateways a new session is bound to (--surfaces, app for none) and where an approval is asked (--ask)"
+  },
+  {
+    "id": "cli.help.param.gateway.defaults.surfaces",
+    "description": "Help of the parameter gateway defaults --surfaces",
+    "other": "comma-separated gateways bound to new sessions, such as chat; app alone binds none"
+  },
+  {
+    "id": "cli.help.param.gateway.defaults.ask",
+    "description": "Help of the parameter gateway defaults --ask",
+    "other": "where an approval is asked: everywhere (default), active (the surface of the current turn and the app) or app (the app only)"
+  },
+  {
+    "id": "cli.help.cmd.notice.routes",
+    "description": "Help of the command notice routes",
+    "other": "list which events reach each gateway"
+  },
+  {
+    "id": "cli.help.cmd.notice.route",
+    "description": "Help of the command notice route",
+    "other": "send or cut one event on one gateway; a cut notice still shows in the app and in notice list"
+  },
+  {
+    "id": "cli.help.param.notice.route.event",
+    "description": "Help of the parameter notice route --event",
+    "other": "event to route: approval, turn, failure, pullRequest, host, quota or skill"
+  },
+  {
+    "id": "cli.help.param.notice.route.surface",
+    "description": "Help of the parameter notice route --surface",
+    "other": "kind of gateway that receives the event or not, such as chat"
+  },
+  {
+    "id": "cli.help.param.notice.route.value",
+    "description": "Help of the parameter notice route --value",
+    "other": "on to send the event to this gateway, off to cut it"
+  },
+  {
+    "id": "cli.gateway.routing.defaults",
+    "description": "Line of the command gateway list: the defaults of new sessions",
+    "other": "new sessions bind {{.Surfaces}}, ask: {{.Ask}}"
+  },
+  {
+    "id": "cli.gateway.routing.row",
+    "description": "One row of the command gateway list, Name and Display",
+    "other": "{{.Name}} ({{.Display}})"
+  },
+  {
+    "id": "cli.gateway.routing.none",
+    "description": "Reply of a gateway list with no gateway surface, the app only",
+    "other": "none, the app only"
+  },
+  {
+    "id": "cli.notice.route.row",
+    "description": "One row of the command notice routes, Name and Surfaces",
+    "other": "{{.Name}}: {{.Surfaces}}"
+  },
+  {
+    "id": "cli.notice.route.none",
+    "description": "Reply of a notice route with no gateway receiving the event",
+    "other": "none"
+  },
+  {
+    "id": "cli.host.fault.gateway_nothing",
+    "description": "Refusal of the command gateway defaults given with no flag",
+    "other": "give --surfaces, --ask or both: nothing to change"
+  },
+  {
+    "id": "cli.host.fault.gateway_ask",
+    "description": "Refusal of the command gateway defaults with an unknown --ask, Value and Allowed",
+    "other": "unknown --ask {{.Value}}: allowed values are {{.Allowed}}; nothing was changed"
+  },
+  {
+    "id": "cli.host.fault.gateway_unknown",
+    "description": "Refusal of the command gateway defaults with an unplugged gateway, Value and Allowed",
+    "other": "unknown gateway {{.Value}}: plugged here are {{.Allowed}}; nothing was changed"
+  },
+  {
+    "id": "cli.host.fault.notice_event",
+    "description": "Refusal of the command notice route with an unknown event, Value and Allowed",
+    "other": "unknown event {{.Value}}: allowed events are {{.Allowed}}"
+  },
+  {
+    "id": "cli.host.fault.notice_value",
+    "description": "Refusal of the command notice route with a value other than on or off, Value and Allowed",
+    "other": "value {{.Value}} refused: allowed values are {{.Allowed}}"
+  },
+  {
+    "id": "cli.host.fault.notice_surface",
+    "description": "Refusal of the command notice route with an unplugged gateway, Value and Allowed",
+    "other": "unknown gateway {{.Value}}: plugged here are {{.Allowed}}"
   }
 ]

@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -110,7 +110,7 @@ func liveProber() setupProber {
 }
 
 type probeRequest struct {
-	check         func(context.Context, contracts.SetupProbe) contracts.SetupResult
+	check         func(context.Context, plugin.SetupProbe) plugin.SetupResult
 	values        map[string]string
 	secrets       []string
 	unset         []string
@@ -120,14 +120,14 @@ type probeRequest struct {
 func (prober setupProber) ask(parent context.Context, request probeRequest) probeResult {
 	ctx, cancel := context.WithTimeout(parent, probeTimeout)
 	defer cancel()
-	lent := contracts.SetupProbe{
+	lent := plugin.SetupProbe{
 		Values:  request.values,
 		GetJSON: prober.getJSON,
 		Command: func(ctx context.Context, stdin string, argv ...string) ([]byte, error) {
 			return prober.command(ctx, request.unset, stdin, argv)
 		},
 	}
-	answer := make(chan contracts.SetupResult, 1)
+	answer := make(chan plugin.SetupResult, 1)
 	go func() { answer <- request.check(ctx, lent) }()
 	select {
 	case result := <-answer:
@@ -144,30 +144,30 @@ func (prober setupProber) command(ctx context.Context, unset []string, stdin str
 	return prober.run(ctx, setupCommand{name: argv[0], args: argv[1:], stdin: stdin, unset: unset})
 }
 
-func (request probeRequest) result(result contracts.SetupResult) probeResult {
+func (request probeRequest) result(result plugin.SetupResult) probeResult {
 	if result.Err != nil {
 		return probeResult{state: probeFailed, key: clitext.SetupProbeFailed, cause: localized.CauseError(request.redacted(result.Err.Error()))}
 	}
 	name := clitext.Params{clitext.ParamName: request.redacted(result.Name)}
 	switch result.State {
-	case contracts.SetupSignedIn:
+	case plugin.SetupSignedIn:
 		return passed(clitext.SetupLoggedIn, name)
-	case contracts.SetupSignedOut:
+	case plugin.SetupSignedOut:
 		if request.loginExpected {
 			return failed(clitext.SetupLoginUnfinished, nil)
 		}
 		return failed(clitext.SetupLoggedOut, nil)
-	case contracts.SetupKeyEmpty:
+	case plugin.SetupKeyEmpty:
 		return failed(clitext.SetupKeyEmpty, nil)
-	case contracts.SetupKeyAccepted:
+	case plugin.SetupKeyAccepted:
 		return passed(clitext.SetupKeyAccepted, nil)
-	case contracts.SetupKeyRefused:
+	case plugin.SetupKeyRefused:
 		return failed(clitext.SetupKeyRefused, nil)
-	case contracts.SetupCommandMissing:
+	case plugin.SetupCommandMissing:
 		return failed(clitext.SetupCLIMissing, name)
-	case contracts.SetupPassed:
+	case plugin.SetupPassed:
 		return passed(clitext.ExternalKey(result.Message.Key), request.redactedParams(result.Message.Params))
-	case contracts.SetupFailed:
+	case plugin.SetupFailed:
 	}
 	if result.Message.Key == "" {
 		return probeError(errNoProbeMessage)

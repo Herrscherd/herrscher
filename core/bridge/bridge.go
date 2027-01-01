@@ -11,14 +11,12 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/obs"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/compactwire"
-	"github.com/Herrscherd/herrscher/core/eventwire"
-	"github.com/Herrscherd/herrscher/core/historywire"
-	"github.com/Herrscherd/herrscher/core/probewire"
+	"github.com/Herrscherd/herrscher-contracts/memory"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
 var (
@@ -31,7 +29,7 @@ var (
 // factory closing over its chosen backend. The channel
 // id is passed because a backend may key its session/process on it, and the
 // channel can be created inside Run.
-type BackendFactory func(channelID string) (contracts.Backend, error)
+type BackendFactory func(channelID string) (backend.Backend, error)
 
 // ScopeResolver answers which memory project a prompt is about, having ensured
 // that project's root exists. "" means "none of the ones I know", which the
@@ -91,7 +89,7 @@ type Options struct {
 
 // Run is the bridge entry point: a pure backend runner. It requires a hub socket
 // (the daemon hub owns all gateway I/O) and drives the backend over it.
-func Run(ctx context.Context, newBackend BackendFactory, orch contracts.Orchestrator, opts Options) error {
+func Run(ctx context.Context, newBackend BackendFactory, orch memory.Orchestrator, opts Options) error {
 	if opts.HubSocket == "" {
 		return errNoHubSocket
 	}
@@ -120,7 +118,7 @@ type Session struct {
 }
 
 // RunUntilClosed serves the compaction requests, the history reads and prunes, and the input turns of session until input closes or ctx ends.
-func RunUntilClosed(ctx context.Context, log *slog.Logger, session Session, newBackend BackendFactory, orch contracts.Orchestrator, input <-chan contracts.Event, out chan<- contracts.Event) error {
+func RunUntilClosed(ctx context.Context, log *slog.Logger, session Session, newBackend BackendFactory, orch memory.Orchestrator, input <-chan contracts.Event, out chan<- contracts.Event) error {
 	log = orStderr(log)
 	session.Skills.projectLearned(ctx, log, orch, session.Dir)
 	resp, err := newBackend(session.Channel)
@@ -138,8 +136,8 @@ func RunUntilClosed(ctx context.Context, log *slog.Logger, session Session, newB
 			if !open {
 				return nil
 			}
-			if event.T == eventwire.EventLanguage {
-				lang = languageOf(event.Value)
+			if language, isLanguage := event.Body.(contracts.LanguageEvent); isLanguage {
+				lang = languageOf(language.Language)
 				continue
 			}
 			router := turnRouter{sink: channelSink{done: ctx.Done(), out: out}, backend: resp, orch: orch, aff: aff}
@@ -153,31 +151,31 @@ func RunUntilClosed(ctx context.Context, log *slog.Logger, session Session, newB
 }
 
 type turnRouter struct {
-	sink    contracts.EventSink
-	backend contracts.Backend
-	orch    contracts.Orchestrator
+	sink    gateway.EventSink
+	backend backend.Backend
+	orch    memory.Orchestrator
 	ctrl    *turnController
 	aff     affordances
 	pin     *scopePin
 }
 
 func (r turnRouter) route(ctx context.Context, event contracts.Event, lang i18n.Language) error {
-	switch event.T {
-	case compactwire.EventRequest:
-		runCompact(ctx, r.sink, r.backend, r.ctrl, r.aff.approvals, lang, event)
+	switch body := event.Body.(type) {
+	case contracts.CompactEvent:
+		runCompact(ctx, r.sink, r.backend, r.ctrl, r.aff.approvals, lang, body)
 		r.aff.ledger.reset()
-	case historywire.EventRead:
-		runHistoryRead(ctx, r.sink, r.backend, r.ctrl, event)
-	case probewire.EventProbe:
-		runContextProbe(r.sink, r.aff, lang, event)
-	case historywire.EventPrune:
-		runHistoryPrune(ctx, r.sink, r.backend, r.ctrl, event)
+	case contracts.HistoryReadEvent:
+		runHistoryRead(ctx, r.sink, r.backend, r.ctrl, body)
+	case contracts.ContextProbeEvent:
+		runContextProbe(r.sink, r.aff, lang, body)
+	case contracts.HistoryPruneEvent:
+		runHistoryPrune(ctx, r.sink, r.backend, r.ctrl, body)
 		r.aff.ledger.reset()
-	case eventwire.EventInput:
+	case contracts.InputEvent:
 		eng, skillErr := r.aff.skillState()
 		aff := r.aff
 		aff.skillErr = skillErr
-		return runOneTurn(ctx, r.sink, r.backend, r.orch, event, r.ctrl, eng, aff, r.pin, lang)
+		return runOneTurn(ctx, r.sink, r.backend, r.orch, event, body, r.ctrl, eng, aff, r.pin, lang)
 	}
 	return nil
 }

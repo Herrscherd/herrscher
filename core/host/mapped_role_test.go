@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -21,21 +22,21 @@ func mappingHub(t *testing.T) (*hub, *state.State) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &hub{st: st}, st
+	return testHub(t, hubNeeds{store: st}), st
 }
 
 func roleOfHub(t *testing.T, h *hub, principal authz.Principal) authz.Holder {
 	t.Helper()
-	holder, err := h.holderOf(principal)
+	holder, err := h.door.gate().HolderOf(principal)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return holder
 }
 
-func unlinkedOf(t *testing.T, h *hub, principal authz.Principal) string {
+func unlinkedOf(t *testing.T, h *hub, principal authz.Principal) bool {
 	t.Helper()
-	unlinked, err := h.unlinkedIdentity(principal)
+	unlinked, err := h.door.gate().Unlinked(principal)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,11 +93,11 @@ func TestMappedUnlinkedIdentityIsAdmittedAndAnUnmappedOneIsNot(t *testing.T) {
 	if err := st.SetRoleMapping(chatnetGroup, "member"); err != nil {
 		t.Fatal(err)
 	}
-	if got := unlinkedOf(t, h, authz.Principal{ID: "chat:9", Groups: []string{chatnetGroup}}); got != "" {
-		t.Fatalf("a mapped unlinked identity was refused as unlinked: %q", got)
+	if got := unlinkedOf(t, h, authz.Principal{ID: "chat:9", Groups: []string{chatnetGroup}}); got {
+		t.Fatal("a mapped unlinked identity was refused as unlinked")
 	}
-	if got := unlinkedOf(t, h, authz.Principal{ID: "chat:8"}); got != "chat:8" {
-		t.Fatalf("an unmapped unlinked identity was admitted: %q", got)
+	if got := unlinkedOf(t, h, authz.Principal{ID: "chat:8"}); !got {
+		t.Fatal("an unmapped unlinked identity was admitted")
 	}
 }
 
@@ -174,13 +175,13 @@ func TestMappedIdentityStaysOutOfAnotherPersonsSession(t *testing.T) {
 	if err := st.SetRoleMapping(chatnetGroup, "member"); err != nil {
 		t.Fatal(err)
 	}
-	h := chatHub(t, st, []string{"session", "send"})
+	h := authzHub(t, st, []string{"session", "send"})
 	ctx := contracts.WithPrincipalGroups(contracts.WithPrincipal(context.Background(), "chat:9"), []string{chatnetGroup})
-	err := h.Send(ctx, "revue", contracts.Inbound{Text: "salut"})
-	if err == nil || errors.Is(err, contracts.ErrNoSession) {
+	err := h.Send(ctx, "revue", gateway.Inbound{Text: "salut"})
+	if err == nil || errors.Is(err, gateway.ErrNoSession) {
 		t.Fatalf("a mapped identity wrote into sam's session: %v", err)
 	}
-	if err := h.Send(ctx, "accueil", contracts.Inbound{Text: "salut"}); err != nil && !errors.Is(err, contracts.ErrNoSession) {
+	if err := h.Send(ctx, "accueil", gateway.Inbound{Text: "salut"}); err != nil && !errors.Is(err, gateway.ErrNoSession) {
 		t.Fatalf("a mapped identity was refused a session nobody holds: %v", err)
 	}
 }

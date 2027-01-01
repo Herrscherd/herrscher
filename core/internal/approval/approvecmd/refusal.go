@@ -14,12 +14,8 @@ import (
 var (
 	// ErrNoRuleNamed refuses an `approve rule` that names no rule.
 	ErrNoRuleNamed = localized.NewSentinel(clitext.HostFaultApproveRuleUsesRules, "approve rule writes or removes a rule: name one, or list the rules with `approve rules`")
-	// ErrRequestMissing refuses an answer that names no request.
-	ErrRequestMissing = localized.NewSentinel(clitext.HostFaultRequestNameMissing, "name a request (see `approve list`)")
 	// ErrAskUnauthenticated refuses an `approve ask` whose caller does not hold the token of the session it names.
 	ErrAskUnauthenticated = localized.NewSentinel(clitext.HostFaultApproveAskUnauthenticated, "approve ask refused: the caller does not hold this session's approval token")
-	// ErrScopeConflict refuses an answer that is given for a session and for good at once.
-	ErrScopeConflict = localized.NewSentinel(clitext.HostFaultScopeConflict, "--session and --always are two scopes: pick one")
 )
 
 type modeSyntaxError struct{}
@@ -57,6 +53,12 @@ func phrase(err error) (clitext.Key, clitext.Params) {
 	}
 	if unknown, ok := errors.AsType[*approval.UnknownRuleError](err); ok {
 		return clitext.HostFaultApproveRuleUnknown, clitext.Params{clitext.ParamRule: unknown.Rule}
+	}
+	if malformed, ok := errors.AsType[*approval.MalformedRuleError](err); ok {
+		return clitext.HostFaultApproveRuleMalformed, clitext.Params{clitext.ParamRule: malformed.Rule}
+	}
+	if unknown, ok := errors.AsType[*approval.UnknownDecisionError](err); ok {
+		return clitext.HostFaultApproveRuleDecision, clitext.Params{clitext.ParamDecision: unknown.Decision, clitext.ParamRule: unknown.Rule}
 	}
 	if refused, ok := errors.AsType[*approval.SettingError](err); ok {
 		return settingPhrase(refused)

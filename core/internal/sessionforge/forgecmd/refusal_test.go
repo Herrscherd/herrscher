@@ -6,14 +6,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
-
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	contractsforge "github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
+	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
 
@@ -30,25 +28,25 @@ func TestSessionPRFaultsMapToTheirKey(t *testing.T) {
 		facts sessionforge.Facts
 		want  clitext.Key
 	}{
-		{"forbidden", contracts.ErrForgeForbidden, sessionforge.Facts{}, clitext.SessionPRForbidden},
-		{"forbidden wrapped", fmt.Errorf("reply: %w", contracts.ErrForgeForbidden), sessionforge.Facts{}, clitext.SessionPRForbidden},
-		{"not found", contracts.ErrForgeNotFound, sessionforge.Facts{}, clitext.SessionPRForgeNotFound},
+		{"forbidden", contractsforge.ErrForbidden, sessionforge.Facts{}, clitext.SessionPRForbidden},
+		{"forbidden wrapped", fmt.Errorf("reply: %w", contractsforge.ErrForbidden), sessionforge.Facts{}, clitext.SessionPRForbidden},
+		{"not found", contractsforge.ErrNotFound, sessionforge.Facts{}, clitext.SessionPRForgeNotFound},
 		{"repository refused", sessionforge.ErrRepositoryRefused, sessionforge.Facts{}, clitext.SessionPRRepositoryRefused},
 		{"record mismatch", forge.ErrPullRequestMismatch, sessionforge.Facts{}, clitext.SessionPRRecordMismatch},
-		{"empty comment", fmt.Errorf("reply: %w", contracts.ErrEmptyComment), sessionforge.Facts{}, clitext.SessionPRCommentEmpty},
-		{"invalid ref", contracts.ErrInvalidRef, sessionforge.Facts{}, clitext.SessionPRRefInvalid},
-		{"diff path", contracts.ErrInvalidDiffPath, sessionforge.Facts{Value: "a.go"}, clitext.SessionPRDiffPathInvalid},
-		{"diff line", contracts.ErrInvalidDiffLine, sessionforge.Facts{Value: "x"}, clitext.SessionPRDiffLineInvalid},
-		{"diff side", contracts.ErrInvalidDiffSide, sessionforge.Facts{Value: "up"}, clitext.SessionPRDiffSideInvalid},
-		{"head moved", contracts.ErrHeadMoved, numbered, clitext.SessionPRHeadMoved},
-		{"review body", contracts.ErrReviewBodyRequired, numbered, clitext.SessionPRReviewBodyRequired},
-		{"write refused", fmt.Errorf("review: %w", contracts.ErrForgeWriteRefused), numbered, clitext.SessionPRWriteRefused},
-		{"merge refused", &contracts.ForgeMergeRefusedError{State: contracts.MergeStateConflicting}, numbered, clitext.SessionPRMergeRefused},
+		{"empty comment", fmt.Errorf("reply: %w", contractsforge.ErrEmptyComment), sessionforge.Facts{}, clitext.SessionPRCommentEmpty},
+		{"invalid ref", contractsforge.ErrInvalidRef, sessionforge.Facts{}, clitext.SessionPRRefInvalid},
+		{"diff path", contractsforge.ErrInvalidDiffPath, sessionforge.Facts{Value: "a.go"}, clitext.SessionPRDiffPathInvalid},
+		{"diff line", contractsforge.ErrInvalidDiffLine, sessionforge.Facts{Value: "x"}, clitext.SessionPRDiffLineInvalid},
+		{"diff side", contractsforge.ErrInvalidDiffSide, sessionforge.Facts{Value: "up"}, clitext.SessionPRDiffSideInvalid},
+		{"head moved", contractsforge.ErrHeadMoved, numbered, clitext.SessionPRHeadMoved},
+		{"review body", contractsforge.ErrReviewBodyRequired, numbered, clitext.SessionPRReviewBodyRequired},
+		{"write refused", fmt.Errorf("review: %w", contractsforge.ErrWriteRefused), numbered, clitext.SessionPRWriteRefused},
+		{"merge refused", &contractsforge.MergeRefusedError{State: contractsforge.MergeStateConflicting}, numbered, clitext.SessionPRMergeRefused},
 		{"origin without remote", &sessionforge.OriginError{Dir: "/repo", Cause: sessionforge.ErrNoOrigin}, sessionforge.Facts{}, clitext.SessionPRNoOrigin},
-		{"origin invalid", &sessionforge.OriginError{Dir: "/repo", Cause: fmt.Errorf("parse: %w", contracts.ErrInvalidRepoRef)}, sessionforge.Facts{}, clitext.SessionPROriginInvalid},
+		{"origin invalid", &sessionforge.OriginError{Dir: "/repo", Cause: fmt.Errorf("parse: %w", contractsforge.ErrInvalidRepoRef)}, sessionforge.Facts{}, clitext.SessionPROriginInvalid},
 		{"origin read", &sessionforge.OriginError{Dir: "/repo", Cause: errors.New("unreadable")}, sessionforge.Facts{}, clitext.SessionPROriginRead},
 		{"no base", sessionforge.ErrNoBase, sessionforge.Facts{}, clitext.SessionPRNoBase},
-		{"wrong host", contracts.ErrForgeWrongHost, sessionforge.Facts{}, clitext.SessionPRWrongHost},
+		{"wrong host", contractsforge.ErrWrongHost, sessionforge.Facts{}, clitext.SessionPRWrongHost},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -66,7 +64,7 @@ func TestSessionPRFaultsMapToTheirKey(t *testing.T) {
 
 func TestSessionPRFaultsNeedTheNumberForTheirFieldsAndFallBackWithout(t *testing.T) {
 	c := commands{Needs{Messages: clitext.NewMessages()}}
-	got := c.explain(i18n.French, contracts.ErrHeadMoved)
+	got := c.explain(i18n.French, contractsforge.ErrHeadMoved)
 	loc, ok := errors.AsType[*localized.Error](got)
 	if !ok || loc.Key() != clitext.SessionPRFailed {
 		t.Fatalf("a head move without a pull request number = %v, want the generic fallback", got)
@@ -145,10 +143,10 @@ func TestSessionPRFaultsTakeTheFirstTableEntryOfAWrappedChain(t *testing.T) {
 		name string
 		err  error
 	}{
-		{"joined forge and repository refusal", errors.Join(contracts.ErrForgeNotFound, contracts.ErrInvalidRef)},
-		{"joined repository then forge", errors.Join(contracts.ErrInvalidRef, contracts.ErrForgeNotFound)},
-		{"wrapped twice", fmt.Errorf("%w: %w", contracts.ErrInvalidRef, contracts.ErrForgeNotFound)},
-		{"forge with a git refusal", errors.Join(gitenv.UnknownVerbError{Verb: "future-verb"}, contracts.ErrForgeNotFound)},
+		{"joined forge and repository refusal", errors.Join(contractsforge.ErrNotFound, contractsforge.ErrInvalidRef)},
+		{"joined repository then forge", errors.Join(contractsforge.ErrInvalidRef, contractsforge.ErrNotFound)},
+		{"wrapped twice", fmt.Errorf("%w: %w", contractsforge.ErrInvalidRef, contractsforge.ErrNotFound)},
+		{"forge with a git refusal", errors.Join(gitenv.UnknownVerbError{Verb: "future-verb"}, contractsforge.ErrNotFound)},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

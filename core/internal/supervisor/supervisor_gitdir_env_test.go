@@ -11,7 +11,7 @@ func TestBridgeCommandDoesNotInheritTheSteeringVariablesOfTheDaemon(t *testing.T
 	for _, name := range []string{"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"} {
 		t.Run(name, func(t *testing.T) {
 			t.Setenv(name, t.TempDir())
-			s := NewSupervisor(context.Background(), "herrscher", testLayout(t), nil)
+			s := New(context.Background(), Needs{Bin: "herrscher", Layout: testLayout(t)})
 			cmd, err := s.bridgeCommand(context.Background(), Session{Name: "main", ChannelID: "c1", Command: "banyan"})
 			if err != nil {
 				t.Fatal(err)

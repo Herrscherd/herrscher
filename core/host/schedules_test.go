@@ -10,6 +10,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -19,13 +20,12 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/schedule/schedulecmd"
 	"github.com/Herrscherd/herrscher/core/internal/schedule/scheduler"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
 
-func testScheduleRegistry(t *testing.T, st *state.State, slot *schedulerSlot) *cli.Registry {
+func testScheduleRegistry(t *testing.T, st *state.State, live serving) *cli.Registry {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := mountScheduleFamily(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, fakeAgents{known: map[string]bool{"scout": true}}, slot); err != nil {
+	if err := mountScheduleFamily(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, fakeAgents{known: map[string]bool{"scout": true}}, live.fireSchedule); err != nil {
 		t.Fatalf("mountScheduleFamily: %v", err)
 	}
 	return reg
@@ -33,7 +33,7 @@ func testScheduleRegistry(t *testing.T, st *state.State, slot *schedulerSlot) *c
 
 func scheduleAs(t *testing.T, st *state.State, principal string, args ...string) error {
 	t.Helper()
-	_, err := testScheduleRegistry(t, st, &schedulerSlot{}).Dispatch(withPrincipal(authz.Principal{ID: principal}), append([]string{schedulecmd.FamilyName}, args...))
+	_, err := testScheduleRegistry(t, st, serving{}).Dispatch(withPrincipal(authz.Principal{ID: principal}), append([]string{schedulecmd.FamilyName}, args...))
 	return err
 }
 
@@ -53,11 +53,11 @@ func storedNightly(st *state.State) (schedule.Schedule, bool) {
 }
 
 type recordingCreator struct {
-	specs      []contracts.CreateSession
+	specs      []gateway.CreateSession
 	principals []string
 }
 
-func (r *recordingCreator) Create(ctx context.Context, spec contracts.CreateSession) (contracts.Result, error) {
+func (r *recordingCreator) Create(ctx context.Context, spec gateway.CreateSession) (contracts.Result, error) {
 	r.specs = append(r.specs, spec)
 	r.principals = append(r.principals, authz.PrincipalFrom(ctx).ID)
 	return contracts.Result{}, nil
@@ -85,8 +85,8 @@ func TestScheduleRunReachesTheSchedulerOfTheDaemon(t *testing.T) {
 		handed = append(handed, session+"|"+task)
 		return true
 	}
-	slot := &schedulerSlot{sched: newHostScheduler(st, creator, seed, time.Now, time.Minute, slog.New(slog.DiscardHandler))}
-	if _, err := testScheduleRegistry(t, st, slot).Dispatch(WithLocalOperator(t.Context()), []string{"schedule", "run", "--name", "digest"}); err != nil {
+	live := serving{schedules: newHostScheduler(st, creator, seed, time.Now, time.Minute, slog.New(slog.DiscardHandler))}
+	if _, err := testScheduleRegistry(t, st, live).Dispatch(WithLocalOperator(t.Context()), []string{"schedule", "run", "--name", "digest"}); err != nil {
 		t.Fatalf("schedule run: %v", err)
 	}
 	if len(creator.specs) != 1 || creator.specs[0].Name != "schedule-digest" || creator.specs[0].Agent != "scout" || creator.specs[0].Project != "shop" {
@@ -115,14 +115,13 @@ type sessionRows []state.Session
 func (r sessionRows) SnapshotSessions() []state.Session { return r }
 
 func TestScheduleVerbsAreInTheRealRegistry(t *testing.T) {
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessionTab := idleTable()
 	approvalTab := testApprovals(t, servedTo(sessionTab))
 	ctx, cancel := context.WithCancel(WithLocalOperator(context.Background()))
 	defer cancel()
 	dir := t.TempDir()
 	st := state.NewState(filepath.Join(dir, "s.json"))
-	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
-	reg, _, err := buildTestRegistry(ctx, Options{Runtime: testRuntime(t), StatePath: filepath.Join(dir, "s.json"), DefaultCmd: "banyan"}, st, sup, nil, approvalTab, sessionTab)
+	reg, _, err := buildTestRegistry(ctx, Options{Runtime: testRuntime(t), StatePath: filepath.Join(dir, "s.json"), DefaultCmd: "banyan"}, st, approvalTab, sessionTab)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -6,7 +6,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 	"github.com/Herrscherd/herrscher/core/internal/session/readledger"
 )
@@ -111,7 +111,7 @@ func (r *reading) latest(ctx context.Context) (string, bool) {
 	}
 }
 
-func lastID(messages []contracts.Message) string {
+func lastID(messages []gateway.Message) string {
 	if len(messages) == 0 {
 		return ""
 	}
@@ -127,7 +127,7 @@ func (r *reading) pause(ctx context.Context, delay time.Duration) bool {
 	}
 }
 
-func (r *reading) take(ctx context.Context, messages []contracts.Message) bool {
+func (r *reading) take(ctx context.Context, messages []gateway.Message) bool {
 	full := len(messages) == batchSize
 	if r.fromStart && full {
 		r.needs.Behind(r.source.Channel)
@@ -144,7 +144,7 @@ func (r *reading) take(ctx context.Context, messages []contracts.Message) bool {
 	return true
 }
 
-func (r *reading) takeOne(ctx context.Context, message *contracts.Message) bool {
+func (r *reading) takeOne(ctx context.Context, message *gateway.Message) bool {
 	r.last = message.ID
 	if message.AuthorBot {
 		r.ledger.SettleBot(message.ID)
@@ -157,8 +157,8 @@ func (r *reading) takeOne(ctx context.Context, message *contracts.Message) bool 
 	return r.needs.Take(ctx, r.inbound(message), read) == nil
 }
 
-func (r *reading) inbound(message *contracts.Message) contracts.Inbound {
-	return contracts.Inbound{
+func (r *reading) inbound(message *gateway.Message) gateway.Inbound {
+	return gateway.Inbound{
 		Author:       message.AuthorName,
 		AuthorID:     message.AuthorID,
 		Text:         message.Content,

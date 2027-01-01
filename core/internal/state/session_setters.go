@@ -190,11 +190,6 @@ type AccountRecord struct {
 	ResumeToken string
 }
 
-// AccountRecordOf returns the account record of sess.
-func AccountRecordOf(sess Session) AccountRecord {
-	return AccountRecord{Host: sess.Host, Account: sess.Account, ResumeToken: sess.ResumeToken}
-}
-
 func (r AccountRecord) holds(sess *Session) bool {
 	return sess.Host == r.Host && sess.Account == r.Account && sess.ResumeToken == r.ResumeToken
 }

@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 )
 
 const testSecret = "sekret-token-value"
@@ -33,7 +33,7 @@ func TestAgentVoicesSortedWithOwnTokenAndChannelsOfTheGateway(t *testing.T) {
 			t.Fatalf("create %s: %v", name, err)
 		}
 	}
-	if err := store.SetReplyWithChannels("rin", contracts.ReplyInChannels, []Channel{{"chat", "111"}, {"other", "-9"}}); err != nil {
+	if err := store.SetReplyWithChannels("rin", gateway.ReplyInChannels, []Channel{{"chat", "111"}, {"other", "-9"}}); err != nil {
 		t.Fatalf("set reply and channels: %v", err)
 	}
 	voices := dir.AgentVoices("chat")
@@ -43,7 +43,7 @@ func TestAgentVoicesSortedWithOwnTokenAndChannelsOfTheGateway(t *testing.T) {
 	if voices[0].Token.Valid() {
 		t.Fatal("anna has no token in the environment and must speak as the gateway's bot")
 	}
-	if voices[1].Token.Secret() != testSecret || voices[1].Reply != contracts.ReplyInChannels {
+	if voices[1].Token.Secret() != testSecret || voices[1].Reply != gateway.ReplyInChannels {
 		t.Fatalf("rin = %+v; want its token and the channels rule", voices[1])
 	}
 	if got := voices[1].Channels; len(got) != 1 || got[0] != "111" {
@@ -59,18 +59,18 @@ func TestAgentVoicesRereadsRulesAfterItsTTL(t *testing.T) {
 	if _, err := store.Create(CreateSpec{Name: "rin"}); err != nil {
 		t.Fatalf("create: %v", err)
 	}
-	if got := dir.AgentVoices("chat")[0].Reply; got != contracts.ReplyOnMention {
+	if got := dir.AgentVoices("chat")[0].Reply; got != gateway.ReplyOnMention {
 		t.Fatalf("reply = %v; want mention", got)
 	}
-	if err := store.SetReply("rin", contracts.ReplyNever); err != nil {
+	if err := store.SetReply("rin", gateway.ReplyNever); err != nil {
 		t.Fatalf("set reply: %v", err)
 	}
 	*clock = clock.Add(voiceCacheTTL - time.Second)
-	if got := dir.AgentVoices("chat")[0].Reply; got != contracts.ReplyOnMention {
+	if got := dir.AgentVoices("chat")[0].Reply; got != gateway.ReplyOnMention {
 		t.Fatalf("reply within the cache = %v; want the cached mention", got)
 	}
 	*clock = clock.Add(2 * time.Second)
-	if got := dir.AgentVoices("chat")[0].Reply; got != contracts.ReplyNever {
+	if got := dir.AgentVoices("chat")[0].Reply; got != gateway.ReplyNever {
 		t.Fatalf("reply after the TTL = %v; want never", got)
 	}
 }
@@ -106,7 +106,7 @@ func TestUnreadableReplyRuleIsTreatedAsNever(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(a.Home, replyFile), []byte("always\n"), fileMode); err != nil {
 		t.Fatalf("write reply: %v", err)
 	}
-	if got := dir.AgentVoices("chat")[0].Reply; got != contracts.ReplyNever {
+	if got := dir.AgentVoices("chat")[0].Reply; got != gateway.ReplyNever {
 		t.Fatalf("reply = %v; want never for an unknown rule", got)
 	}
 	if !strings.Contains(logs.String(), "treated as never") {
@@ -143,7 +143,7 @@ func TestAgentVoicesConcurrentWithRuleWrites(t *testing.T) {
 
 func writeRulesAndChannels(t *testing.T, store *Store, rounds int) {
 	t.Helper()
-	rules := []contracts.ReplyRule{contracts.ReplyOnMention, contracts.ReplyInChannels, contracts.ReplyNever}
+	rules := []gateway.ReplyRule{gateway.ReplyOnMention, gateway.ReplyInChannels, gateway.ReplyNever}
 	for i := range rounds {
 		if err := store.SetReplyWithChannels("rin", rules[i%len(rules)], []Channel{{"chat", strconv.Itoa(i)}}); err != nil {
 			t.Errorf("set reply and channels: %v", err)
@@ -165,14 +165,14 @@ func TestInvalidateVoicesRereadsBeforeTheTTL(t *testing.T) {
 	if _, err := store.Create(CreateSpec{Name: "rin"}); err != nil {
 		t.Fatalf("create: %v", err)
 	}
-	if got := dir.AgentVoices("chat")[0].Reply; got != contracts.ReplyOnMention {
+	if got := dir.AgentVoices("chat")[0].Reply; got != gateway.ReplyOnMention {
 		t.Fatalf("reply = %v; want mention", got)
 	}
-	if err := store.SetReply("rin", contracts.ReplyNever); err != nil {
+	if err := store.SetReply("rin", gateway.ReplyNever); err != nil {
 		t.Fatalf("set reply: %v", err)
 	}
 	dir.InvalidateVoices()
-	if got := dir.AgentVoices("chat")[0].Reply; got != contracts.ReplyNever {
+	if got := dir.AgentVoices("chat")[0].Reply; got != gateway.ReplyNever {
 		t.Fatalf("reply after invalidation = %v; want never", got)
 	}
 }

@@ -9,18 +9,18 @@ import (
 	"strings"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/memory"
 	"github.com/Herrscherd/herrscher/core/internal/skilllibrary"
 )
 
-func promotable() memory {
+func promotable() memoryVerbs {
 	return holding(
-		contracts.Node{Key: "agents/ana/skills/deploy", Kind: contracts.KindSkill, Title: "Deploy the branch", Body: "step one", Meta: map[string]string{contracts.MetaState: contracts.StateActive}},
-		contracts.Node{Key: "skills/common", Kind: contracts.KindSkill, Title: "Common", Body: "common body"},
-		contracts.Node{Key: "agents/ana/skills/old", Kind: contracts.KindSkill, Title: "Old", Body: "x", Meta: map[string]string{contracts.MetaState: contracts.StateArchived}},
-		contracts.Node{Key: "agents/ana/skills/empty", Kind: contracts.KindSkill, Title: "Empty", Body: "  "},
-		contracts.Node{Key: "skills/bad name", Kind: contracts.KindSkill, Title: "Bad", Body: "body"},
-		contracts.Node{Key: "notes/ana", Kind: contracts.NodeKind("note"), Title: "Note", Body: "a note"},
+		memory.Node{Key: "agents/ana/skills/deploy", Kind: memory.KindSkill, Title: "Deploy the branch", Body: "step one", Meta: map[string]string{memory.MetaState: memory.StateActive}},
+		memory.Node{Key: "skills/common", Kind: memory.KindSkill, Title: "Common", Body: "common body"},
+		memory.Node{Key: "agents/ana/skills/old", Kind: memory.KindSkill, Title: "Old", Body: "x", Meta: map[string]string{memory.MetaState: memory.StateArchived}},
+		memory.Node{Key: "agents/ana/skills/empty", Kind: memory.KindSkill, Title: "Empty", Body: "  "},
+		memory.Node{Key: "skills/bad name", Kind: memory.KindSkill, Title: "Bad", Body: "body"},
+		memory.Node{Key: "notes/ana", Kind: memory.NodeKind("note"), Title: "Note", Body: "a note"},
 	)
 }
 
@@ -54,7 +54,7 @@ func TestPromoteCopiesALearnedSkillAsALearnedSourceAndLeavesTheMemory(t *testing
 	if string(rendered) != want {
 		t.Fatalf("promoted SKILL.md = %q, want %q", rendered, want)
 	}
-	if !maps.EqualFunc(b.memory.nodes, before, func(a, b contracts.Node) bool { return a.Body == b.Body && a.Title == b.Title }) {
+	if !maps.EqualFunc(b.memory.nodes, before, func(a, b memory.Node) bool { return a.Body == b.Body && a.Title == b.Title }) {
 		t.Fatal("promote changed the memory")
 	}
 }

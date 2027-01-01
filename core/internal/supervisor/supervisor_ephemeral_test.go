@@ -29,15 +29,17 @@ func ephemeralSession(name string) Session {
 func daemonCredentialSupervisor(t *testing.T) *Supervisor {
 	t.Helper()
 	s := remoteSupervisor(t)
-	s.SetBridgeEnv([]string{
-		startupsecret.GatewayURLVar + "=https://gateway.example",
-		startupsecret.GatewayTokenVar + "=" + gatewayTokenSecret,
-		startupsecret.AnnounceKeyVar + "=" + announceSecret,
-		"HERRSCHER_CAPABILITIES=sessions",
-		"HERRSCHER_FUTURE_SECRET=" + futureSecret,
-	})
-	s.SetRemoteBridgeEnv([]string{"HERRSCHER_CAPABILITIES"})
-	s.SetSessionToken(func(string) string { return sessionTokenSecret })
+	s.needs.BridgeEnv = func() []string {
+		return []string{
+			startupsecret.GatewayURLVar + "=https://gateway.example",
+			startupsecret.GatewayTokenVar + "=" + gatewayTokenSecret,
+			startupsecret.AnnounceKeyVar + "=" + announceSecret,
+			"HERRSCHER_CAPABILITIES=sessions",
+			"HERRSCHER_FUTURE_SECRET=" + futureSecret,
+		}
+	}
+	s.needs.RemoteEnv = []string{"HERRSCHER_CAPABILITIES"}
+	s.needs.SessionToken = func(string) string { return sessionTokenSecret }
 	return s
 }
 

@@ -12,6 +12,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
+	"github.com/Herrscherd/herrscher/core/agentlaunch"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/health"
 	"github.com/Herrscherd/herrscher/core/internal/devicelink"
@@ -30,7 +31,7 @@ func writeConfig(t *testing.T, body string) string {
 }
 
 func TestTheDaemonStartsBesideIgnoredValuesAndWarnsOnceForEach(t *testing.T) {
-	t.Setenv(EnvContextDelta, "")
+	t.Setenv(agentlaunch.EnvContextDelta, "")
 	var warnings bytes.Buffer
 	options := Options{ConfigPath: writeConfig(t, configWithIgnoredValues), Warnings: &warnings, Language: i18n.English}
 	settings, err := hubSettingsBeforeState(t.Context(), clitext.NewMessages(), options, tailscale.Client{})
@@ -69,8 +70,8 @@ func TestTheDaemonStartsBesideIgnoredValuesAndWarnsOnceForEach(t *testing.T) {
 }
 
 func TestTheDaemonStartsBesideABadSwitchVariableAndWarnsOnce(t *testing.T) {
-	t.Setenv(EnvContextDelta, "sometimes")
-	t.Setenv(EnvStablePrefix, "")
+	t.Setenv(agentlaunch.EnvContextDelta, "sometimes")
+	t.Setenv(agentlaunch.EnvStablePrefix, "")
 	var warnings bytes.Buffer
 	options := Options{ConfigPath: writeConfig(t, `{"contextDelta": {"enabled": true}}`), Warnings: &warnings, Language: i18n.English}
 	settings, err := hubSettingsBeforeState(t.Context(), clitext.NewMessages(), options, tailscale.Client{})
@@ -84,7 +85,7 @@ func TestTheDaemonStartsBesideABadSwitchVariableAndWarnsOnce(t *testing.T) {
 		t.Fatalf("warnings:\n%s\nwant one line naming the variable, the value and off", out)
 	}
 	facts := ignoredConfigFacts(settings.ignored)
-	if len(facts) != 1 || facts[0].Key != EnvContextDelta || facts[0].Fallback != "off" {
+	if len(facts) != 1 || facts[0].Key != agentlaunch.EnvContextDelta || facts[0].Fallback != "off" {
 		t.Fatalf("health facts = %+v, want the variable listed as off", facts)
 	}
 }

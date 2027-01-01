@@ -3,8 +3,7 @@ package agent
 import (
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 )
 
@@ -21,7 +20,7 @@ func TestWorkspaceCarriesTheApprovalHookForABackendThatEnforces(t *testing.T) {
 
 func TestWorkspaceCarriesNoApprovalHookForABackendThatDoesNotEnforce(t *testing.T) {
 	const kind = "mutehook"
-	backendfixture.DeclareUnenforced(&contracts.Default, kind)
+	backendfixture.DeclareUnenforced(&plugin.Default, kind)
 	a := workspaceAgent(t, "PERSONA")
 	a.Backend = kind
 	wt := t.TempDir()

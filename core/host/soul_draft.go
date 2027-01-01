@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/singleturn"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/statedir"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
@@ -46,7 +47,7 @@ func (d soulDrafter) checkDay() error {
 }
 
 func (d soulDrafter) record(ctx context.Context, answer singleturn.Answer) {
-	records, err := usage.OfTurn("", time.Now(), "", answer.Spent, nil)
+	records, err := usage.OfTurn("", time.Now(), "", answer.Spent, nil, nil)
 	if err != nil {
 		d.log.Warn("soul draft usage not fully kept", "err", err)
 	}
@@ -55,7 +56,7 @@ func (d soulDrafter) record(ctx context.Context, answer singleturn.Answer) {
 	}
 	owner := usage.Owner{Vendor: answer.Vendor}
 	owner.Own(records)
-	ledger := usage.Ledger{Dir: usageDir(d.partDir), Now: time.Now, Log: d.log}
+	ledger := usage.Ledger{Dir: statedir.UsageIn(d.partDir), Now: time.Now, Log: d.log}
 	if err := ledger.Append(context.WithoutCancel(ctx), records); err != nil {
 		d.log.Warn("soul draft usage not written", "err", err)
 	}

@@ -1,16 +1,20 @@
 package host
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
+	"github.com/Herrscherd/herrscher/core/agentlaunch"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
-	"github.com/Herrscherd/herrscher/core/internal/connection/launchenv"
 	"github.com/Herrscherd/herrscher/core/internal/connection/relay"
 )
 
@@ -41,44 +45,71 @@ func (u *recordingUpstream) received() []string {
 	return append([]string(nil), u.bearer...)
 }
 
-func registerTokenKind(t *testing.T, upstream string) {
+func registerTokenKind(t *testing.T, upstream string) func() map[string]string {
 	t.Helper()
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
-	contracts.Default = contracts.Registry{}
-	plugin := testBackendPlugin(relayTokenKind)
-	plugin.Declaration = &contracts.BackendDeclaration{
-		Token:    contracts.TokenDeclaration{Env: relayTokenEnv, VaultPrefix: "tokkind-oauth", SetupCommand: []string{relayTokenKind, "setup-token"}},
-		Gateway:  contracts.GatewayEnv{BaseURLEnv: relayBaseURLEnv, Provider: "tokkind-pool", Auth: contracts.GatewayAuthBearer},
-		Upstream: contracts.UpstreamDeclaration{BaseURL: upstream, Auth: contracts.GatewayAuthBearer},
+	var handed map[string]string
+	saved := plugin.Default
+	t.Cleanup(func() { plugin.Default = saved })
+	plugin.Default = plugin.Registry{}
+	declared := testBackendPlugin(relayTokenKind)
+	declared.Declaration = &backend.Declaration{
+		Token:    backend.TokenDeclaration{Env: relayTokenEnv, VaultPrefix: "tokkind-oauth", SetupCommand: []string{relayTokenKind, "setup-token"}},
+		Gateway:  backend.GatewayEnv{BaseURLEnv: relayBaseURLEnv, Provider: "tokkind-pool", Auth: backend.GatewayAuthBearer},
+		Upstream: backend.UpstreamDeclaration{BaseURL: upstream, Auth: backend.GatewayAuthBearer},
 	}
-	contracts.Default.Register(plugin)
-	backendfixture.DeclarePool(&contracts.Default, backendfixture.Provider, contracts.UpstreamDeclaration{BaseURL: "https://api.testpool.example", Auth: contracts.GatewayAuthBearer})
+	declared.Backend = func(_ context.Context, cfg contracts.PluginConfig) (backend.Backend, error) {
+		handed = backend.ParseEnvSetting(cfg.Get("env"))
+		return seedBackend{}, nil
+	}
+	plugin.Default.Register(declared)
+	backendfixture.DeclarePool(&plugin.Default, backendfixture.Provider, backend.UpstreamDeclaration{BaseURL: "https://api.testpool.example", Auth: backend.GatewayAuthBearer})
+	return func() map[string]string { return handed }
+}
+
+func postStatus(t *testing.T, url, token string) int {
+	t.Helper()
+	request, err := http.NewRequestWithContext(t.Context(), http.MethodPost, url, strings.NewReader("{}"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Header.Set("X-Api-Key", token)
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if closeErr := response.Body.Close(); closeErr != nil {
+		t.Fatal(closeErr)
+	}
+	return response.StatusCode
 }
 
 func TestConnectionTokenRouteEndsWhenTheConnectionIsRemoved(t *testing.T) {
 	upstream := &recordingUpstream{}
 	server := httptest.NewServer(upstream)
 	t.Cleanup(server.Close)
-	registerTokenKind(t, server.URL)
+	handed := registerTokenKind(t, server.URL)
 	fx := isolateTokenTest(t)
 	fx.declareWithToken(t, relayConnection)
 	proxy := relayTestProxy(t)
-	leases := &relay.Hub{}
-	leases.Attach(proxy, nil)
-	req := BackendRequest{Connection: relayConnection, AccountRoot: fx.accounts, Keys: proxy, Session: "s1", Person: authz.LocalPersonID, holder: fx.standing()}
-	access, err := req.credentials(clitext.NewMessages()).Session(t.Context(), relayTokenKind, launchenv.Access{})
+	leases := relay.New(proxy, nil)
+	req := agentlaunch.Request{Vendor: relayTokenKind, Connection: relayConnection, AccountRoot: fx.accounts, Keys: proxy, Session: "s1", Person: authz.LocalPersonID, Holder: fx.standing()}
+	engine, err := agentlaunch.Build(t.Context(), clitext.NewMessages(), req)
 	if err != nil {
-		t.Fatalf("Session: %v", err)
+		t.Fatalf("Build: %v", err)
 	}
-	defer access.Release()
+	t.Cleanup(func() {
+		if closeErr := engine.Close(); closeErr != nil {
+			t.Errorf("close the backend: %v", closeErr)
+		}
+	})
+	env := handed()
 
 	reg := connectionTestRegistry(t, fx.store, fx.catalog, leases, nil)
 	if _, err := reg.Dispatch(WithLocalOperator(t.Context()), []string{"connection", "remove", relayConnection}); err != nil {
 		t.Fatalf("connection remove: %v", err)
 	}
 
-	if status := askProxy(t, access.Env[relayBaseURLEnv]+relayAPIPath, access.Env[relayTokenEnv]); status != http.StatusUnauthorized {
+	if status := postStatus(t, env[relayBaseURLEnv]+relayAPIPath, env[relayTokenEnv]); status != http.StatusUnauthorized {
 		t.Fatalf("call after connection remove got %d, want 401", status)
 	}
 	if got := upstream.received(); len(got) != 0 {

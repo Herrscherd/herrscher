@@ -60,48 +60,48 @@ func TestParseAskAcceptsOnlyTheThreeSettings(t *testing.T) {
 }
 
 func TestCutEventIsNotAdmittedOnItsSurfaceOnly(t *testing.T) {
-	policy := Policy{}.With(Turn, "discord", false)
+	policy := Policy{}.With(Turn, "pager", false)
 	turn := contracts.Notice{Code: contracts.CodeTurnInterrupted}
-	if policy.Admits(turn, "discord") {
+	if policy.Admits(turn, "pager") {
 		t.Error("a cut turn event reaches the cut surface")
 	}
 	if !policy.Admits(turn, "chat") {
 		t.Error("a cut turn event does not reach the other surface")
 	}
-	if !policy.Admits(contracts.Notice{Code: contracts.CodeUnexpected}, "discord") {
+	if !policy.Admits(contracts.Notice{Code: contracts.CodeUnexpected}, "pager") {
 		t.Error("a cut turn event cuts the failure event too")
 	}
 }
 
 func TestNoticeWithoutEventAlwaysGoesOut(t *testing.T) {
-	policy := Policy{}.With(Turn, "discord", false).With(Failure, "discord", false)
-	if !policy.Admits(contracts.Notice{Code: contracts.CodeSessionCreated}, "discord") {
+	policy := Policy{}.With(Turn, "pager", false).With(Failure, "pager", false)
+	if !policy.Admits(contracts.Notice{Code: contracts.CodeSessionCreated}, "pager") {
 		t.Error("a notice that belongs to no event is held back")
 	}
 }
 
 func TestZeroPolicyAdmitsEverything(t *testing.T) {
 	var policy Policy
-	if !policy.Admits(contracts.Notice{Code: contracts.CodeApprovalReminder}, "discord") {
+	if !policy.Admits(contracts.Notice{Code: contracts.CodeApprovalReminder}, "pager") {
 		t.Error("the zero policy holds an approval reminder back")
 	}
-	if !policy.AsksOn(Origin{Surface: "discord", Known: true}, "discord") {
+	if !policy.AsksOn(Origin{Surface: "pager", Known: true}, "pager") {
 		t.Error("the zero policy cuts an approval question")
 	}
 }
 
 func TestWithReceivesAgainRemovesTheCut(t *testing.T) {
-	policy := Policy{}.With(Host, "discord", false).With(Host, "discord", true)
+	policy := Policy{}.With(Host, "pager", false).With(Host, "pager", true)
 	if len(policy.Off) != 0 {
 		t.Errorf("Off = %v, want empty after the surface receives again", policy.Off)
 	}
-	if (Policy{}).With(Host, "discord", false).AdmitsEvent(Host, "discord") {
+	if (Policy{}).With(Host, "pager", false).AdmitsEvent(Host, "pager") {
 		t.Error("a cut event is admitted")
 	}
 }
 
 func TestWithDoesNotChangeTheReceiver(t *testing.T) {
-	base := Policy{}.With(Quota, "discord", false)
+	base := Policy{}.With(Quota, "pager", false)
 	_ = base.With(Quota, "chat", false)
 	if slices.Contains(base.Off[Quota], "chat") {
 		t.Error("With changed the policy it was called on")
@@ -109,8 +109,8 @@ func TestWithDoesNotChangeTheReceiver(t *testing.T) {
 }
 
 func TestReachingKeepsTheSurfacesThatReceive(t *testing.T) {
-	policy := Policy{}.With(Skill, "discord", false)
-	got := policy.Reaching(Skill, []string{"discord", "chat"})
+	policy := Policy{}.With(Skill, "pager", false)
+	got := policy.Reaching(Skill, []string{"pager", "chat"})
 	if !slices.Equal(got, []string{"chat"}) {
 		t.Errorf("Reaching = %v, want [chat]", got)
 	}
@@ -121,15 +121,15 @@ func TestReachingKeepsTheSurfacesThatReceive(t *testing.T) {
 
 func TestEverywhereAsksEverySurface(t *testing.T) {
 	policy := Policy{Ask: AskEverywhere}
-	if !policy.AsksOn(Origin{Surface: "discord", Known: true}, "chat") {
+	if !policy.AsksOn(Origin{Surface: "pager", Known: true}, "chat") {
 		t.Error("everywhere does not ask the other surface")
 	}
 }
 
 func TestActiveAsksOnlyTheOriginSurface(t *testing.T) {
 	policy := Policy{Ask: AskActive}
-	origin := Origin{Surface: "discord", Known: true}
-	if !policy.AsksOn(origin, "discord") {
+	origin := Origin{Surface: "pager", Known: true}
+	if !policy.AsksOn(origin, "pager") {
 		t.Error("active does not ask the surface the message came from")
 	}
 	if policy.AsksOn(origin, "chat") {
@@ -146,7 +146,7 @@ func TestActiveWithUnknownOriginAsksEverywhere(t *testing.T) {
 
 func TestAppAsksNoSurface(t *testing.T) {
 	policy := Policy{Ask: AskApp}
-	if policy.AsksOn(Origin{Surface: "discord", Known: true}, "discord") {
+	if policy.AsksOn(Origin{Surface: "pager", Known: true}, "pager") {
 		t.Error("app asks a gateway")
 	}
 	if policy.AsksOn(Origin{}, "chat") {

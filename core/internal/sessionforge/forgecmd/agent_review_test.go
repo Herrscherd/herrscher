@@ -8,16 +8,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
-	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
-
-	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	contractsforge "github.com/Herrscherd/herrscher-contracts/forge"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
+	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
+	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
+	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -28,10 +28,10 @@ type reviewDelegate struct {
 	err      error
 	seedErr  error
 	onRecord func()
-	requests []contracts.DelegateRequest
+	requests []gateway.DelegateRequest
 }
 
-func (d *reviewDelegate) delegate(_ context.Context, req contracts.DelegateRequest, beforeSeed func(string) error) (string, error) {
+func (d *reviewDelegate) delegate(_ context.Context, req gateway.DelegateRequest, beforeSeed func(string) error) (string, error) {
 	d.requests = append(d.requests, req)
 	if d.err != nil {
 		return "", d.err
@@ -48,7 +48,7 @@ func (d *reviewDelegate) delegate(_ context.Context, req contracts.DelegateReque
 	return d.reviewer, nil
 }
 
-type delegation = func(context.Context, contracts.DelegateRequest, func(string) error) (string, error)
+type delegation = func(context.Context, gateway.DelegateRequest, func(string) error) (string, error)
 
 type gatedDelegate struct {
 	reviewer string
@@ -57,7 +57,7 @@ type gatedDelegate struct {
 	calls    atomic.Int32
 }
 
-func (d *gatedDelegate) delegate(_ context.Context, _ contracts.DelegateRequest, beforeSeed func(string) error) (string, error) {
+func (d *gatedDelegate) delegate(_ context.Context, _ gateway.DelegateRequest, beforeSeed func(string) error) (string, error) {
 	d.calls.Add(1)
 	d.entered <- struct{}{}
 	<-d.release
@@ -67,11 +67,12 @@ func (d *gatedDelegate) delegate(_ context.Context, _ contracts.DelegateRequest,
 	return d.reviewer, nil
 }
 
-func delegatingRegistry(t *testing.T, st *state.State, client contracts.Forge, start delegation) *cli.Registry {
+func delegatingRegistry(t *testing.T, st *state.State, client contractsforge.Forge, start delegation) *cli.Registry {
 	t.Helper()
-	needs := sessionforgetest.Needs(st, client)
+	sessionforgetest.RegisterForgeHost(t)
+	needs := commandNeeds(sessionforgetest.Needs(st, client))
 	needs.Delegate = start
-	return deskRegistry(t, needs)
+	return mounted(t, needs)
 }
 
 func askReview(t *testing.T, reg *cli.Registry, agent string) error {

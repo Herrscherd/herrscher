@@ -26,7 +26,7 @@ func languageStore(t *testing.T, sessions ...state.Session) *state.State {
 
 func TestBuilderRepliesFollowTheTargetSessionLanguage(t *testing.T) {
 	st := languageStore(t, state.Session{Person: authz.LocalPersonID, Name: "fr-s", Language: "fr"})
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessions := idleTable()
 	reg := approveOver(t, st, testApprovals(t), sessions, accessOver(t, st, sessions))
 	got, err := dispatchText(t.Context(), reg, []string{"approve", "mode", "fr-s", "bypass"})
 	if err != nil {

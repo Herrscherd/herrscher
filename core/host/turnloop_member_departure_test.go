@@ -6,12 +6,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/connectionview"
 )
 
 const (
@@ -51,7 +53,7 @@ func TestASessionOnAnOrgConnectionFinishesItsTurnThenStopsWhenThePersonLeaves(t 
 		name:        choiceSession,
 		link:        agent.link(),
 		publish:     tap.record,
-		keepsAccess: sessionKeepsAccess(st, choiceSession),
+		keepsAccess: connectionview.KeepsAccess(st, choiceSession),
 	})
 	stop := startDriver(t.Context(), t, d)
 
@@ -61,7 +63,7 @@ func TestASessionOnAnOrgConnectionFinishesItsTurnThenStopsWhenThePersonLeaves(t 
 		t.Fatal(err)
 	}
 	mustPush(t, d.Backlog, inputFrame("second"))
-	agent.says <- contracts.Event{T: eventwire.EventReply, Text: "fini", Done: true}
+	agent.says <- contracts.Event{Body: contracts.ReplyEvent{Text: "fini"}}
 	awaitSignal(t, pollEvery(t, time.Millisecond), "the message sent after the departure is refused", func() bool {
 		return hasAbandonedEvent(tap.snapshot(), "second")
 	})
@@ -71,7 +73,9 @@ func TestASessionOnAnOrgConnectionFinishesItsTurnThenStopsWhenThePersonLeaves(t 
 		t.Fatalf("the agent heard %d events after the person left the organisation that owns the connection", heard)
 	}
 	tapped := tap.snapshot()
-	if !slices.ContainsFunc(tapped, func(event contracts.Event) bool { return event.T == eventwire.EventReply && event.Text == "fini" }) {
+	if !slices.ContainsFunc(tapped, func(event contracts.Event) bool {
+		return event.Body.Type() == contracts.EventReply && eventview.Of(event).Text == "fini"
+	}) {
 		t.Fatalf("the turn open at the departure did not reach its reply: %+v", tapped)
 	}
 	if !hasStoppedStatus(tapped, choiceSession) {
@@ -81,7 +85,7 @@ func TestASessionOnAnOrgConnectionFinishesItsTurnThenStopsWhenThePersonLeaves(t 
 
 func hasStoppedStatus(events []contracts.Event, session string) bool {
 	for index := range events {
-		if events[index].T == eventwire.EventStatus && strings.Contains(events[index].Text, session) {
+		if events[index].Body.Type() == contracts.EventStatus && strings.Contains(eventview.Of(events[index]).Text, session) {
 			return true
 		}
 	}

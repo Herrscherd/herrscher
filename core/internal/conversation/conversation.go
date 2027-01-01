@@ -16,7 +16,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -64,7 +64,7 @@ type Store struct {
 type writeFunc func(path string, src io.Reader, perm os.FileMode) error
 
 type transcripts struct {
-	format contracts.ConversationFormat
+	format backend.ConversationFormat
 	dir    string
 	write  writeFunc
 }

@@ -9,6 +9,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/localized"
+	"github.com/Herrscherd/herrscher/core/timeline"
 )
 
 // ErrHeld says a notice was not sent because the quiet hours hold it.
@@ -52,7 +53,8 @@ func (g Gate) Holds(notice contracts.Notice, agreement bool) bool {
 
 // HoldsEvent says whether the notice an event carries waits.
 func (g Gate) HoldsEvent(event contracts.Event) bool {
-	return event.Notice != nil && g.Holds(*event.Notice, false)
+	notice, carried := timeline.NoticeOf(event.Body)
+	return carried && g.Holds(notice, false)
 }
 
 // Arm runs release at the end of the quiet hours.

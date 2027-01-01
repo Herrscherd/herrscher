@@ -8,6 +8,8 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -16,18 +18,18 @@ import (
 )
 
 func (c *Commands) proposable() bool {
-	return slices.ContainsFunc(c.connector().Operations(), func(spec contracts.OperationSpec) bool { return spec.Proposable })
+	return slices.ContainsFunc(c.connector().Operations(), func(spec connector.OperationSpec) bool { return spec.Proposable })
 }
 
-func (c *Commands) proposedOperation(path []string) (contracts.OperationSpec, bool) {
+func (c *Commands) proposedOperation(path []string) (connector.OperationSpec, bool) {
 	if len(path) != commandWords || !strings.HasPrefix(path[1], proposePrefix) {
-		return contracts.OperationSpec{}, false
+		return connector.OperationSpec{}, false
 	}
 	spec, ok := c.connector().Operation(strings.TrimPrefix(path[1], proposePrefix))
 	return spec, ok && spec.Proposable
 }
 
-func (c *Commands) propose(ctx context.Context, spec contracts.OperationSpec, input contracts.Input) (contracts.Result, error) {
+func (c *Commands) propose(ctx context.Context, spec connector.OperationSpec, input command.Input) (contracts.Result, error) {
 	request, err := c.request(spec, input)
 	if err != nil {
 		return contracts.Result{}, err
@@ -46,13 +48,13 @@ func (c *Commands) propose(ctx context.Context, spec contracts.OperationSpec, in
 	return contracts.DataResult(c.text(ctx, clitext.HostConnectorProposed, clitext.Params{clitext.ParamID: item.ID, clitext.ParamInstance: request.Target})), nil
 }
 
-func (c *Commands) keep(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c *Commands) keep(ctx context.Context, input command.Input) (contracts.Result, error) {
 	identifier, err := c.proposalID(input)
 	if err != nil {
 		return contracts.Result{}, err
 	}
 	var result contracts.Result
-	err = c.needs.Service.Decide(identifier, func(spec contracts.OperationSpec, request connectors.Request) error {
+	err = c.needs.Service.Decide(identifier, func(spec connector.OperationSpec, request connectors.Request) error {
 		caller, callerErr := c.caller(ctx)
 		if callerErr != nil {
 			return callerErr
@@ -67,7 +69,7 @@ func (c *Commands) keep(ctx context.Context, input contracts.Input) (contracts.R
 	return result, nil
 }
 
-func (c *Commands) ignore(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c *Commands) ignore(ctx context.Context, input command.Input) (contracts.Result, error) {
 	identifier, err := c.proposalID(input)
 	if err != nil {
 		return contracts.Result{}, err
@@ -78,7 +80,7 @@ func (c *Commands) ignore(ctx context.Context, input contracts.Input) (contracts
 	return contracts.DataResult(c.text(ctx, clitext.HostConnectorIgnored, clitext.Params{clitext.ParamID: identifier})), nil
 }
 
-func (c *Commands) proposalID(input contracts.Input) (string, error) {
+func (c *Commands) proposalID(input command.Input) (string, error) {
 	rest := input.Rest
 	identifier, flagged := input.Lookup(paramProposal)
 	if !flagged && len(rest) > 0 {
@@ -94,7 +96,7 @@ func (c *Commands) proposalID(input contracts.Input) (string, error) {
 	return identifier, nil
 }
 
-func (c *Commands) listProposals(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
+func (c *Commands) listProposals(ctx context.Context, _ command.Input) (contracts.Result, error) {
 	items, err := c.needs.Service.Proposals()
 	if err != nil {
 		return contracts.Result{}, err

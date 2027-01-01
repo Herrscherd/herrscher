@@ -11,13 +11,14 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/conversation"
+	"github.com/Herrscherd/herrscher/core/internal/session/turn"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -58,13 +59,13 @@ func newCheckpointFixture(t *testing.T) *checkpointFixture {
 		repo:     repo,
 		talks:    conversation.Store{Backend: backendfixture.Kind, Home: home},
 		st:       st,
-		sessions: newSessionTable(messages, nil, nil),
+		sessions: newSessionTable(tableNeeds{messages: messages}),
 		reg:      cli.NewRegistry(messages),
 		warnings: &bytes.Buffer{},
 	}
 	f.addSession("alpha", repo)
-	f.hub = &hub{st: st, checkpoints: newRewindDesk(st, f.sessions, nil), persists: newPersistWrites(), messages: messages, warnings: f.warnings}
-	commands, err := sessionRepoCommands(messages, fixedLanguage(i18n.English), st, "", f.sessions, nil)
+	f.hub = testHub(t, hubNeeds{store: st, sessions: f.sessions, warnings: f.warnings})
+	commands, err := sessionRepoCommands(messages, fixedLanguage(i18n.English), st, newRewindDesk(st, f.sessions, nil, f), newBackstage(st, "", nil))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,7 +104,7 @@ func (f *checkpointFixture) takeAlpha(text string) {
 	if !ok {
 		f.t.Fatal("no session alpha to take a checkpoint of")
 	}
-	f.hub.takeCheckpoint(f.t.Context(), sess, newTurnID(), text)
+	f.hub.records.takeCheckpoint(f.t.Context(), sess, turn.NewID(), text)
 	if f.warnings.Len() > 0 {
 		f.t.Fatalf("taking a checkpoint of alpha warned: %s", f.warnings)
 	}
@@ -111,7 +112,7 @@ func (f *checkpointFixture) takeAlpha(text string) {
 
 func (f *checkpointFixture) run(args ...string) (string, error) {
 	f.t.Helper()
-	return dispatchText(withLauncher(f.t.Context(), f), f.reg, append([]string{nsSession}, args...))
+	return dispatchText(f.t.Context(), f.reg, append([]string{nsSession}, args...))
 }
 
 type listedCheckpoint struct {
@@ -177,7 +178,7 @@ func (f *checkpointFixture) requireRelaunched(name, dir string, messages int) {
 	}
 }
 
-func (f *checkpointFixture) CreateCoordinated(ctx context.Context, spec contracts.CreateSession, _, _ string) (contracts.Result, error) {
+func (f *checkpointFixture) CreateCoordinated(ctx context.Context, spec gateway.CreateSession, _, _ string) (contracts.Result, error) {
 	worktree := filepath.Join(f.t.TempDir(), spec.Name)
 	gitIn(ctx, f.t, f.repo, "worktree", "add", "-q", worktree, "-b", spec.Name, spec.Base)
 	f.addSession(spec.Name, worktree)

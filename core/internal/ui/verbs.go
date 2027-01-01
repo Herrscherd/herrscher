@@ -4,9 +4,11 @@ import (
 	"slices"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
-func verbsOf(leaves []contracts.Facts, hostedConnectors []string, plugins []contracts.Plugin) []contracts.UIVerb {
+func verbsOf(leaves []command.Facts, hostedConnectors []string, plugins []plugin.Plugin) []contracts.UIVerb {
 	verbs := make([]contracts.UIVerb, 0, len(leaves))
 	for index := range leaves {
 		verbs = append(verbs, contracts.UIVerb{
@@ -19,16 +21,16 @@ func verbsOf(leaves []contracts.Facts, hostedConnectors []string, plugins []cont
 	return verbs
 }
 
-func ownerOf(leaf *contracts.Facts, hostedConnectors []string, plugins []contracts.Plugin) string {
+func ownerOf(leaf *command.Facts, hostedConnectors []string, plugins []plugin.Plugin) string {
 	family := leaf.Path[0]
 	hosted := slices.Contains(hostedConnectors, family)
 	for index := range plugins {
-		plugin := &plugins[index]
-		if hosted && plugin.Connector != nil && plugin.Connector.Family() == family {
-			return plugin.Manifest.Kind
+		declared := &plugins[index]
+		if hosted && declared.Connector != nil && declared.Connector.Family() == family {
+			return declared.Manifest.Kind
 		}
-		if leaf.Contributed && plugin.Manifest.Kind == family {
-			return plugin.Manifest.Kind
+		if leaf.Contributed && declared.Manifest.Kind == family {
+			return declared.Manifest.Kind
 		}
 	}
 	return ""

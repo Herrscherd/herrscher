@@ -6,6 +6,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
@@ -14,7 +15,7 @@ import (
 )
 
 func TestApprovalPickRefusesAnExpiredApproval(t *testing.T) {
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessionTab := idleTable()
 	var elapsed time.Duration
 	approvalTab := testApprovals(t, servedTo(sessionTab), func(needs *approvaldesk.Needs) {
 		needs.Now = func() time.Time { return time.Now().Add(elapsed) }
@@ -26,13 +27,13 @@ func TestApprovalPickRefusesAnExpiredApproval(t *testing.T) {
 	value := approvalview.Pick(p.id, approvaldesk.Once)
 
 	cmd := sessionLeafFor(verbPick, sessionPickLeaf(testSessionLeafNames(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, approvalTab, sessionTab))
-	_, err := cmd.Run(context.Background(), contracts.Input{Args: map[string]string{paramName: "alpha", "value": value}})
+	_, err := cmd.Run(context.Background(), command.Input{Args: map[string]string{paramName: "alpha", "value": value}})
 	if noticeCode(err) != contracts.CodeRequestNotWaiting {
 		t.Fatalf("sessionPickVerb err = %v, want a CodeRequestNotWaiting refusal", err)
 	}
 	assertSettlement(t, p, false)
 
-	h := &hub{approvals: approvalTab, sessions: sessionTab}
+	h := testHub(t, hubNeeds{approvals: approvalTab, sessions: sessionTab})
 	if h.Pick("alpha", value) {
 		t.Fatal("hub.Pick accepted an approval past its deadline")
 	}
@@ -43,19 +44,19 @@ func TestApprovalPickRefusesAnExpiredApproval(t *testing.T) {
 }
 
 func TestApprovalPickRefusesAnUnknownApproval(t *testing.T) {
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessionTab := idleTable()
 	approvalTab := testApprovals(t, servedTo(sessionTab))
 	alpha := testDriver(driverNeeds{name: "alpha", queueCapacity: 1, enqueueTimeout: time.Second})
 	sessionTab.register(alpha)
 	value := approvalview.Pick("unknown-approval", approvaldesk.Once)
 
 	cmd := sessionLeafFor(verbPick, sessionPickLeaf(testSessionLeafNames(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, approvalTab, sessionTab))
-	_, err := cmd.Run(context.Background(), contracts.Input{Args: map[string]string{paramName: "alpha", "value": value}})
+	_, err := cmd.Run(context.Background(), command.Input{Args: map[string]string{paramName: "alpha", "value": value}})
 	if noticeCode(err) != contracts.CodeRequestNotWaiting {
 		t.Fatalf("sessionPickVerb err = %v, want a CodeRequestNotWaiting refusal", err)
 	}
 
-	h := &hub{approvals: approvalTab, sessions: sessionTab}
+	h := testHub(t, hubNeeds{approvals: approvalTab, sessions: sessionTab})
 	if h.Pick("alpha", value) {
 		t.Fatal("hub.Pick accepted an unknown approval")
 	}

@@ -4,14 +4,15 @@ import (
 	"context"
 	"path/filepath"
 	"testing"
-	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/sessionstore"
 )
 
 func TestArchivingThroughDispatchRevokesTheSessionsTokens(t *testing.T) {
@@ -35,45 +36,42 @@ func dispatchRevokesTheDoomedSession(t *testing.T, verb string, remove func(*sta
 			t.Fatal(err)
 		}
 	}
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
-	doomedToken := sessionTab.issueToken("doomed")
-	keptToken := sessionTab.issueToken("kept")
+	sessionTab := idleTable()
+	doomedToken := sessionTab.tokens.Issue("doomed")
+	keptToken := sessionTab.tokens.Issue("kept")
 	seedCtx, endSeed := context.WithCancel(t.Context())
 	t.Cleanup(endSeed)
-	doomedSeedToken := sessionTab.seedToken(seedCtx, "doomed", liveSessionAllowed(st))
-	keptSeedToken := sessionTab.seedToken(seedCtx, "kept", liveSessionAllowed(st))
+	doomedSeedToken := sessionTab.tokens.Lend(seedCtx, "doomed", sessionstore.Open(st))
+	keptSeedToken := sessionTab.tokens.Lend(seedCtx, "kept", sessionstore.Open(st))
 
 	reg := cli.NewRegistry(clitext.NewMessages())
-	command := contracts.Leaf(mustName(t, verb), contracts.EffectWrite, func(context.Context, contracts.Input) (contracts.Result, error) {
+	leaf := command.Leaf(mustName(t, verb), contracts.EffectWrite, func(context.Context, command.Input) (contracts.Result, error) {
 		return contracts.Result{}, remove(st)
 	}).Help(clitext.CmdParamHealthDeep)
-	mountTestFamily(t, reg, "session", command)
-	h := newHub(st, nil, nil, t.TempDir(), reg, nil, testApprovals(t), sessionTab, config.PluginWritesAllow)
-	h.runtime = isolatedRuntimeDir(t)
-	h.startBridge = func(state.Session, time.Duration) error { return nil }
-	h.stopBridge = func(string) error { return nil }
-	t.Cleanup(h.stopLive)
+	mountTestFamily(t, reg, "session", leaf)
+	h := newHub(hubNeeds{store: st, bridges: &stubBridges{}, partDir: t.TempDir(), reg: reg, approvals: testApprovals(t), sessions: sessionTab, writes: config.PluginWritesAllow, runtime: isolatedRuntimeDir(t)})
+	t.Cleanup(h.presence.StopLive)
 
-	if !sessionTab.tokenMatches("doomed", doomedToken) {
+	if !sessionTab.tokens.Matches("doomed", doomedToken) {
 		t.Fatal("the session token is refused before the session is removed, the check below would prove nothing")
 	}
-	if !sessionTab.tokenMatches("doomed", doomedSeedToken) {
+	if !sessionTab.tokens.Matches("doomed", doomedSeedToken) {
 		t.Fatal("the seed token is refused before the session is removed, the check below would prove nothing")
 	}
 	if _, err := h.Dispatch(WithLocalOperator(t.Context()), []string{"session", verb}); err != nil {
 		t.Fatalf("session %s: %v", verb, err)
 	}
 
-	if sessionTab.tokenMatches("doomed", doomedToken) {
+	if sessionTab.tokens.Matches("doomed", doomedToken) {
 		t.Fatalf("session %s left the token of the session answering approvals", verb)
 	}
-	if sessionTab.tokenMatches("doomed", doomedSeedToken) {
+	if sessionTab.tokens.Matches("doomed", doomedSeedToken) {
 		t.Fatalf("session %s left a live one-shot seed token answering approvals", verb)
 	}
-	if !sessionTab.tokenMatches("kept", keptToken) {
+	if !sessionTab.tokens.Matches("kept", keptToken) {
 		t.Fatalf("session %s revoked the token of a session still present", verb)
 	}
-	if !sessionTab.tokenMatches("kept", keptSeedToken) {
+	if !sessionTab.tokens.Matches("kept", keptSeedToken) {
 		t.Fatalf("session %s revoked the seed token of a session still present", verb)
 	}
 }

@@ -10,9 +10,9 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/platformtext"
 )
@@ -72,12 +72,14 @@ func writeTopUsage(out io.Writer, messages *clitext.Messages, lang i18n.Language
 			row("session  <create|close|list|who>", clitext.UsageSessionVerbs),
 			row("attach   <session>", clitext.UsageAttach),
 			row("agent    <create|list|show|set-soul|set-reply>", clitext.UsageAgentVerbs),
+			row("bot      <list|set>", clitext.UsageBotVerbs),
 			row("soul     <shared|set-shared>", clitext.UsageSoulVerbs),
 			row("person   <add|link|list>", clitext.UsagePersonVerbs),
 			row("project  <create|list|show|…>", clitext.UsageProjectVerbs),
 			row("schedule <add|list|run|…>", clitext.UsageScheduleVerbs),
 			row("queue    <list|drop|edit>", clitext.UsageQueueVerbs),
-			row("notice   <list>", clitext.UsageNoticeVerbs),
+			row("notice   <list|routes|route>", clitext.UsageNoticeVerbs),
+			row("gateway  <list|defaults>", clitext.UsageGatewayVerbs),
 			row("worktree <list|branches|attach|prune-merged>", clitext.UsageWorktreeVerbs),
 			row("forge    <issues|pulls>", clitext.UsageForgeVerbs),
 			row("skill    list", clitext.UsageSkillVerbs),
@@ -157,23 +159,23 @@ func writeTopUsage(out io.Writer, messages *clitext.Messages, lang i18n.Language
 }
 
 func pluginFamilyRows(row func(string, clitext.Key, ...clitext.Params) string) []string {
-	plugins := contracts.Default.Connectors()
-	connectors := make([]*contracts.Connector, 0, len(plugins))
+	plugins := plugin.Default.Connectors()
+	connectors := make([]*connector.Connector, 0, len(plugins))
 	for index := range plugins {
 		connectors = append(connectors, plugins[index].Connector)
 	}
-	slices.SortFunc(connectors, func(a, b *contracts.Connector) int { return strings.Compare(a.Family(), b.Family()) })
+	slices.SortFunc(connectors, func(a, b *connector.Connector) int { return strings.Compare(a.Family(), b.Family()) })
 	rows := make([]string, 0, len(connectors))
-	for _, connector := range connectors {
-		rows = append(rows, row(pluginCommandSummary(connector), clitext.UsageConnectorFamily))
+	for _, conn := range connectors {
+		rows = append(rows, row(pluginCommandSummary(conn), clitext.UsageConnectorFamily))
 	}
 	return rows
 }
 
-func pluginCommandSummary(connector *contracts.Connector) string {
-	operations := connector.Operations()
+func pluginCommandSummary(conn *connector.Connector) string {
+	operations := conn.Operations()
 	if len(operations) == 0 {
-		return connector.Family()
+		return conn.Family()
 	}
 	names := []string{}
 	for index, operation := range operations {
@@ -183,5 +185,5 @@ func pluginCommandSummary(connector *contracts.Connector) string {
 		}
 		names = append(names, operation.Name)
 	}
-	return connector.Family() + " <" + clitext.Pipes(names) + ">"
+	return conn.Family() + " <" + clitext.Pipes(names) + ">"
 }

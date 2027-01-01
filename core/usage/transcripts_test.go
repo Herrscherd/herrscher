@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 func totals(view TranscriptView) (int64, int64) {
@@ -28,10 +28,10 @@ func totals(view TranscriptView) (int64, int64) {
 func TestTallyAddsTheEventsOfOneHourSessionAndModel(t *testing.T) {
 	tallies := newTally(fakeKind, "pro", nil)
 	at := time.Date(2026, 11, 8, 10, 5, 0, 0, time.UTC)
-	tallies.add(contracts.TokenEvent{At: at, Session: "s", Model: "m", In: 1})
-	tallies.add(contracts.TokenEvent{At: at.Add(20 * time.Minute), Session: "s", Model: "m", Out: 2})
-	tallies.add(contracts.TokenEvent{At: at, Session: "s", Model: "m"})
-	tallies.add(contracts.TokenEvent{At: at.Add(time.Hour), Session: "s", Model: "m", In: 4})
+	tallies.add(backend.TokenEvent{At: at, Session: "s", Model: "m", In: 1})
+	tallies.add(backend.TokenEvent{At: at.Add(20 * time.Minute), Session: "s", Model: "m", Out: 2})
+	tallies.add(backend.TokenEvent{At: at, Session: "s", Model: "m"})
+	tallies.add(backend.TokenEvent{At: at.Add(time.Hour), Session: "s", Model: "m", In: 4})
 	if len(tallies.records) != 2 || tallies.records[0].In != 1 || tallies.records[0].Out != 2 || tallies.records[0].Account != "pro" {
 		t.Fatalf("records = %+v", tallies.records)
 	}
@@ -40,9 +40,9 @@ func TestTallyAddsTheEventsOfOneHourSessionAndModel(t *testing.T) {
 func TestTallyKeepsTheRequestsPastALongContextApart(t *testing.T) {
 	tallies := newTally(fakeKind, "pro", nil)
 	at := time.Date(2026, 11, 8, 10, 5, 0, 0, time.UTC)
-	tallies.add(contracts.TokenEvent{At: at, Session: "s", Model: "m", In: 10, CacheRead: 150_000})
-	tallies.add(contracts.TokenEvent{At: at, Session: "s", Model: "m", In: 10, CacheRead: 210_000})
-	tallies.add(contracts.TokenEvent{At: at, Session: "s", Model: "m", In: 10, CacheRead: 199_990})
+	tallies.add(backend.TokenEvent{At: at, Session: "s", Model: "m", In: 10, CacheRead: 150_000})
+	tallies.add(backend.TokenEvent{At: at, Session: "s", Model: "m", In: 10, CacheRead: 210_000})
+	tallies.add(backend.TokenEvent{At: at, Session: "s", Model: "m", In: 10, CacheRead: 199_990})
 	if len(tallies.records) != 2 || tallies.records[0].LongTier != 128_000 || tallies.records[1].LongTier != 200_000 {
 		t.Fatalf("records = %+v", tallies.records)
 	}
@@ -280,7 +280,7 @@ func TestTranscriptIndexRefusesACorruptStateWithATypedError(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, readErr := index.readFile(context.Background(), opened, "a"+fileExt, filepath.Join(resolved, "a"+fileExt), file)
-	if !errors.Is(readErr, contracts.ErrTranscriptState) {
+	if !errors.Is(readErr, backend.ErrTranscriptState) {
 		t.Fatalf("readFile = %v, want a typed transcript state error", readErr)
 	}
 	var warnings bytes.Buffer
@@ -291,7 +291,7 @@ func TestTranscriptIndexRefusesACorruptStateWithATypedError(t *testing.T) {
 	if view := index.View(written.Add(-24 * time.Hour)); view.Unreadable != 1 {
 		t.Fatalf("unreadable = %d, want the corrupt transcript reported", view.Unreadable)
 	}
-	if !strings.Contains(warnings.String(), "level=WARN") || !strings.Contains(warnings.String(), contracts.ErrTranscriptState.Error()) {
+	if !strings.Contains(warnings.String(), "level=WARN") || !strings.Contains(warnings.String(), backend.ErrTranscriptState.Error()) {
 		t.Fatalf("warnings = %q, want the typed transcript state error logged", warnings.String())
 	}
 }

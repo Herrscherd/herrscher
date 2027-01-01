@@ -14,20 +14,21 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
 var errVendorDown = errors.New("vendor down")
 
-func discoveringPlugins(discover contracts.ModelDiscoverer) []contracts.Plugin {
-	return []contracts.Plugin{{
+func discoveringPlugins(discover plugin.ModelDiscoverer) []plugin.Plugin {
+	return []plugin.Plugin{{
 		Manifest: contracts.Manifest{Kind: "alpha", Category: contracts.CategoryBackend},
 		Discover: discover,
 	}}
 }
 
-func liveAnswer(models ...contracts.ModelSpec) contracts.ModelDiscoverer {
-	return func(context.Context, contracts.DiscoveryAccess) ([]contracts.ModelSpec, error) {
+func liveAnswer(models ...contracts.ModelSpec) plugin.ModelDiscoverer {
+	return func(context.Context, plugin.DiscoveryAccess) ([]contracts.ModelSpec, error) {
 		return models, nil
 	}
 }
@@ -68,7 +69,7 @@ func TestPersistedModelGoneAtResumeIsNotFound(t *testing.T) {
 
 func TestFreshCacheIsNotRefreshedWithoutForce(t *testing.T) {
 	called := false
-	plugins := discoveringPlugins(func(context.Context, contracts.DiscoveryAccess) ([]contracts.ModelSpec, error) {
+	plugins := discoveringPlugins(func(context.Context, plugin.DiscoveryAccess) ([]contracts.ModelSpec, error) {
 		called = true
 		return nil, nil
 	})
@@ -102,7 +103,7 @@ func TestExpiredCacheIsRefreshed(t *testing.T) {
 }
 
 func TestFailedDiscoveryKeepsLastKnownList(t *testing.T) {
-	plugins := discoveringPlugins(func(context.Context, contracts.DiscoveryAccess) ([]contracts.ModelSpec, error) {
+	plugins := discoveringPlugins(func(context.Context, plugin.DiscoveryAccess) ([]contracts.ModelSpec, error) {
 		return nil, errVendorDown
 	})
 	settings := discoverySettings{ttl: time.Hour, timeout: time.Second}
@@ -119,7 +120,7 @@ func TestFailedDiscoveryKeepsLastKnownList(t *testing.T) {
 func TestSilentVendorDoesNotBlockPastItsDeadline(t *testing.T) {
 	release := make(chan struct{})
 	t.Cleanup(func() { close(release) })
-	plugins := discoveringPlugins(func(context.Context, contracts.DiscoveryAccess) ([]contracts.ModelSpec, error) {
+	plugins := discoveringPlugins(func(context.Context, plugin.DiscoveryAccess) ([]contracts.ModelSpec, error) {
 		<-release
 		return nil, nil
 	})
@@ -242,7 +243,7 @@ func TestFutureFetchedAtIsStale(t *testing.T) {
 
 func TestGatewayOnlyNeverCallsNativeDiscovery(t *testing.T) {
 	called := false
-	plugins := discoveringPlugins(func(context.Context, contracts.DiscoveryAccess) ([]contracts.ModelSpec, error) {
+	plugins := discoveringPlugins(func(context.Context, plugin.DiscoveryAccess) ([]contracts.ModelSpec, error) {
 		called = true
 		return nil, nil
 	})
@@ -319,7 +320,7 @@ func catalogIDs(models *Discovery) map[string]bool {
 
 func TestDiscoveryAccessCarriesTheHostRoutePolicy(t *testing.T) {
 	var seen contracts.RoutePolicy
-	plugins := discoveringPlugins(func(_ context.Context, access contracts.DiscoveryAccess) ([]contracts.ModelSpec, error) {
+	plugins := discoveringPlugins(func(_ context.Context, access plugin.DiscoveryAccess) ([]contracts.ModelSpec, error) {
 		seen = access.Policy
 		return nil, nil
 	})
@@ -332,7 +333,7 @@ func TestDiscoveryAccessCarriesTheHostRoutePolicy(t *testing.T) {
 
 func TestGatewayOnlyDiscoversThroughTheGatewayWhenCredentialsExist(t *testing.T) {
 	var viaGateway string
-	plugins := discoveringPlugins(func(_ context.Context, access contracts.DiscoveryAccess) ([]contracts.ModelSpec, error) {
+	plugins := discoveringPlugins(func(_ context.Context, access plugin.DiscoveryAccess) ([]contracts.ModelSpec, error) {
 		viaGateway = access.Gateway.BaseURL()
 		return nil, nil
 	})
@@ -449,8 +450,8 @@ func TestGatewayOnlyDropsNativeAnswersOfABackendThatIgnoresThePolicy(t *testing.
 	}
 }
 
-func pluginsWithRetiredModel() []contracts.Plugin {
-	return []contracts.Plugin{servingPlugin(
+func pluginsWithRetiredModel() []plugin.Plugin {
+	return []plugin.Plugin{servingPlugin(
 		"alpha",
 		contracts.ModelSpec{ID: "a-visible", Label: "visible", Arg: "av", Route: contracts.RouteNative},
 		contracts.ModelSpec{ID: "a-retired", Label: "retired", Arg: "ar", Route: contracts.RouteNative, Hidden: true},

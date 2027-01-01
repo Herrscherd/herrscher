@@ -7,13 +7,14 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/compactwire"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/historywire"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 )
 
 func TestTheStagesRunInOrderWithTheRequestOfTheSession(t *testing.T) {
@@ -30,7 +31,7 @@ func TestTheStagesRunInOrderWithTheRequestOfTheSession(t *testing.T) {
 	if !slices.Equal(order, []string{"oak", "backend"}) {
 		t.Fatalf("stages ran as %v, want oak then the backend", order)
 	}
-	want := contracts.CompactRequest{
+	want := backend.CompactRequest{
 		Session: contracts.SessionInfo{
 			Name: sessionName, Incarnation: "inc-1", Backend: backendfixture.Kind,
 			AutoCompactPercent: 80, ContextWindow: windowTokens, Language: i18n.French,
@@ -68,7 +69,7 @@ func TestACompactionIsRunningOnlyWhileItsStagesRun(t *testing.T) {
 func TestTheEventsCarryTheTokensOnlyWhenTheyAreMeasured(t *testing.T) {
 	tests := []struct {
 		name   string
-		result contracts.CompactResult
+		result backend.CompactResult
 		want   int
 	}{
 		{name: "measured", result: measured(20_000), want: 20_000},
@@ -78,16 +79,14 @@ func TestTheEventsCarryTheTokensOnlyWhenTheyAreMeasured(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			fixture := newRunnerFixture(t, settingsOf(50), answering(tc.result))
 			fixture.turnEndsAt(t, 150_000)
-			started := fixture.voice.of(eventwire.EventCompactionStarted)
-			if len(started) != 1 || started[0].Tokens != 150_000 || started[0].Value != contracts.TriggerAutomatic.String() {
+			started := fixture.voice.of(contracts.EventCompactionStarted)
+			begun := eventview.BodyAs[contracts.CompactionStartedEvent](started[0].Body)
+			if len(started) != 1 || begun.Tokens != 150_000 || begun.Trigger != contracts.TriggerAutomatic {
 				t.Fatalf("started events = %+v, want the reading of an automatic compaction", started)
 			}
 			done := fixture.onlyDone(t)
-			payload, err := eventwire.DecodeCompactionDone(done.Value)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if done.Tokens != tc.want || payload.Trigger != contracts.TriggerAutomatic {
+			payload := eventview.BodyAs[contracts.CompactionDoneEvent](done.Body)
+			if payload.TokensAfter != tc.want || payload.Trigger != contracts.TriggerAutomatic {
 				t.Fatalf("done event = %+v with %+v, want %d tokens of an automatic compaction", done, payload, tc.want)
 			}
 		})
@@ -102,7 +101,7 @@ func TestABackendWithoutCompactorIsRefusedBeforeItIsAsked(t *testing.T) {
 		t.Fatalf("Supported() = %v, want ErrUnsupported", err)
 	}
 	fixture.Manual(t.Context())
-	if len(stage.requests) != 0 || len(fixture.bridge.requests) != 0 || len(fixture.voice.of(eventwire.EventCompactionStarted)) != 0 {
+	if len(stage.requests) != 0 || len(fixture.bridge.requests) != 0 || len(fixture.voice.of(contracts.EventCompactionStarted)) != 0 {
 		t.Fatal("a stage ran for a backend that cannot compact")
 	}
 	failure, payload := fixture.onlyFailure(t)
@@ -116,7 +115,7 @@ func TestABackendWithoutCompactorIsRefusedBeforeItIsAsked(t *testing.T) {
 
 func TestTheSupportOfABackendIsReadFromItsManifest(t *testing.T) {
 	settings := settingsOf(80)
-	settings.Backends = []contracts.Plugin{
+	settings.Backends = []plugin.Plugin{
 		backendPlugin("cedar", contracts.Capabilities{Compactor: true}),
 		backendPlugin(backendfixture.Kind, contracts.Capabilities{}),
 	}
@@ -149,8 +148,11 @@ func TestAMalformedNoticeIsReportedAndKeepsTheResult(t *testing.T) {
 	bridge := &fakeBridge{answers: []compactAnswer{{result: result, err: fmt.Errorf("frame: %w", compactwire.ErrNoticeMalformed)}}}
 	fixture := newRunnerFixture(t, settingsOf(80), bridge)
 	fixture.Manual(t.Context())
-	if done := fixture.onlyDone(t); done.Text != "shorter" || done.Tokens != 3 {
-		t.Fatalf("done event = %+v, want the note and the figures", done)
+	if done := eventview.BodyAs[contracts.CompactionDoneEvent](fixture.onlyDone(t).Body); done.TokensAfter != 3 {
+		t.Fatalf("done event = %+v, want the figures", done)
+	}
+	if published := fixture.voice.published; len(published) != 1 || eventview.BodyAs[contracts.StatusTextEvent](published[0].Body).Text != "shorter" {
+		t.Fatalf("published = %+v, want the note on its own", published)
 	}
 	got := fixture.warnings.of(clitext.WarnSessionCompactionNotice)
 	if len(got) != 1 || !errors.Is(got[0].cause, compactwire.ErrNoticeMalformed) || got[0].params[clitext.ParamName] != sessionName {
@@ -181,7 +183,7 @@ func TestAStageReadsAndPrunesTheHistoryOfTheSession(t *testing.T) {
 func TestAStageGetsNoEditorWhenTheBackendDeclaresNone(t *testing.T) {
 	stage := leaving(0)
 	settings := settingsOf(80, oakPlugin(stage))
-	settings.Backends = []contracts.Plugin{backendPlugin(backendfixture.Kind, contracts.Capabilities{Compactor: true})}
+	settings.Backends = []plugin.Plugin{backendPlugin(backendfixture.Kind, contracts.Capabilities{Compactor: true})}
 	fixture := newRunnerFixture(t, settings, &fakeBridge{})
 	fixture.Manual(t.Context())
 	if editor := stage.requests[0].History; editor != nil {

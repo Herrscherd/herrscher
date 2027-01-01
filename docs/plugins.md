@@ -82,8 +82,8 @@ A gateway returns nodes of the command tree, and each leaf names its resource,
 on itself or on the group that holds it:
 
 ```go
-contracts.Group(name("channel"),
-	contracts.Leaf(name("post"), contracts.EffectSend, g.postChannel).
+command.Group(name("channel"),
+	command.Leaf(name("post"), contracts.EffectSend, g.postChannel).
 		Access(contracts.ResourceConnection).
 		Help("discord.help.channel_post").
 		Param("id", "discord.param.channel_id", true).
@@ -121,12 +121,12 @@ and therefore needs the write level on that folder.
 1. Declare the operation in the connector's own module, beside the others:
 
    ```go
-   contracts.NewOperation(contracts.OperationSpec{
+   connector.NewOperation(connector.OperationSpec{
        Name:     "rename",
        Help:     "rclonedrive.op.rename",
        Resource: contracts.ResourceFolder,
        Effect:   contracts.EffectWrite,
-       Params:   []contracts.OperationParam{remote, from, to},
+       Params:   []connector.OperationParam{remote, from, to},
    }, rename)
    ```
 
@@ -160,7 +160,7 @@ screen, saves the settings, runs the checks and the trial, and names no plugin.
   `StatusEnvDrop`. `Background` lets `herrscher setup check --probe` run it.
 - `Trial` is the command that asks the CLI one prompt at the end of the setup.
 
-Every text is a key of the plugin's own catalog. `contracts.ValidateSetup` checks
+Every text is a key of the plugin's own catalog. `plugin.ValidateSetup` checks
 the declaration at startup, and the host also refuses a kind that is already a
 section, a module declared twice, and a field that writes a variable of its own.
 
@@ -184,10 +184,10 @@ to a generic icon without it. The field needs herrscher-contracts v0.94.0 or
 later: an older host reads `ui.json` strictly and leaves the whole interface out
 when it finds `brand`.
 
-At startup, `contracts.ValidateSettings` runs on every plugin next to the other
+At startup, `plugin.ValidateSettings` runs on every plugin next to the other
 declarations, and an invalid setting refuses the start with the plugin named. A
 screen never stops the daemon: once the registry is complete, `herrscher ui
-contributions` loads every interface with `contracts.LoadUI` and checks its
+contributions` loads every interface with `plugin.LoadUI` and checks its
 verbs. A verb belongs to a plugin when the plugin contributes it under its kind
 (`["drive", "list"]`) or when it is a verb of the plugin's connector, whatever
 the connector's family, as long as the daemon hosts that connector. A native
@@ -296,7 +296,7 @@ not even through an approval.
 `herrscher ui apps` lets a person add interfaces of their own next to the plugin
 ones: `list`, `get --id <id>`, `set --id <id> --app <json>`, and `delete --id <id>`.
 An app is declared with the same contract as a plugin `ui.json`, and the host checks
-it with `contracts.LoadUI` before it is stored, so a declaration the contract refuses
+it with `plugin.LoadUI` before it is stored, so a declaration the contract refuses
 is never kept. The document is one JSON object, `{"declaration": ..., "catalog":
 {"en": [...], "fr": [...]}}`: the declaration is a `ui.json`, and the catalog holds
 the texts the app shows, with an `en` entry required. Each identifier of the
@@ -387,7 +387,7 @@ The host builds its command registry once, at startup, in a fixed order:
 
 1. The host verbs, all of them, so a plugin can never displace one.
 2. The plugin memory verbs, in the order the plugins registered them.
-3. The contributed commands, in gateway order: the order in which the gateway plugins are declared, as `GatewayHub.Kinds()` lists them. It never depends on which gateway came up first or on a `Retry`. A contributed command's path starts with its gateway's kind, so two different gateways never overlap. Two gateway plugins declaring the same kind are not both used: the first declared owns the kind, and the later one is refused at startup with a notice, before anything is built. If the first cannot come up, the kind stays down; the later declaration is not tried in its place.
+3. The contributed commands, in gateway order: the order in which the gateway plugins are declared, as `gateways.Hub.Kinds()` lists them. It never depends on which gateway came up first or on a `Retry`. A contributed command's path starts with its gateway's kind, so two different gateways never overlap. Two gateway plugins declaring the same kind are not both used: the first declared owns the kind, and the later one is refused at startup with a notice, before anything is built. If the first cannot come up, the kind stays down; the later declaration is not tried in its place.
 
 The first command to claim a path wins. A later command whose path overlaps it, that is, extends it or is extended by it, is set aside: the host prints a notice that names both paths and starts anyway. The overlap rule applies on every channel and in every family.
 
@@ -421,7 +421,7 @@ like every plugin, and nothing but its own code keeps it to its own files.
 
 A forge plugin, such as the GitHub one, may declare a connector family as well as its
 forge port: `Plugin.Connector` is set beside `Plugin.Forge`, whatever its category.
-`contracts.Default.Connectors()` lists every plugin that declares one, so the host
+`plugin.Default.Connectors()` lists every plugin that declares one, so the host
 finds the family of a forge the same way it finds any other connector. The family
 name is the forge kind, `github` for GitHub, and its connections are the
 instances that name the repositories a session may reach through that forge.
@@ -452,15 +452,15 @@ Writing one takes a declaration and one function per operation:
 
 ```go
 func init() {
-	target := contracts.OperationParam{Name: "book", Help: "notes.param.book", Role: contracts.ParamTarget, Required: true}
-	key := contracts.OperationParam{Name: "key", Help: "notes.param.key", Role: contracts.ParamScopedPath, Required: true}
-	contracts.Register(contracts.Plugin{
+	target := connector.OperationParam{Name: "book", Help: "notes.param.book", Role: connector.ParamTarget, Required: true}
+	key := connector.OperationParam{Name: "key", Help: "notes.param.key", Role: connector.ParamScopedPath, Required: true}
+	plugin.Register(plugin.Plugin{
 		Manifest: contracts.Manifest{Kind: "notes", Category: contracts.CategoryConnector},
 		Catalog:  locales,
-		Connector: contracts.NewConnector("notes",
-			[]contracts.ConnectorKind{{Name: "memory", Help: "notes.kind.memory"}},
+		Connector: connector.New("notes",
+			[]connector.Kind{{Name: "memory", Help: "notes.kind.memory"}},
 			openNotes,
-			contracts.NewOperation(contracts.OperationSpec{Name: "get", Help: "notes.op.get", Resource: "book", Effect: contracts.EffectRead, Params: []contracts.OperationParam{target, key}}, getNote),
+			connector.NewOperation(connector.OperationSpec{Name: "get", Help: "notes.op.get", Resource: "book", Effect: contracts.EffectRead, Params: []connector.OperationParam{target, key}}, getNote),
 		),
 	})
 }
@@ -481,14 +481,16 @@ time per family in each process (the daemon's and the terminal's). The listener
 closes on success, failure, deadline and
 cancellation. The tokens go to the vault, as the entry `oauth.<family>.<instance>`
 (see [Secrets](secrets.md)). The plugin reads only its access token, under
-`ConnectorAccessToken`: the host refreshes it before it expires and never hands
+`connector.AccessToken`: the host refreshes it before it expires and never hands
 the refresh token out. A provider that refuses a refresh with a code the RFC names (a 400 or a 401 whose JSON body says `invalid_grant`,
 `invalid_client` or `unauthorized_client`) drops the tokens of that instance: `list` then marks it to reconnect,
 until it is removed and added again, and the operator is told so. A refusal that names no such code (a 401, a 403, or a
 400 with another body, such as a gateway page) keeps the tokens, marks the instance to reconnect in the same way, and
 warns the operator once. If that one notice was not received, `list` still shows the mark, because the mark lives in the
 vault entry and survives a restart. The host does not ask the provider again for a marked instance, so an unclear
-refusal never retries forever and never erases a token by itself. `remove` waits for a refresh of that instance that is
+refusal never retries forever and never erases a token by itself. While the instance has to be connected again, reading
+its access token fails with an error that wraps `connector.ErrSecretMissing`: the plugin checks it with `errors.Is` to
+tell an account to connect again from an outage. `remove` waits for a refresh of that instance that is
 in flight, so the tokens it drops are not written back. The operator can cancel that wait: the `remove` then fails
 with a busy error, and it has dropped nothing. Any other failure (a 5xx, a 429, an unreadable answer or a network
 error) keeps the tokens and fails the call as transient. The other instances keep working.
@@ -509,7 +511,7 @@ Operator warnings follow the operator language, read live at the moment they are
 
 The same binary manages its own plugin composition (the `manage/` package). Four verbs (`setup`, `plugin`, `update`, `install`) compose and maintain the compiled-in plugin set. They do **not** run the runtime; they edit **`plugins.go`** (the blank-import list between the `herrscher:plugins` / `herrscher:end` markers) and rebuild.
 
-Plugins are compiled **into** the single binary (the xcaddy pattern): you add a blank import and rebuild, and there is no dynamic loading. Each plugin self-registers into the global `contracts.Default` registry from its `init()`. For authoring your own plugin, see Writing a plugin.
+Plugins are compiled **into** the single binary (the xcaddy pattern): you add a blank import and rebuild, and there is no dynamic loading. Each plugin self-registers into the global `plugin.Default` registry from its `init()`. For authoring your own plugin, see Writing a plugin.
 
 
 ### `setup`: compose the stack from a catalog

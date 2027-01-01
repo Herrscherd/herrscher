@@ -6,14 +6,14 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher/core/internal/issuetrigger"
 )
 
 func TestOfferOpensTheSessionOfALabelledIssue(t *testing.T) {
 	h := newHarness(t, false)
 	h.start()
-	issue := h.issue(30, time.Minute, contracts.AssociationMember, "ready")
+	issue := h.issue(30, time.Minute, forge.AssociationMember, "ready")
 	if err := h.offer(t, issue, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -25,10 +25,10 @@ func TestOfferOpensTheSessionOfALabelledIssue(t *testing.T) {
 func TestOfferMatchesAMentionByWholeLogin(t *testing.T) {
 	h := newHarness(t, false)
 	h.start()
-	if err := h.offer(t, h.issue(31, time.Minute, contracts.AssociationCollaborator), []string{"ping @Alice."}); err != nil {
+	if err := h.offer(t, h.issue(31, time.Minute, forge.AssociationCollaborator), []string{"ping @Alice."}); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.offer(t, h.issue(32, time.Minute, contracts.AssociationCollaborator), []string{"ping @alicex"}); err != nil {
+	if err := h.offer(t, h.issue(32, time.Minute, forge.AssociationCollaborator), []string{"ping @alicex"}); err != nil {
 		t.Fatal(err)
 	}
 	if h.creator.count() != 1 || h.creator.sessions[0].Name != "issue-Herrscherd-herrscher-31" {
@@ -39,11 +39,11 @@ func TestOfferMatchesAMentionByWholeLogin(t *testing.T) {
 func TestOfferRefusesUntrustedAuthorsAndPullRequests(t *testing.T) {
 	h := newHarness(t, false)
 	h.start()
-	untrusted := h.issue(40, time.Minute, contracts.AssociationNone, "ready")
+	untrusted := h.issue(40, time.Minute, forge.AssociationNone, "ready")
 	if err := h.offer(t, untrusted, nil); err != nil {
 		t.Fatal(err)
 	}
-	pullRequest := h.issue(41, time.Minute, contracts.AssociationMember, "ready")
+	pullRequest := h.issue(41, time.Minute, forge.AssociationMember, "ready")
 	pullRequest.IsPullRequest = true
 	if err := h.offer(t, pullRequest, nil); err != nil {
 		t.Fatal(err)
@@ -56,7 +56,7 @@ func TestOfferRefusesUntrustedAuthorsAndPullRequests(t *testing.T) {
 func TestOfferWithoutAMatchingFilterOpensNothing(t *testing.T) {
 	h := newHarness(t, false)
 	h.start()
-	if err := h.offer(t, h.issue(42, time.Minute, contracts.AssociationMember, "wontfix"), []string{"no mention"}); err != nil {
+	if err := h.offer(t, h.issue(42, time.Minute, forge.AssociationMember, "wontfix"), []string{"no mention"}); err != nil {
 		t.Fatal(err)
 	}
 	if h.creator.count() != 0 {
@@ -67,7 +67,7 @@ func TestOfferWithoutAMatchingFilterOpensNothing(t *testing.T) {
 func TestOfferThenPollOpensOneSession(t *testing.T) {
 	h := newHarness(t, false)
 	h.start()
-	issue := h.issue(33, time.Minute, contracts.AssociationMember, "ready")
+	issue := h.issue(33, time.Minute, forge.AssociationMember, "ready")
 	if err := h.offer(t, issue, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +84,7 @@ func TestOfferThenPollOpensOneSession(t *testing.T) {
 	}
 }
 
-func (h *harness) offer(t *testing.T, issue contracts.Issue, texts []string) error {
+func (h *harness) offer(t *testing.T, issue forge.Issue, texts []string) error {
 	t.Helper()
 	run, err := h.poller.Offer(h.target.Repo, issue, texts)
 	if errors.Is(err, issuetrigger.ErrNotOffered) {
@@ -99,7 +99,7 @@ func (h *harness) offer(t *testing.T, issue contracts.Issue, texts []string) err
 func TestOfferReleasesTheClaimWhenTheSessionFails(t *testing.T) {
 	h := newHarness(t, false)
 	h.start()
-	issue := h.issue(50, time.Minute, contracts.AssociationMember, "ready")
+	issue := h.issue(50, time.Minute, forge.AssociationMember, "ready")
 	h.creator.failNext = true
 	if err := h.offer(t, issue, nil); err == nil {
 		t.Fatal("offer must report the failed session")
@@ -115,7 +115,7 @@ func TestOfferReleasesTheClaimWhenTheSessionFails(t *testing.T) {
 func TestOfferClaimsSynchronouslyAndOpensLater(t *testing.T) {
 	h := newHarness(t, false)
 	h.start()
-	issue := h.issue(51, time.Minute, contracts.AssociationMember, "ready")
+	issue := h.issue(51, time.Minute, forge.AssociationMember, "ready")
 	run, err := h.poller.Offer(h.target.Repo, issue, nil)
 	if err != nil || run == nil {
 		t.Fatalf("run nil = %t, err = %v", run == nil, err)
@@ -134,7 +134,7 @@ func TestOfferClaimsSynchronouslyAndOpensLater(t *testing.T) {
 func TestOfferMentionInAnOlderCommentIsNotSelected(t *testing.T) {
 	h := newHarness(t, false)
 	h.start()
-	issue := h.issue(52, time.Minute, contracts.AssociationCollaborator)
+	issue := h.issue(52, time.Minute, forge.AssociationCollaborator)
 	if err := h.offer(t, issue, []string{"only the new comment, no mention"}); err != nil {
 		t.Fatal(err)
 	}

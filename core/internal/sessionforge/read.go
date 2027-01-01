@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	contractsforge "github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 )
 
@@ -17,7 +17,7 @@ import (
 // the session could not record it.
 type Status struct {
 	Number     int
-	Pull       contracts.PullRequest
+	Pull       contractsforge.PullRequest
 	Unrecorded bool
 	Review     *forge.AgentReview
 }
@@ -25,20 +25,20 @@ type Status struct {
 // Checks are the checks of the head of a pull request.
 type Checks struct {
 	Number int
-	Items  []contracts.Check
+	Items  []contractsforge.Check
 }
 
 // Threads are the review threads of a pull request, the unresolved ones first.
 type Threads struct {
 	Number int
 	Viewer string
-	Items  []contracts.ReviewThread
+	Items  []contractsforge.ReviewThread
 }
 
 // Commits is one page of the commits of a pull request.
 type Commits struct {
 	Number int
-	Page   contracts.Page[contracts.PullRequestCommit]
+	Page   contractsforge.Page[contractsforge.PullRequestCommit]
 }
 
 // Status reads the pull request of the session name, from the forge unless it was read lately.
@@ -65,24 +65,24 @@ func (d *Desk) readStatus(ctx context.Context, name string) (Status, error) {
 	return Status{Number: subject.ref.Number(), Pull: pull, Unrecorded: unrecorded, Review: sess.PullRequest.Review}, nil
 }
 
-func (d *Desk) lately(ctx context.Context, subject target) (contracts.PullRequest, bool, error) {
+func (d *Desk) lately(ctx context.Context, subject target) (contractsforge.PullRequest, bool, error) {
 	if pull, ok := d.sightings.fresh(subject.name, subject.ref); ok {
 		return pull, false, nil
 	}
 	return d.refresh(ctx, subject)
 }
 
-func (d *Desk) refresh(ctx context.Context, subject target) (contracts.PullRequest, bool, error) {
+func (d *Desk) refresh(ctx context.Context, subject target) (contractsforge.PullRequest, bool, error) {
 	ctx, cancel := d.bounded(ctx)
 	defer cancel()
 	release, err := d.refreshes.acquire(ctx, subject.name)
 	if err != nil {
-		return contracts.PullRequest{}, false, err
+		return contractsforge.PullRequest{}, false, err
 	}
 	defer release()
-	pull, err := subject.forge.PullRequest(ctx, subject.ref, contracts.Revision(""))
+	pull, err := subject.forge.PullRequest(ctx, subject.ref, contractsforge.Revision(""))
 	if err != nil {
-		return contracts.PullRequest{}, false, err
+		return contractsforge.PullRequest{}, false, err
 	}
 	if err := d.record(subject.name, forge.NewPullRequestRecord(subject.ref.Number(), pull)); err != nil {
 		slog.Warn("session pull request state not saved", "session", subject.name, "err", err)
@@ -120,7 +120,7 @@ func (d *Desk) readShown(ctx context.Context, name string) (Shown, error) {
 		return Shown{}, err
 	}
 	accountCtx, cancel := context.WithTimeout(ctx, d.needs.AccountLimit)
-	reads := accountReads{desk: d, logins: make(map[contracts.ForgeRepoRef]string)}
+	reads := accountReads{desk: d, logins: make(map[contractsforge.RepoRef]string)}
 	viewer := reads.connectedLogin(ctx, accountCtx, sess)
 	cancel()
 	return Shown{Record: sess.PullRequest, Reviewers: sess.Reviewers, Viewer: viewer}, nil
@@ -134,11 +134,11 @@ func (d *Desk) Checks(ctx context.Context, name string) (Checks, error) {
 	if err != nil {
 		return Checks{}, err
 	}
-	pull, err := subject.forge.PullRequest(ctx, subject.ref, contracts.Revision(""))
+	pull, err := subject.forge.PullRequest(ctx, subject.ref, contractsforge.Revision(""))
 	if err != nil {
 		return Checks{}, err
 	}
-	checks, err := forge.CollectPages(ctx, func(ctx context.Context, page contracts.PageRequest) (contracts.Page[contracts.Check], error) {
+	checks, err := forge.CollectPages(ctx, func(ctx context.Context, page contractsforge.PageRequest) (contractsforge.Page[contractsforge.Check], error) {
 		return subject.forge.Checks(ctx, subject.ref.Repo(), pull.HeadSHA, page)
 	})
 	if err != nil {
@@ -156,7 +156,7 @@ func (d *Desk) Threads(ctx context.Context, name string) (Threads, error) {
 		return Threads{}, err
 	}
 	login := d.viewerOf(ctx, subject.forge)
-	threads, err := forge.CollectPages(ctx, func(ctx context.Context, page contracts.PageRequest) (contracts.Page[contracts.ReviewThread], error) {
+	threads, err := forge.CollectPages(ctx, func(ctx context.Context, page contractsforge.PageRequest) (contractsforge.Page[contractsforge.ReviewThread], error) {
 		return subject.forge.ReviewThreads(ctx, subject.ref, page)
 	})
 	if err != nil {
@@ -166,7 +166,7 @@ func (d *Desk) Threads(ctx context.Context, name string) (Threads, error) {
 	return Threads{Number: subject.ref.Number(), Viewer: login, Items: threads}, nil
 }
 
-func unresolvedFirst(left, right contracts.ReviewThread) int {
+func unresolvedFirst(left, right contractsforge.ReviewThread) int {
 	return cmp.Compare(resolvedRank(left.Resolved), resolvedRank(right.Resolved))
 }
 
@@ -179,14 +179,14 @@ func resolvedRank(resolved bool) int {
 
 // Commits reads one page of the commits of the pull request of the session name. An empty limit
 // leaves the size of the page to the forge.
-func (d *Desk) Commits(ctx context.Context, name string, cursor contracts.PageCursor, limit string) (Commits, error) {
+func (d *Desk) Commits(ctx context.Context, name string, cursor contractsforge.PageCursor, limit string) (Commits, error) {
 	ctx, cancel := d.bounded(ctx)
 	defer cancel()
 	subject, err := d.target(ctx, name, contracts.EffectRead)
 	if err != nil {
 		return Commits{}, err
 	}
-	lister, ok := subject.forge.(contracts.PullRequestCommitLister)
+	lister, ok := subject.forge.(contractsforge.PullRequestCommitLister)
 	if !ok {
 		return Commits{}, ErrCommitsUnsupported
 	}
@@ -194,7 +194,7 @@ func (d *Desk) Commits(ctx context.Context, name string, cursor contracts.PageCu
 	if err != nil {
 		return Commits{}, err
 	}
-	page, err := lister.PullRequestCommits(ctx, subject.ref, contracts.PageRequest{Cursor: cursor, Limit: size})
+	page, err := lister.PullRequestCommits(ctx, subject.ref, contractsforge.PageRequest{Cursor: cursor, Limit: size})
 	if err != nil {
 		return Commits{}, err
 	}
@@ -208,7 +208,7 @@ func pageLimit(raw string) (int, error) {
 	}
 	limit, err := strconv.Atoi(trimmed)
 	if err != nil {
-		return 0, contracts.ErrInvalidPageLimit
+		return 0, contractsforge.ErrInvalidPageLimit
 	}
 	return limit, nil
 }

@@ -4,25 +4,25 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	contractsforge "github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 )
 
 const reviewedHead = "1111111111111111111111111111111111111111"
 
-func reviewersAt(revision contracts.Revision, reviewers ...forge.PullRequestReviewer) forge.PullRequestReviewers {
+func reviewersAt(revision contractsforge.Revision, reviewers ...forge.PullRequestReviewer) forge.PullRequestReviewers {
 	return forge.PullRequestReviewers{Revision: revision, Known: true, Reviewers: reviewers}
 }
 
-func reviewerIn(account string, reviewerState contracts.ReviewerState) forge.PullRequestReviewer {
+func reviewerIn(account string, reviewerState contractsforge.ReviewerState) forge.PullRequestReviewer {
 	return forge.PullRequestReviewer{Account: account, State: reviewerState}
 }
 
 func TestAwaitsUserFollowsAnApprovalAcrossAPush(t *testing.T) {
-	ready := forge.PullRequestRecord{Revision: "r1", Merge: contracts.MergeStateClean, Checks: contracts.ChecksPassed}
-	pushed := forge.PullRequestRecord{Revision: "r2", Merge: contracts.MergeStateClean, Checks: contracts.ChecksPassed}
-	approved := reviewerIn("ana", contracts.ReviewerApproved)
-	staleApproval := forge.PullRequestReviewer{Account: "ana", State: contracts.ReviewerApproved, Stale: true}
+	ready := forge.PullRequestRecord{Revision: "r1", Merge: contractsforge.MergeStateClean, Checks: contracts.ChecksPassed}
+	pushed := forge.PullRequestRecord{Revision: "r2", Merge: contractsforge.MergeStateClean, Checks: contracts.ChecksPassed}
+	approved := reviewerIn("ana", contractsforge.ReviewerApproved)
+	staleApproval := forge.PullRequestReviewer{Account: "ana", State: contractsforge.ReviewerApproved, Stale: true}
 	if !awaitsUser(ready, reviewersAt("r1", approved)) {
 		t.Fatal("an approval on the head must make the pull request ready")
 	}
@@ -41,8 +41,8 @@ func reviewedRecord(record forge.PullRequestRecord, commit string, reviewState f
 }
 
 func TestAwaitsUserIsTheReadyToMergeRule(t *testing.T) {
-	ready := forge.PullRequestRecord{Revision: "r1", Merge: contracts.MergeStateClean, Checks: contracts.ChecksPassed}
-	approvedAt := reviewersAt("r1", reviewerIn("ana", contracts.ReviewerApproved))
+	ready := forge.PullRequestRecord{Revision: "r1", Merge: contractsforge.MergeStateClean, Checks: contracts.ChecksPassed}
+	approvedAt := reviewersAt("r1", reviewerIn("ana", contractsforge.ReviewerApproved))
 	cases := []struct {
 		name      string
 		record    forge.PullRequestRecord
@@ -50,19 +50,19 @@ func TestAwaitsUserIsTheReadyToMergeRule(t *testing.T) {
 		want      bool
 	}{
 		{"clean and ready with current reviewers", ready, approvedAt, true},
-		{"draft stays with the agent", forge.PullRequestRecord{Revision: "r1", Draft: true, Merge: contracts.MergeStateClean, Checks: contracts.ChecksPassed}, reviewersAt("r1"), false},
-		{"blocked waits on checks or reviews", forge.PullRequestRecord{Revision: "r1", Merge: contracts.MergeStateBlocked}, reviewersAt("r1"), false},
-		{"conflicting waits on the agent", forge.PullRequestRecord{Revision: "r1", Merge: contracts.MergeStateConflicting}, reviewersAt("r1"), false},
-		{"clean with a failed check still awaits the user", forge.PullRequestRecord{Revision: "r1", Merge: contracts.MergeStateClean, Checks: contracts.ChecksFailed}, reviewersAt("r1"), true},
-		{"clean with a pending check still awaits the user", forge.PullRequestRecord{Revision: "r1", Merge: contracts.MergeStateClean, Checks: contracts.ChecksPending}, reviewersAt("r1"), true},
-		{"clean with an action-required check still awaits the user", forge.PullRequestRecord{Revision: "r1", Merge: contracts.MergeStateClean, Checks: contracts.ChecksActionRequired}, reviewersAt("r1"), true},
-		{"clean with unknown checks still awaits the user", forge.PullRequestRecord{Revision: "r1", Merge: contracts.MergeStateClean, Checks: contracts.ChecksUnknown}, reviewersAt("r1"), true},
-		{"clean without any check is ready", forge.PullRequestRecord{Revision: "r1", Merge: contracts.MergeStateClean, Checks: contracts.ChecksNone}, approvedAt, true},
-		{"a changes request from a reviewer hands it back to the agent", ready, reviewersAt("r1", reviewerIn("ana", contracts.ReviewerChangesRequested)), false},
-		{"a changes request among approvals still hands it back", ready, reviewersAt("r1", reviewerIn("ana", contracts.ReviewerApproved), reviewerIn("bo", contracts.ReviewerChangesRequested)), false},
-		{"approvals, comments and pending reviews keep it ready", ready, reviewersAt("r1", reviewerIn("ana", contracts.ReviewerApproved), reviewerIn("bo", contracts.ReviewerCommented), reviewerIn("cy", contracts.ReviewerPending)), true},
+		{"draft stays with the agent", forge.PullRequestRecord{Revision: "r1", Draft: true, Merge: contractsforge.MergeStateClean, Checks: contracts.ChecksPassed}, reviewersAt("r1"), false},
+		{"blocked waits on checks or reviews", forge.PullRequestRecord{Revision: "r1", Merge: contractsforge.MergeStateBlocked}, reviewersAt("r1"), false},
+		{"conflicting waits on the agent", forge.PullRequestRecord{Revision: "r1", Merge: contractsforge.MergeStateConflicting}, reviewersAt("r1"), false},
+		{"clean with a failed check still awaits the user", forge.PullRequestRecord{Revision: "r1", Merge: contractsforge.MergeStateClean, Checks: contracts.ChecksFailed}, reviewersAt("r1"), true},
+		{"clean with a pending check still awaits the user", forge.PullRequestRecord{Revision: "r1", Merge: contractsforge.MergeStateClean, Checks: contracts.ChecksPending}, reviewersAt("r1"), true},
+		{"clean with an action-required check still awaits the user", forge.PullRequestRecord{Revision: "r1", Merge: contractsforge.MergeStateClean, Checks: contracts.ChecksActionRequired}, reviewersAt("r1"), true},
+		{"clean with unknown checks still awaits the user", forge.PullRequestRecord{Revision: "r1", Merge: contractsforge.MergeStateClean, Checks: contracts.ChecksUnknown}, reviewersAt("r1"), true},
+		{"clean without any check is ready", forge.PullRequestRecord{Revision: "r1", Merge: contractsforge.MergeStateClean, Checks: contracts.ChecksNone}, approvedAt, true},
+		{"a changes request from a reviewer hands it back to the agent", ready, reviewersAt("r1", reviewerIn("ana", contractsforge.ReviewerChangesRequested)), false},
+		{"a changes request among approvals still hands it back", ready, reviewersAt("r1", reviewerIn("ana", contractsforge.ReviewerApproved), reviewerIn("bo", contractsforge.ReviewerChangesRequested)), false},
+		{"approvals, comments and pending reviews keep it ready", ready, reviewersAt("r1", reviewerIn("ana", contractsforge.ReviewerApproved), reviewerIn("bo", contractsforge.ReviewerCommented), reviewerIn("cy", contractsforge.ReviewerPending)), true},
 		{"a clean pull request without any approval waits for the user", ready, reviewersAt("r1"), true},
-		{"a stale approval does not make it ready", ready, reviewersAt("r1", forge.PullRequestReviewer{Account: "ana", State: contracts.ReviewerApproved, Stale: true}), false},
+		{"a stale approval does not make it ready", ready, reviewersAt("r1", forge.PullRequestReviewer{Account: "ana", State: contractsforge.ReviewerApproved, Stale: true}), false},
 		{"unknown reviewers do not make it ready", ready, forge.PullRequestReviewers{Revision: "r1"}, false},
 		{"reviewers read on another revision do not make it ready", ready, reviewersAt("r0"), false},
 		{"a review running on the head does not wait for the user", reviewedRecord(ready, reviewedHead, forge.AgentReviewRunning), approvedAt, false},

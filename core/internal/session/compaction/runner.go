@@ -8,16 +8,15 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
 // Bridge is what a compaction asks the process that runs the agent.
 type Bridge interface {
-	contracts.Compactor
-	contracts.HistoryEditor
+	backend.Compactor
+	backend.HistoryEditor
 }
 
 // Voice shows a compaction to those who follow the session. Show passes in the quiet hours, Say waits
@@ -25,6 +24,7 @@ type Bridge interface {
 type Voice interface {
 	Show(ctx context.Context, event contracts.Event)
 	Say(ctx context.Context, event contracts.Event)
+	Publish(event contracts.Event)
 	Notify(ctx context.Context, notice contracts.Notice, fallback func() contracts.Event)
 	Fail(ctx context.Context, failure Failure)
 }
@@ -97,26 +97,26 @@ func (r *Runner) limit() int {
 	return r.needs.Policy.LimitFor(model.Vendor, model.Window)
 }
 
-func (r *Runner) run(ctx context.Context, trigger contracts.CompactTrigger, instruction string, run pass) (contracts.CompactResult, bool) {
+func (r *Runner) run(ctx context.Context, trigger contracts.CompactTrigger, instruction string, run pass) (backend.CompactResult, bool) {
 	r.running.Store(true)
 	result, err := r.execute(ctx, trigger, instruction, run)
 	r.running.Store(false)
 	if err != nil {
 		r.tellFailed(ctx, trigger, err)
-		return contracts.CompactResult{}, false
+		return backend.CompactResult{}, false
 	}
 	r.tellDone(ctx, trigger, result)
 	return result, true
 }
 
-func (r *Runner) execute(ctx context.Context, trigger contracts.CompactTrigger, instruction string, run pass) (contracts.CompactResult, error) {
+func (r *Runner) execute(ctx context.Context, trigger contracts.CompactTrigger, instruction string, run pass) (backend.CompactResult, error) {
 	notes := make(stageNotes)
 	stages, err := r.stages(run.names, notes)
 	if err != nil {
-		return contracts.CompactResult{}, err
+		return backend.CompactResult{}, err
 	}
 	limit := r.limit()
-	req := contracts.CompactRequest{
+	req := backend.CompactRequest{
 		Session:       r.sessionInfo(limit),
 		Trigger:       trigger,
 		UsageMeasured: r.reading > 0,
@@ -124,22 +124,22 @@ func (r *Runner) execute(ctx context.Context, trigger contracts.CompactTrigger, 
 		TokenLimit:    limit,
 		Instruction:   instruction,
 	}
-	r.needs.Voice.Show(ctx, contracts.Event{T: eventwire.EventCompactionStarted, Value: trigger.String(), Tokens: r.reading})
-	result, err := contracts.RunCompactStack(ctx, stages, req, r.progress(ctx))
+	r.needs.Voice.Show(ctx, contracts.Event{Body: contracts.CompactionStartedEvent{Trigger: trigger, Tokens: r.reading}})
+	result, err := backend.RunCompactStack(ctx, stages, req, r.progress(ctx))
 	if len(result.StageStats) > 0 {
 		r.needs.Record(ctx, notes.runs(result.StageStats))
 	}
 	if err != nil {
-		return contracts.CompactResult{}, err
+		return backend.CompactResult{}, err
 	}
 	r.settle(result, limit, run)
 	return result, nil
 }
 
-func (r *Runner) progress(ctx context.Context) func(contracts.BackendEvent) {
-	return func(event contracts.BackendEvent) {
+func (r *Runner) progress(ctx context.Context) func(backend.Event) {
+	return func(event backend.Event) {
 		if event.Detail != "" {
-			r.needs.Voice.Say(ctx, contracts.Event{T: eventwire.EventStatus, Text: event.Detail})
+			r.needs.Voice.Say(ctx, contracts.Event{Body: contracts.StatusTextEvent{Text: event.Detail}})
 		}
 	}
 }

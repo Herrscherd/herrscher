@@ -3,7 +3,7 @@ package memory
 import (
 	"context"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/memory"
 )
 
 // Shelf keeps the memories of a backend and their recall counts together.
@@ -36,8 +36,8 @@ func (l *Listing) Truncated() bool {
 }
 
 // List returns at most limit memories of held with their recall counts. An unreadable ledger is logged and leaves the counts unknown.
-func (s *Shelf) List(ctx context.Context, held contracts.Memory, limit int) (Listing, error) {
-	nodes, err := held.Search(ctx, contracts.Query{Kinds: Kinds()})
+func (s *Shelf) List(ctx context.Context, held memory.Memory, limit int) (Listing, error) {
+	nodes, err := held.Search(ctx, memory.Query{Kinds: Kinds()})
 	if err != nil {
 		return Listing{}, err
 	}
@@ -58,7 +58,7 @@ func (s *Shelf) List(ctx context.Context, held contracts.Memory, limit int) (Lis
 }
 
 // Record keeps node in held, or answers ErrUnknownKind when nodes of its kind are not memories.
-func (*Shelf) Record(ctx context.Context, held contracts.Memory, node contracts.Node) error {
+func (*Shelf) Record(ctx context.Context, held memory.Memory, node memory.Node) error {
 	if !IsKind(node.Kind) {
 		return ErrUnknownKind
 	}
@@ -66,8 +66,8 @@ func (*Shelf) Record(ctx context.Context, held contracts.Memory, node contracts.
 }
 
 // Forget deletes the memory at key from held, then its recall count. A count that stays is logged and answered as ErrRecallsNotCleared.
-func (s *Shelf) Forget(ctx context.Context, held contracts.Memory, key string) error {
-	deleter, ok := held.(contracts.Deleter)
+func (s *Shelf) Forget(ctx context.Context, held memory.Memory, key string) error {
+	deleter, ok := held.(memory.Deleter)
 	if !ok {
 		return ErrForgetUnsupported
 	}

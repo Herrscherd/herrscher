@@ -6,7 +6,10 @@ import (
 	"errors"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	contractsmemory "github.com/Herrscherd/herrscher-contracts/memory"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/memory"
@@ -45,7 +48,7 @@ const (
 type Needs struct {
 	Messages   *clitext.Messages
 	Language   func() i18n.Language
-	Lend       contracts.MemoryLender
+	Lend       plugin.MemoryLender
 	MayRead    func(ctx context.Context) error
 	MayWrite   func(ctx context.Context) error
 	Shelf      *memory.Shelf
@@ -56,7 +59,7 @@ type commands struct {
 	Needs
 }
 
-type verb func(ctx context.Context, held contracts.Memory, input contracts.Input) (contracts.Result, error)
+type verb func(ctx context.Context, held contractsmemory.Memory, input command.Input) (contracts.Result, error)
 
 // Mount adds the memory commands built from needs to reg.
 func Mount(reg *cli.Registry, needs Needs) error {
@@ -67,20 +70,20 @@ func Mount(reg *cli.Registry, needs Needs) error {
 	return reg.MountNative(node)
 }
 
-func family(needs Needs) (contracts.FamilyNode, error) {
+func family(needs Needs) (command.FamilyNode, error) {
 	verbs := commands{Needs: needs}
 	var failures []error
-	reads := func(name string, run verb) contracts.LeafNode {
-		return contracts.Leaf(cli.TreeName(name, &failures), contracts.EffectRead, verbs.lent(needs.MayRead, run)).Role(contracts.RoleViewer)
+	reads := func(name string, run verb) command.LeafNode {
+		return command.Leaf(cli.TreeName(name, &failures), contracts.EffectRead, verbs.lent(needs.MayRead, run)).Role(contracts.RoleViewer)
 	}
-	writes := func(name string, run verb) contracts.LeafNode {
-		return contracts.Leaf(cli.TreeName(name, &failures), contracts.EffectWrite, verbs.lent(needs.MayWrite, run)).Access(resource)
+	writes := func(name string, run verb) command.LeafNode {
+		return command.Leaf(cli.TreeName(name, &failures), contracts.EffectWrite, verbs.lent(needs.MayWrite, run)).Access(resource)
 	}
-	node := contracts.Family(
+	node := command.Family(
 		cli.TreeName(FamilyName, &failures), contracts.RoleMember,
 		reads(verbLocate, verbs.locate).
 			Param(paramKey, clitext.CmdParamMemoryLocateKey, true),
-		writes(verbForget, verbs.forget).Role(contracts.RoleOperator).Sessions(contracts.SessionAsks).
+		writes(verbForget, verbs.forget).Role(contracts.RoleOperator).Sessions(command.SessionAsks).
 			Param(paramKey, clitext.CmdParamMemoryLocateKey, true),
 		writes(verbRecord, verbs.record).
 			Param(paramKey, clitext.CmdParamMemoryLocateKey, true).
@@ -96,19 +99,19 @@ func family(needs Needs) (contracts.FamilyNode, error) {
 			Param(paramText, clitext.CmdParamMemorySearchText, true).
 			Param(paramRaw, clitext.CmdParamMemorySearchRaw, false).
 			Param(paramLimit, clitext.CmdParamMemorySearchLimit, false),
-	).Sessions(contracts.SessionAll).Daemon(contracts.DaemonIfRunning).Reconciled(false).Plugins(true)
+	).Sessions(command.SessionAll).Daemon(command.DaemonIfRunning).Reconciled(false).Plugins(true)
 	if len(failures) > 0 {
-		return contracts.FamilyNode{}, errors.Join(failures...)
+		return command.FamilyNode{}, errors.Join(failures...)
 	}
 	return node, nil
 }
 
 func (c commands) lent(admit func(ctx context.Context) error, run verb) cli.Runner {
-	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	return func(ctx context.Context, input command.Input) (contracts.Result, error) {
 		if err := admit(ctx); err != nil {
 			return contracts.Result{}, err
 		}
-		return c.Lend(ctx, func(held contracts.Memory) (contracts.Result, error) {
+		return c.Lend(ctx, func(held contractsmemory.Memory) (contracts.Result, error) {
 			return run(ctx, held, input)
 		})
 	}

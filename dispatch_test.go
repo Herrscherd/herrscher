@@ -14,8 +14,8 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/connectors/connectorcmd"
 	"github.com/Herrscherd/herrscher/core/envx"
-	"github.com/Herrscherd/herrscher/core/host"
 )
 
 func expectedLocalVerbs() []string {
@@ -113,7 +113,7 @@ func TestHelpFlagsKeepTheirCase(t *testing.T) {
 }
 
 func TestNoConnectorCanTakeAWordTheClientServes(t *testing.T) {
-	reserved := host.ReservedFamilies()
+	reserved := connectorcmd.ReservedFamilies()
 	served := append(slices.Clone(helpFlags()[2:]), "version")
 	for name := range verbHandlers() {
 		served = append(served, name)

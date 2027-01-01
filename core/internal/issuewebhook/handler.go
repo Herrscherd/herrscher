@@ -13,7 +13,7 @@ import (
 	"sync"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/forge"
 )
 
 const (
@@ -36,13 +36,13 @@ var (
 
 // Event is an issue announced by a verified delivery, with the texts a mention may sit in.
 type Event struct {
-	Repo  contracts.ForgeRepoRef
-	Issue contracts.Issue
+	Repo  forge.RepoRef
+	Issue forge.Issue
 	Texts []string
 }
 
 type handler struct {
-	webhook   *contracts.IssueWebhook
+	webhook   *forge.IssueWebhook
 	secret    []byte
 	announce  func(Event) error
 	log       *slog.Logger
@@ -51,7 +51,7 @@ type handler struct {
 	delivered *deliveryLog
 }
 
-func newHandler(webhook *contracts.IssueWebhook, config Config, announce func(Event) error, log *slog.Logger, now func() time.Time) (http.Handler, error) {
+func newHandler(webhook *forge.IssueWebhook, config Config, announce func(Event) error, log *slog.Logger, now func() time.Time) (http.Handler, error) {
 	if err := webhook.Validate(); err != nil {
 		return nil, err
 	}

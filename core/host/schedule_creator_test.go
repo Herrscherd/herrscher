@@ -34,8 +34,8 @@ func TestAReadOnlyMemberCannotRemoveASchedule(t *testing.T) {
 	st := governedMemoryState(t)
 	nightlyBy(t, st)
 	err := scheduleAs(t, st, "chat:2", "rm", "--name", "nightly")
-	if !errors.Is(err, errProjectRoleTooLow) {
-		t.Fatalf("a lire member removed a schedule: err = %v, want errProjectRoleTooLow", err)
+	if !errors.Is(err, projects.ErrSessionRole) {
+		t.Fatalf("a lire member removed a schedule: err = %v, want projects.ErrSessionRole", err)
 	}
 	if _, still := storedNightly(st); !still {
 		t.Fatal("the refused removal deleted the schedule")
@@ -45,11 +45,11 @@ func TestAReadOnlyMemberCannotRemoveASchedule(t *testing.T) {
 func TestAReadOnlyMemberCannotPauseOrRunASchedule(t *testing.T) {
 	st := governedMemoryState(t)
 	nightlyBy(t, st)
-	if err := scheduleAs(t, st, "chat:2", "pause", "--name", "nightly"); !errors.Is(err, errProjectRoleTooLow) {
-		t.Fatalf("a lire member paused a schedule: err = %v, want errProjectRoleTooLow", err)
+	if err := scheduleAs(t, st, "chat:2", "pause", "--name", "nightly"); !errors.Is(err, projects.ErrSessionRole) {
+		t.Fatalf("a lire member paused a schedule: err = %v, want projects.ErrSessionRole", err)
 	}
-	if err := scheduleAs(t, st, "chat:2", "run", "--name", "nightly"); !errors.Is(err, errProjectRoleTooLow) {
-		t.Fatalf("a lire member fired a schedule: err = %v, want errProjectRoleTooLow", err)
+	if err := scheduleAs(t, st, "chat:2", "run", "--name", "nightly"); !errors.Is(err, projects.ErrSessionRole) {
+		t.Fatalf("a lire member fired a schedule: err = %v, want projects.ErrSessionRole", err)
 	}
 }
 

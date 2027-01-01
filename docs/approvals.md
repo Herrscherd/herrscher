@@ -248,7 +248,7 @@ behalf: only you run it.
 `approve allow`, `approve deny`, `approve rule`, `approve mode`, `approve defaults` and
 `approve quiet` go to the command socket the CLI resolves. That is the one named by `HERRSCHER_COMMAND_SOCKET`
 when the variable is set, and the operator's socket otherwise
-(`CommandTarget` in `core/daemonlink/command.go`). With the variable set, they reach the session's
+(`CommandTarget` in `core/daemonlink/path.go`). With the variable set, they reach the session's
 own socket, where the agent role refuses `approve allow` and `approve deny` and
 puts `approve rule` and `approve mode` to the operator as a question
 ([Self tools](self-tools.md#what-it-may-change)). Without it, they reach the
@@ -268,6 +268,29 @@ sets how long an approval may wait unanswered before its session's gateways are
 reminded once, with the `CodeApprovalReminder` notice (`Name` and `Approval`): `2m` by default, `0` to turn the reminder off, and between `10s`
 and the 13 minutes 30 seconds ceiling otherwise. `--json` answers the settings in
 force, with `quiet_active` telling whether the window holds now.
+
+## Gateways, defaults and notice routes
+
+`gateway list` answers the chat gateways plugged on this host and the defaults of new
+sessions. `--json` gives `{"defaults":{"surfaces":[...],"ask":"everywhere"},"gateways":[{"name","displayName","enabled"}]}`.
+
+`gateway defaults --surfaces chat,other --ask everywhere|active|app` sets the gateways
+a new session is bound to and where an approval is asked. `--surfaces app` binds no
+gateway. Once saved, the choice replaces the boot defaults of the daemon, and a gateway
+that is not plugged is ignored silently. Existing sessions keep their bindings. `--ask`
+takes `everywhere` (the default), `active` (the surface of the current turn and the app)
+or `app` (the app only). The app and the terminal always get approval requests. At least
+one flag is required, and a refused value writes nothing.
+
+`notice routes --json` lists which gateways receive each event: `approval`, `turn`,
+`failure`, `pullRequest`, `host`, `quota` and `skill`. `phone` is not offered, because the
+daemon has no push to paired devices. `notice route --event E --surface S --value on|off`
+cuts or restores one event on one gateway. A cut notice still shows in the app and in
+`notice list`, and a cut approval on every gateway stays visible in the app and the
+terminal. The routes are stored with the quiet hours and read at each send.
+
+Both `gateway defaults` and `notice route` are refused to every session, steward and agent
+alike, and `gateway list` and `notice routes` are readable by viewers.
 
 During the window the daemon holds every notice it would send to a gateway. The
 rule is checked at each send: the account notices of new sessions, the project and
@@ -337,7 +360,7 @@ reads the variable). Without the variable, any
 `herrscher` subcommand on sessions, approvals, hosts or roles reaches the
 operator's socket as `owner` while a daemon runs, `herrscher approve allow <id>`
 included (`forwardDaemonOwnedCommands` in `core/host/operator.go`, through
-`CommandTarget` in `core/daemonlink/command.go`). The hook sees a
+`CommandTarget` in `core/daemonlink/path.go`). The hook sees a
 command string, not what the command does, so it cannot tell those calls from
 any other.
 
@@ -351,11 +374,12 @@ itself and the sessions B delegated for every verb that names a session, and
 `session close`, `session archive` and `session interrupt` on any other session
 of the same person once the operator allows each one; a session of another
 person is refused and never put to the operator. The verbs that name none, such
-as `session info` (`sessionInfoVerb` in `core/host/session_cmd.go`) and
+as `session info` (`info` in `core/internal/session/sessioncmd/board.go`) and
 `session list` (`list` in `core/internal/session/sessioncmd/reads.go`),
-show every session. The check runs in `subjectOf` over the verbs of
-`sessionArgs`, through `inSubtree`, all three in `core/host/authz.go`, and
-`Decide` and `Escalable` in `core/internal/authz/authz.go` enforce it. The
+show every session. The check runs in `subjectOf`
+(`core/internal/access/admission/gate.go`) over the parameter each command
+declares as the name of a session, through `InSubtree`
+(`core/internal/state/accessview/people.go`), and `Decide` and `Escalable` in `core/internal/authz/authz.go` enforce it. The
 daemon checks no credential on a session socket except the token that
 `approve ask` requires, and only for that verb.
 

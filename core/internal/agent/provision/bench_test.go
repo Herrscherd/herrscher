@@ -9,9 +9,8 @@ import (
 	"sync"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/gitenv/gitenvtest"
@@ -27,7 +26,8 @@ import (
 )
 
 func TestMain(m *testing.M) {
-	backendfixture.DeclareVendors(&contracts.Default)
+	backendfixture.Declare(&plugin.Default)
+	backendfixture.DeclareVendors(&plugin.Default)
 	os.Exit(gitenvtest.RunMain(m))
 }
 

@@ -11,7 +11,7 @@ func TestStoppingHoldsWhileAStuckLoopIsHeldAndClearsWhenItReturns(t *testing.T) 
 	grace := 50 * time.Millisecond
 	release := make(chan struct{})
 	started := make(chan struct{})
-	s := NewSupervisor(context.Background(), "/bin/herrscher", testLayout(t), nil)
+	s := New(context.Background(), Needs{Bin: "/bin/herrscher", Layout: testLayout(t)})
 	s.run = func(ctx context.Context, _ Session) {
 		close(started)
 		<-ctx.Done()

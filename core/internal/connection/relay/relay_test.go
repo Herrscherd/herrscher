@@ -41,8 +41,7 @@ func runningHub(t *testing.T) (*relay.Hub, *keyproxy.Proxy) {
 			t.Errorf("close key proxy: %v", closeErr)
 		}
 	})
-	hub := &relay.Hub{}
-	hub.Attach(proxy, nil)
+	hub := relay.New(proxy, nil)
 	return hub, proxy
 }
 
@@ -110,14 +109,12 @@ func TestAHubWithoutProxyHasNothingToEndOrRead(t *testing.T) {
 	}
 }
 
-func TestARecordedCallIsReadBackOnceTheJournalIsAttached(t *testing.T) {
+func TestARecordedCallIsReadBackFromTheJournal(t *testing.T) {
 	_, store := openJournal(t)
-	hub := &relay.Hub{}
-	calls := relay.NewCalls(hub)
+	calls := relay.NewCalls(relay.New(nil, store))
 	if logged := record(store); logged != "" {
 		t.Fatalf("log = %q, want a silent write", logged)
 	}
-	hub.Attach(nil, store)
 	records, skipped, err := calls.Read(work, 10)
 	if err != nil || skipped != 0 {
 		t.Fatalf("Read skipped %d, %v; want a clean read", skipped, err)

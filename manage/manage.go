@@ -18,12 +18,12 @@ import (
 	"slices"
 	"strings"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
-	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/localized"
+	"github.com/Herrscherd/herrscher/core/operatorterminal"
+	"github.com/Herrscherd/herrscher/core/terminalcmd"
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
 	"github.com/Herrscherd/herrscher/internal/errwriter"
 )
@@ -42,7 +42,7 @@ func parseExit(err error) int {
 
 // PluginRun lists, adds, removes, pins or unpins a compiled-in plugin in the
 // managed plugins.go, rebuilding the binary on a change.
-func PluginRun(ctx context.Context, messages *clitext.Messages, sub string, input contracts.Input) int {
+func PluginRun(ctx context.Context, messages *clitext.Messages, sub string, input command.Input) int {
 	out, errOut := errwriter.New(os.Stdout), errwriter.New(os.Stderr)
 	return errwriter.Finish(pluginHost(ctx, messages, out, errOut, sub, input), out, errOut)
 }
@@ -55,8 +55,8 @@ type pluginEnv struct {
 	yes, noBuild  bool
 }
 
-func pluginHost(ctx context.Context, messages *clitext.Messages, out, errOut *errwriter.Writer, sub string, input contracts.Input) int {
-	hostDir := input.Get(host.HostFlagParam)
+func pluginHost(ctx context.Context, messages *clitext.Messages, out, errOut *errwriter.Writer, sub string, input command.Input) int {
+	hostDir := input.Get(terminalcmd.HostFlagParam)
 	catalog := availableModules()
 	dir, err := resolveHost(messages, hostDir)
 	if err != nil {
@@ -72,7 +72,7 @@ func pluginHost(ctx context.Context, messages *clitext.Messages, out, errOut *er
 		errOut.Println(causedFailure(messages, err, clitext.ManageReadFailed, clitext.Params{clitext.ParamPath: manifest}))
 		return 1
 	}
-	env := pluginEnv{dir: dir, manifest: manifest, src: string(src), catalog: catalog, out: out, errOut: errOut, yes: input.Bool(host.YesParam), noBuild: input.Bool(host.NoBuildParam)}
+	env := pluginEnv{dir: dir, manifest: manifest, src: string(src), catalog: catalog, out: out, errOut: errOut, yes: input.Bool(terminalcmd.YesParam), noBuild: input.Bool(terminalcmd.NoBuildParam)}
 
 	switch sub {
 	case verbList:
@@ -84,16 +84,16 @@ func pluginHost(ctx context.Context, messages *clitext.Messages, out, errOut *er
 	}
 }
 
-func pinPositionals(input contracts.Input) []string {
-	module := strings.TrimSpace(input.Get(host.ModuleParam))
+func pinPositionals(input command.Input) []string {
+	module := strings.TrimSpace(input.Get(terminalcmd.ModuleParam))
 	if module == "" {
 		return input.Rest
 	}
 	return append([]string{module}, input.Rest...)
 }
 
-func pluginPositionals(input contracts.Input) []string {
-	if module := strings.TrimSpace(input.Get(host.ModuleParam)); module != "" {
+func pluginPositionals(input command.Input) []string {
+	if module := strings.TrimSpace(input.Get(terminalcmd.ModuleParam)); module != "" {
 		return []string{module}
 	}
 	return input.Rest
@@ -253,7 +253,7 @@ func resolveHost(messages *clitext.Messages, explicit string) (string, error) {
 
 func hostCandidates() []string {
 	candidates := []string{".", "herrscher"}
-	source, err := host.ConfiguredSource()
+	source, err := operatorterminal.ConfiguredSource()
 	if err != nil {
 		slog.Warn("read the configured source", "err", err)
 	}

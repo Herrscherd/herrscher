@@ -7,7 +7,7 @@ import (
 	"io/fs"
 	"log/slog"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/memory"
 )
 
 const (
@@ -17,53 +17,53 @@ const (
 )
 
 type projectableMemory struct {
-	contracts.Memory
+	memory.Memory
 
 	log *slog.Logger
 }
 
 // ProjectableMemory hides, whatever its key, every skill IsProjected rejects from recalls, searches, edges and links, and fails a recall of an absent or hidden key with the same error.
-func ProjectableMemory(log *slog.Logger, mem contracts.Memory) contracts.Memory {
+func ProjectableMemory(log *slog.Logger, mem memory.Memory) memory.Memory {
 	if mem == nil {
 		return nil
 	}
 	return projectableMemory{Memory: mem, log: log}
 }
 
-func (m projectableMemory) Recall(ctx context.Context, key string, depth int) (contracts.Subgraph, error) {
+func (m projectableMemory) Recall(ctx context.Context, key string, depth int) (memory.Subgraph, error) {
 	subgraph, err := m.Memory.Recall(ctx, key, depth)
 	if errors.Is(err, fs.ErrNotExist) {
-		return contracts.Subgraph{}, absentKey(key)
+		return memory.Subgraph{}, absentKey(key)
 	}
 	if err != nil {
-		return contracts.Subgraph{}, err
+		return memory.Subgraph{}, err
 	}
 	if unprojectableSkill(subgraph.Root) {
-		return contracts.Subgraph{}, absentKey(key)
+		return memory.Subgraph{}, absentKey(key)
 	}
 	vis := newVisibility(m.log, m.Memory)
-	vis.start(append([]contracts.Node{subgraph.Root}, subgraph.Nodes...))
+	vis.start(append([]memory.Node{subgraph.Root}, subgraph.Nodes...))
 	root, err := vis.node(ctx, subgraph.Root)
 	if err != nil {
-		return contracts.Subgraph{}, err
+		return memory.Subgraph{}, err
 	}
 	nodes, err := vis.nodes(ctx, subgraph.Nodes)
 	if err != nil {
-		return contracts.Subgraph{}, err
+		return memory.Subgraph{}, err
 	}
 	edges, err := vis.links(ctx, subgraph.Root.Key, subgraph.Edges)
 	if err != nil {
-		return contracts.Subgraph{}, err
+		return memory.Subgraph{}, err
 	}
 	vis.report(key)
-	return contracts.Subgraph{Root: root, Nodes: nodes, Edges: edges}, nil
+	return memory.Subgraph{Root: root, Nodes: nodes, Edges: edges}, nil
 }
 
 func absentKey(key string) error {
 	return fmt.Errorf("recall %q: %w", key, fs.ErrNotExist)
 }
 
-func (m projectableMemory) Search(ctx context.Context, query contracts.Query) ([]contracts.Node, error) {
+func (m projectableMemory) Search(ctx context.Context, query memory.Query) ([]memory.Node, error) {
 	fetch := min(query.Limit, maxSearchFetch)
 	vis := newVisibility(m.log, m.Memory)
 	for {
@@ -86,7 +86,7 @@ func (m projectableMemory) Search(ctx context.Context, query contracts.Query) ([
 	}
 }
 
-func truncated(nodes []contracts.Node, limit int) []contracts.Node {
+func truncated(nodes []memory.Node, limit int) []memory.Node {
 	if limit > 0 && len(nodes) > limit {
 		return nodes[:limit]
 	}
@@ -98,7 +98,7 @@ type droppedLink struct {
 }
 
 type visibility struct {
-	mem      contracts.Memory
+	mem      memory.Memory
 	log      *slog.Logger
 	known    map[string]bool
 	lookups  int
@@ -106,11 +106,11 @@ type visibility struct {
 	cutOwner string
 }
 
-func newVisibility(log *slog.Logger, mem contracts.Memory) *visibility {
+func newVisibility(log *slog.Logger, mem memory.Memory) *visibility {
 	return &visibility{mem: mem, log: log, known: make(map[string]bool), cuts: make(map[droppedLink]bool)}
 }
 
-func (v *visibility) start(nodes []contracts.Node) {
+func (v *visibility) start(nodes []memory.Node) {
 	clear(v.cuts)
 	v.cutOwner = ""
 	for _, node := range nodes {
@@ -150,8 +150,8 @@ func (v *visibility) lookup(ctx context.Context, key string) (bool, error) {
 	return !unprojectableSkill(subgraph.Root), nil
 }
 
-func (v *visibility) nodes(ctx context.Context, nodes []contracts.Node) ([]contracts.Node, error) {
-	var out []contracts.Node
+func (v *visibility) nodes(ctx context.Context, nodes []memory.Node) ([]memory.Node, error) {
+	var out []memory.Node
 	for _, node := range nodes {
 		ok, err := v.visible(ctx, node.Key)
 		if err != nil {
@@ -169,17 +169,17 @@ func (v *visibility) nodes(ctx context.Context, nodes []contracts.Node) ([]contr
 	return out, nil
 }
 
-func (v *visibility) node(ctx context.Context, node contracts.Node) (contracts.Node, error) {
+func (v *visibility) node(ctx context.Context, node memory.Node) (memory.Node, error) {
 	links, err := v.links(ctx, node.Key, node.Links)
 	if err != nil {
-		return contracts.Node{}, err
+		return memory.Node{}, err
 	}
 	node.Links = links
 	return node, nil
 }
 
-func (v *visibility) links(ctx context.Context, owner string, links []contracts.Link) ([]contracts.Link, error) {
-	var out []contracts.Link
+func (v *visibility) links(ctx context.Context, owner string, links []memory.Link) ([]memory.Link, error) {
+	var out []memory.Link
 	for _, link := range links {
 		capped := v.exhausted(link.To)
 		ok, err := v.visible(ctx, link.To)
@@ -206,6 +206,6 @@ func (v *visibility) report(root string) {
 	v.log.Warn("link resolution bound reached, links dropped", "root", root, "dropped_links", len(v.cuts), "bound", maxLinkLookups)
 }
 
-func unprojectableSkill(node contracts.Node) bool {
-	return node.Kind == contracts.KindSkill && !IsProjected(node)
+func unprojectableSkill(node memory.Node) bool {
+	return node.Kind == memory.KindSkill && !IsProjected(node)
 }

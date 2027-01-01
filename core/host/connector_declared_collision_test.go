@@ -18,6 +18,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/connection/relay"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/connectionview"
+	"github.com/Herrscherd/herrscher/core/operatorterminal"
 )
 
 func TestAPlainAddOverADeclaredConnectionIsRefusedBeforeTheCatalogAdds(t *testing.T) {
@@ -104,7 +106,7 @@ func TestTheTerminalAddRefusesAnIdentifierADeclaredConnectionHolds(t *testing.T)
 	box := connectorNameOf(t, "box")
 
 	written := false
-	err = ConnectorTerminal(clitext.NewMessages(), statePath, fake.Connector()).Add(t.Context(), box, func(connectors.Commit) error {
+	err = operatorterminal.Connector(clitext.NewMessages(), statePath, fake.Connector()).Add(t.Context(), box, func(connectors.Commit) error {
 		written = true
 		return nil
 	})
@@ -126,7 +128,7 @@ func TestTheTerminalAddRefusesAnIdentifierADeclaredConnectionHolds(t *testing.T)
 	}
 
 	other := connectorNameOf(t, "other")
-	err = ConnectorTerminal(clitext.NewMessages(), statePath, fake.Connector()).Add(t.Context(), other, func(connectors.Commit) error { return nil })
+	err = operatorterminal.Connector(clitext.NewMessages(), statePath, fake.Connector()).Add(t.Context(), other, func(connectors.Commit) error { return nil })
 	if err != nil {
 		t.Fatalf("a terminal add over a free identifier gave %v, want nil", err)
 	}
@@ -138,11 +140,11 @@ func TestTheTerminalWriteHoldsTheConnectionLockAcrossRecheckAndWrite(t *testing.
 		t.Fatal(err)
 	}
 	fake := connectorstest.New(t, "alpha")
-	err := ConnectorTerminal(clitext.NewMessages(), statePath, fake.Connector()).Add(t.Context(), connectorNameOf(t, "box"), func(commit connectors.Commit) error {
+	err := operatorterminal.Connector(clitext.NewMessages(), statePath, fake.Connector()).Add(t.Context(), connectorNameOf(t, "box"), func(commit connectors.Commit) error {
 		return commit(func() error {
 			ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
 			defer cancel()
-			unlock, lockErr := lockConnectionIDs(ctx, statePath)
+			unlock, lockErr := connectionview.LockIDs(ctx, statePath)
 			if lockErr == nil {
 				unlock()
 				return errors.New("the connection lock was free during the terminal write: a declaration could land between the recheck and the write")
@@ -175,11 +177,11 @@ func TestADeclarationIsNotBlockedByAnOpenTerminalPrompt(t *testing.T) {
 	answered := make(chan struct{})
 	terminal := make(chan error, 1)
 	go func() {
-		terminal <- ConnectorTerminal(clitext.NewMessages(), statePath, connector).Add(t.Context(), box, func(commit connectors.Commit) error {
+		terminal <- operatorterminal.Connector(clitext.NewMessages(), statePath, connector).Add(t.Context(), box, func(commit connectors.Commit) error {
 			close(prompting)
 			<-answered
 			return commit(func() error {
-				return ConnectorTerminalService(statePath, connector).Add(t.Context(), connectors.Instance{Name: "box", Kind: connectorstest.KindPlain}, nil)
+				return operatorterminal.ConnectorService(statePath, connector).Add(t.Context(), connectors.Instance{Name: "box", Kind: connectorstest.KindPlain}, nil)
 			})
 		})
 	}()
@@ -223,7 +225,7 @@ func TestAConnectionAddAndATerminalWriteOfOneIdentifierAreSerialized(t *testing.
 	overlapped := make(chan bool, 1)
 	terminal := make(chan error, 1)
 	go func() {
-		terminal <- ConnectorTerminal(clitext.NewMessages(), statePath, connector).Add(t.Context(), box, func(commit connectors.Commit) error {
+		terminal <- operatorterminal.Connector(clitext.NewMessages(), statePath, connector).Add(t.Context(), box, func(commit connectors.Commit) error {
 			return commit(func() error {
 				close(entered)
 				select {
@@ -232,7 +234,7 @@ func TestAConnectionAddAndATerminalWriteOfOneIdentifierAreSerialized(t *testing.
 				case <-time.After(300 * time.Millisecond):
 					overlapped <- false
 				}
-				return ConnectorTerminalService(statePath, connector).Add(t.Context(), connectors.Instance{Name: "box", Kind: connectorstest.KindPlain}, nil)
+				return operatorterminal.ConnectorService(statePath, connector).Add(t.Context(), connectors.Instance{Name: "box", Kind: connectorstest.KindPlain}, nil)
 			})
 		})
 	}()

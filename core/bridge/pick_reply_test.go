@@ -5,9 +5,10 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
-type pickingBackend struct{ contracts.Backend }
+type pickingBackend struct{ backend.Backend }
 
 func (pickingBackend) InjectChoice(_ context.Context, value string) (string, error) {
 	return "picked " + value, nil
@@ -25,7 +26,7 @@ func TestRunPickEchoesTheTurnIDOfThePickEvent(t *testing.T) {
 	if len(sink.events) != 1 {
 		t.Fatalf("pick emitted %d events, want one reply", len(sink.events))
 	}
-	if reply := sink.events[0]; reply.TurnID != "turn-pick" || !reply.Done {
+	if reply := sink.events[0]; reply.TurnID != "turn-pick" || !isDone(reply) {
 		t.Fatalf("pick reply = %+v, want the done reply carrying the pick's TurnID turn-pick", reply)
 	}
 }

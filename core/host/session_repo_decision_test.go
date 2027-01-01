@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
 
@@ -87,7 +88,7 @@ func TestSessionRepoVerbsAreAnnouncedToTheirSession(t *testing.T) {
 	for _, verb := range []string{"git", "commit", "commits", "changes", "push", "revert", "checkpoints", "rewind", "undo", "fork"} {
 		words := []string{"session", verb}
 		t.Run(strings.Join(words, " "), func(t *testing.T) {
-			if !announcedRun(reg.Index(), words) {
+			if !admission.Announced(reg.Index(), words) {
 				t.Fatalf("%v is not announced to the session that runs it", words)
 			}
 		})

@@ -5,9 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/session/budget"
 	"github.com/Herrscherd/herrscher/core/internal/session/roster"
@@ -32,7 +31,7 @@ func (b *askedBudgets) SetCohort(name string, change budget.Change) (int, error)
 
 func setBudget(t *testing.T, budgets Budgets, lang i18n.Language, args ...string) (string, error) {
 	t.Helper()
-	return run(t, func(messages *clitext.Messages, name func(verb string) contracts.Name) contracts.LeafNode {
+	return run(t, func(messages *clitext.Messages, name func(verb string) command.Name) command.LeafNode {
 		return SetBudget(name, BudgetNeeds{Messages: messages, Language: func() i18n.Language { return lang }, Budgets: budgets})
 	}, lang, append([]string{"set-budget"}, args...)...)
 }

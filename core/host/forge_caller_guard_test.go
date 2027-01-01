@@ -6,8 +6,7 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	contractsforge "github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
@@ -53,7 +52,7 @@ func TestAMemberCannotCloneARepositoryHeHoldsNoAccessTo(t *testing.T) {
 		t.Fatal("the covering gate is not a connectors.Service")
 	}
 	cloned := 0
-	cloner := forgeCloner{forges: func() *connectorHost { return hostOfService(service) }, store: st, clone: func(context.Context, contracts.ForgeCredentials, string, string) (string, error) {
+	cloner := forgeCloner{forges: hostOfService(service), store: st, clone: func(context.Context, contractsforge.Credentials, string, string) (string, error) {
 		cloned++
 		return "", nil
 	}}
@@ -79,7 +78,7 @@ func TestARepositoryTheForgeCannotReadIsRefusedInTheWordsOfThePlacement(t *testi
 	if !ok {
 		t.Fatal("the covering gate is not a connectors.Service")
 	}
-	cloner := forgeCloner{forges: func() *connectorHost { return hostOfService(service) }, store: st, clone: func(context.Context, contracts.ForgeCredentials, string, string) (string, error) {
+	cloner := forgeCloner{forges: hostOfService(service), store: st, clone: func(context.Context, contractsforge.Credentials, string, string) (string, error) {
 		return "", forge.ErrRepoSpec
 	}}
 	if _, err = cloner.Clone(WithLocalOperator(t.Context()), prFixtureRepository, t.TempDir()); !errors.Is(err, workplace.ErrRepositorySpec) {

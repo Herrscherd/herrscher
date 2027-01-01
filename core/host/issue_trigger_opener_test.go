@@ -5,14 +5,15 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
+	"github.com/Herrscherd/herrscher/core/internal/connection/hosted"
 	"github.com/Herrscherd/herrscher/core/internal/issuetrigger"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
 )
 
-func issueTriggerForges(t *testing.T, agents map[string]connectors.Access) *connectorHost {
+func issueTriggerForges(t *testing.T, agents map[string]connectors.Access) *hosted.Families {
 	t.Helper()
 	registerOnlyForgePlugin(t, testForgePlugin(nil))
 	catalog := connectors.Open(t.TempDir(), sessionforgetest.ForgeKind)
@@ -27,7 +28,7 @@ func issueTriggerForges(t *testing.T, agents map[string]connectors.Access) *conn
 
 func issueTriggerTarget(t *testing.T, agent string) issuetrigger.Target {
 	t.Helper()
-	repo, err := contracts.ParseRepoRef("forge.example.test/herrscherd/herrscher")
+	repo, err := forge.ParseRepoRef("forge.example.test/herrscherd/herrscher")
 	if err != nil {
 		t.Fatalf("ParseRepoRef: %v", err)
 	}
@@ -36,19 +37,19 @@ func issueTriggerTarget(t *testing.T, agent string) issuetrigger.Target {
 
 func TestTheIssueTriggerOpenerSendsNoForgeRequestWithoutTheRight(t *testing.T) {
 	forges := issueTriggerForges(t, map[string]connectors.Access{"reviewer": connectors.AccessWrite})
-	forge, err := issueTriggerOpener(forges)(t.Context(), issueTriggerTarget(t, "karamon"))
+	codeForge, err := issueTriggerOpener(forges)(t.Context(), issueTriggerTarget(t, "karamon"))
 	if !errors.Is(err, connectors.ErrRepositoryRefused) {
 		t.Fatalf("opener err = %v, want ErrRepositoryRefused: the target agent has no right on the repository", err)
 	}
-	if forge != nil {
-		t.Fatalf("the opener returned a live forge %v to an agent without right", forge)
+	if codeForge != nil {
+		t.Fatalf("the opener returned a live forge %v to an agent without right", codeForge)
 	}
 }
 
 func TestTheIssueTriggerOpenerHandsTheTokenOnlyWithTheTargetAgentsRight(t *testing.T) {
 	forges := issueTriggerForges(t, map[string]connectors.Access{"karamon": connectors.AccessRead})
 	target := issueTriggerTarget(t, "karamon")
-	service, ok := forges.forgeService()
+	service, ok := forges.Forge()
 	if !ok {
 		t.Fatal("no forge service")
 	}

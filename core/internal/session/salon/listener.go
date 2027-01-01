@@ -9,8 +9,7 @@ import (
 	"sync"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 	"github.com/Herrscherd/herrscher/core/internal/session/readledger"
 )
@@ -30,7 +29,7 @@ type Needs struct {
 	Sources func() []audience.Source
 	Cursors Cursors
 	Held    func(kind, channel string) []string
-	Take    func(ctx context.Context, inbound contracts.Inbound, read *readledger.Entry) error
+	Take    func(ctx context.Context, inbound gateway.Inbound, read *readledger.Entry) error
 	Behind  func(channel string)
 	After   func(delay time.Duration) <-chan time.Time
 	Log     *slog.Logger

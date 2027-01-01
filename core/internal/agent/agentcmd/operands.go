@@ -4,7 +4,7 @@ import (
 	"slices"
 	"strings"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
@@ -24,8 +24,6 @@ const (
 	paramSoul    = "soul"
 	paramTags    = "tags"
 	paramValue   = "value"
-
-	nameHint = "use letters, digits, - or _ (max 64)"
 )
 
 var (
@@ -35,7 +33,7 @@ var (
 	errMCPRemoved     = localized.NewSentinel(clitext.HostErrAgentMCPRemoved, "agent create no longer takes --mcp")
 )
 
-func namedAgent(input contracts.Input) (string, error) {
+func namedAgent(input command.Input) (string, error) {
 	name, given := input.Lookup(paramName)
 	if !given {
 		return "", errMissingName
@@ -43,28 +41,28 @@ func namedAgent(input contracts.Input) (string, error) {
 	return slug.Of(name), nil
 }
 
-func newAgent(input contracts.Input) (agent.CreateSpec, error) {
+func (c commands) newAgent(input command.Input) (agent.CreateSpec, error) {
 	text, given := input.Lookup(paramName)
 	if !given {
 		return agent.CreateSpec{}, errMissingName
 	}
 	name := slug.Of(text)
 	if name == "" {
-		return agent.CreateSpec{}, &cli.InvalidValueError{Field: paramName, Value: text, Hint: nameHint}
+		return agent.CreateSpec{}, &cli.InvalidValueError{Field: paramName, Value: text, Hint: c.text(clitext.HostAgentHintName, nil)}
 	}
 	if servers, _ := input.Lookup(paramMCP); strings.TrimSpace(servers) != "" {
 		return agent.CreateSpec{}, errMCPRemoved
 	}
 	soul, _ := input.Lookup(paramSoul)
 	backend, _ := input.Lookup(paramBackend)
-	command, _ := input.Lookup(paramCommand)
+	commandLine, _ := input.Lookup(paramCommand)
 	host, _ := input.Lookup(paramHost)
 	tags, _ := input.Lookup(paramTags)
 	return agent.CreateSpec{
 		Name:    name,
 		Soul:    soul,
 		Backend: backend,
-		Cmd:     command,
+		Cmd:     commandLine,
 		Host:    strings.TrimSpace(host),
 		Tags:    strings.Fields(strings.ReplaceAll(tags, ",", " ")),
 	}, nil
@@ -76,7 +74,7 @@ type replyOperands struct {
 	channels []string
 }
 
-func readReplyOperands(input contracts.Input) (replyOperands, error) {
+func readReplyOperands(input command.Input) (replyOperands, error) {
 	rest := slices.Clone(input.Rest)
 	name, given := input.Lookup(paramName)
 	if !given {
@@ -92,7 +90,7 @@ func readReplyOperands(input contracts.Input) (replyOperands, error) {
 	return replyOperands{name: slug.Of(name), rule: rule, channels: rest}, nil
 }
 
-func givenCaps(input contracts.Input) map[agent.Cap]string {
+func givenCaps(input command.Input) map[agent.Cap]string {
 	given := make(map[agent.Cap]string)
 	for _, limit := range []agent.Cap{agent.CapMemoryRecall, agent.CapSkillsMenu, agent.CapSkillsExpansion, agent.CapSessionCost} {
 		if text, found := input.Lookup(string(limit)); found {

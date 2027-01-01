@@ -6,9 +6,9 @@ import (
 	"strconv"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -35,7 +35,7 @@ var errReplayIsLocal = localized.NewSentinel(clitext.SessionWatchLocalOnly, "ses
 // Events reads the live events the daemon keeps of its sessions.
 type Events interface {
 	Current() uint64
-	CatchUp(cursor protocol.EventCursor, upTo uint64) []protocol.EventFrame
+	CatchUp(cursor protocol.EventCursor, upTo uint64) []contracts.EventFrame
 }
 
 // WatchNeeds is what the commands that follow a session ask of their host.
@@ -46,20 +46,20 @@ type WatchNeeds struct {
 }
 
 // Watch returns the command that reads the live events of a session.
-func Watch(name func(verb string) contracts.Name, needs WatchNeeds) contracts.LeafNode {
+func Watch(name func(verb string) command.Name, needs WatchNeeds) command.LeafNode {
 	return watchLeaf(name(VerbWatch), needs.read)
 }
 
 // Attach returns the command that reads the same events for the operator, under a name of its own.
-func Attach(name func(verb string) contracts.Name, needs WatchNeeds) contracts.LeafNode {
+func Attach(name func(verb string) command.Name, needs WatchNeeds) command.LeafNode {
 	return followLeaf(name(verbAttach), needs.read).Role(contracts.RoleOperator)
 }
 
 // ParseWatch reads the arguments of session watch and attach against the declaration of the watch command, and runs nothing.
-func ParseWatch(messages *clitext.Messages, family string, args []string) (contracts.Input, error) {
-	name, err := contracts.ParseName(VerbWatch)
+func ParseWatch(messages *clitext.Messages, family string, args []string) (command.Input, error) {
+	name, err := command.ParseName(VerbWatch)
 	if err != nil {
-		return contracts.Input{}, err
+		return command.Input{}, err
 	}
 	input, err := cli.ParseLeaf(messages, family, VerbWatch, watchLeaf(name, cli.ParseOnly), args)
 	if len(input.Rest) > 0 && input.Rest[0] == input.Get(WatchName) {
@@ -68,19 +68,19 @@ func ParseWatch(messages *clitext.Messages, family string, args []string) (contr
 	return input, err
 }
 
-func watchLeaf(path contracts.Name, run func(context.Context, contracts.Input) (contracts.Result, error)) contracts.LeafNode {
-	return followLeaf(path, run).Role(contracts.RoleViewer).Sessions(contracts.SessionAll)
+func watchLeaf(path command.Name, run func(context.Context, command.Input) (contracts.Result, error)) command.LeafNode {
+	return followLeaf(path, run).Role(contracts.RoleViewer).Sessions(command.SessionAll)
 }
 
-func followLeaf(path contracts.Name, run func(context.Context, contracts.Input) (contracts.Result, error)) contracts.LeafNode {
-	return contracts.Leaf(path, contracts.EffectRead, run).Access(authz.SessionResource).Identified(true).Announced(false).SessionParam(WatchName).
+func followLeaf(path command.Name, run func(context.Context, command.Input) (contracts.Result, error)) command.LeafNode {
+	return command.Leaf(path, contracts.EffectRead, run).Access(authz.SessionResource).Identified(true).Announced(false).SessionParam(WatchName).
 		Param(WatchName, clitext.CmdParamSessionName, true).
 		ValueParam(WatchSince, clitext.CmdParamSessionWatchSince, false).
 		ValueParam(WatchHistory, clitext.CmdParamSessionWatchHistory, false).
 		ValueParam(WatchSinceTurn, clitext.CmdParamSessionWatchSinceTurn, false)
 }
 
-func (n WatchNeeds) read(_ context.Context, input contracts.Input) (contracts.Result, error) {
+func (n WatchNeeds) read(_ context.Context, input command.Input) (contracts.Result, error) {
 	if replayRequested(input) {
 		return contracts.Result{}, errReplayIsLocal
 	}
@@ -100,7 +100,7 @@ func (n WatchNeeds) read(_ context.Context, input contracts.Input) (contracts.Re
 	return contracts.DataResult(string(encoded)), err
 }
 
-func replayRequested(input contracts.Input) bool {
+func replayRequested(input command.Input) bool {
 	_, history := input.Lookup(WatchHistory)
 	_, sinceTurn := input.Lookup(WatchSinceTurn)
 	return history || sinceTurn

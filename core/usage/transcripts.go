@@ -17,8 +17,7 @@ import (
 	"sync"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher/core/declaration"
 )
 
@@ -48,7 +47,7 @@ func (s TranscriptSource) dir() (string, bool) {
 	return format.Dir(s.Home)
 }
 
-func transcriptFormatOf(vendor string) (contracts.TranscriptFormat, bool) {
+func transcriptFormatOf(vendor string) (backend.TranscriptFormat, bool) {
 	decl, ok := declaration.Of(vendor)
 	if !ok || decl.Transcripts == nil {
 		return nil, false
@@ -247,7 +246,7 @@ func (x *TranscriptIndex) scanFile(ctx context.Context, source TranscriptSource,
 		file = known
 	}
 	consumed, err := x.readFile(ctx, root, name, path, file)
-	if errors.Is(err, contracts.ErrTranscriptState) {
+	if errors.Is(err, backend.ErrTranscriptState) {
 		x.logger().Warn("usage transcript: saved state unreadable, the file is read again from its start", "file", path, "err", err)
 		file = &transcriptFile{Vendor: source.Vendor, Account: source.Account}
 	}
@@ -271,7 +270,7 @@ func continues(known *transcriptFile, size int64) bool {
 	if !ok {
 		return false
 	}
-	if _, stateful := format.NewReader("").(contracts.StatefulTranscriptReader); !stateful {
+	if _, stateful := format.NewReader("").(backend.StatefulTranscriptReader); !stateful {
 		return true
 	}
 	return size >= known.Offset && len(known.State) > 0
@@ -303,9 +302,9 @@ func (x *TranscriptIndex) readFile(ctx context.Context, root *os.Root, name, pat
 	return consumed, errors.Join(scanErr, keepState(reader, file), handle.Close())
 }
 
-func openReader(format contracts.TranscriptFormat, path string, file *transcriptFile) (contracts.TranscriptReader, error) {
+func openReader(format backend.TranscriptFormat, path string, file *transcriptFile) (backend.TranscriptReader, error) {
 	reader := format.NewReader(path)
-	stateful, ok := reader.(contracts.StatefulTranscriptReader)
+	stateful, ok := reader.(backend.StatefulTranscriptReader)
 	if !ok || len(file.State) == 0 {
 		return reader, nil
 	}
@@ -315,8 +314,8 @@ func openReader(format contracts.TranscriptFormat, path string, file *transcript
 	return reader, nil
 }
 
-func keepState(reader contracts.TranscriptReader, file *transcriptFile) error {
-	stateful, ok := reader.(contracts.StatefulTranscriptReader)
+func keepState(reader backend.TranscriptReader, file *transcriptFile) error {
+	stateful, ok := reader.(backend.StatefulTranscriptReader)
 	if !ok {
 		return nil
 	}
@@ -328,8 +327,8 @@ func keepState(reader contracts.TranscriptReader, file *transcriptFile) error {
 	return nil
 }
 
-func (x *TranscriptIndex) counter(totals *tally) func(contracts.TokenEvent) {
-	return func(event contracts.TokenEvent) {
+func (x *TranscriptIndex) counter(totals *tally) func(backend.TokenEvent) {
+	return func(event backend.TokenEvent) {
 		if event.DedupeKey != "" && !x.first(event.DedupeKey, event.At) {
 			return
 		}

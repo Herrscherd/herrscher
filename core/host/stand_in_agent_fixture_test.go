@@ -4,9 +4,9 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 
-	"github.com/Herrscherd/herrscher/core/eventwire"
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
@@ -31,7 +31,7 @@ func (a standInAgent) awaitMessage(t *testing.T) contracts.Event {
 	for {
 		select {
 		case event := <-a.heard:
-			if event.T == eventwire.EventInput || event.T == eventwire.EventPick {
+			if event.Body.Type() == contracts.EventInput || event.Body.Type() == contracts.EventPick {
 				return event
 			}
 		case <-limit:
@@ -84,7 +84,7 @@ func (a standInAgent) neverHears(t *testing.T, d *live.Session, item backlog.Ite
 		t.Fatal(err)
 	}
 	awaitSignal(t, pollEvery(t, time.Millisecond), "the message is abandoned", func() bool {
-		return hasAbandonedEvent(tap.snapshot(), item.Event.Text)
+		return hasAbandonedEvent(tap.snapshot(), eventview.Of(item.Event).Text)
 	})
 	stop()
 	if heard := len(a.heard); heard != 0 {

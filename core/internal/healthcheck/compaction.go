@@ -4,7 +4,7 @@ import (
 	"os"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/health"
 )
 
@@ -41,11 +41,11 @@ func latest(runs map[string]health.Compaction, name string) *health.Compaction {
 }
 
 func compactionKey(name string) *health.CompactionKey {
-	plugin, found := compactorPlugin(name)
+	declared, found := compactorPlugin(name)
 	if !found {
 		return nil
 	}
-	env, ok := requiredEnv(plugin.Manifest.Config)
+	env, ok := requiredEnv(declared.Manifest.Config)
 	if !ok {
 		return nil
 	}
@@ -63,19 +63,19 @@ func requiredEnv(settings []contracts.Setting) (string, bool) {
 }
 
 func compactionRun(name string) probeRun {
-	plugin, found := compactorPlugin(name)
-	if !found || plugin.Probe == nil {
+	declared, found := compactorPlugin(name)
+	if !found || declared.Probe == nil {
 		return reports(contracts.ProbeReport{State: contracts.HealthOK})
 	}
-	return pluginRun(plugin.Manifest.Config, plugin.Probe, "", os.Getenv)
+	return pluginRun(declared.Manifest.Config, declared.Probe, "", os.Getenv)
 }
 
-func compactorPlugin(name string) (contracts.Plugin, bool) {
-	compactors := contracts.Default.Compactors()
+func compactorPlugin(name string) (plugin.Plugin, bool) {
+	compactors := plugin.Default.Compactors()
 	for index := range compactors {
 		if compactors[index].Manifest.Kind == name {
 			return compactors[index], true
 		}
 	}
-	return contracts.Plugin{}, false
+	return plugin.Plugin{}, false
 }

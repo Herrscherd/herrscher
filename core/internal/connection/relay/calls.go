@@ -14,7 +14,7 @@ func NewCalls(hub *Hub) Calls {
 
 // Read returns the last calls of a connection, and how many lines could not be read.
 func (c Calls) Read(connID string, limit int) ([]connection.Record, int, error) {
-	journal := c.hub.journalled()
+	journal := c.hub.journal
 	if journal == nil {
 		return nil, 0, nil
 	}
@@ -31,7 +31,7 @@ func (c Calls) Read(connID string, limit int) ([]connection.Record, int, error) 
 
 // HasCalls reports whether a connection has a journalled call.
 func (c Calls) HasCalls(connID string) (bool, error) {
-	journal := c.hub.journalled()
+	journal := c.hub.journal
 	if journal == nil {
 		return false, nil
 	}
@@ -40,7 +40,7 @@ func (c Calls) HasCalls(connID string) (bool, error) {
 
 // SkippedLines returns how many journal lines of a connection could not be read.
 func (c Calls) SkippedLines(connID string) (int, error) {
-	journal := c.hub.journalled()
+	journal := c.hub.journal
 	if journal == nil {
 		return 0, nil
 	}

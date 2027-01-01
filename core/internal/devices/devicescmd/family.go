@@ -8,6 +8,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -44,47 +45,47 @@ type commands struct {
 }
 
 // Family returns the commands that pair devices with the daemon.
-func Family(needs Needs) (contracts.FamilyNode, error) {
+func Family(needs Needs) (command.FamilyNode, error) {
 	return commands{Needs: needs}.node()
 }
 
-func (c commands) node() (contracts.FamilyNode, error) {
+func (c commands) node() (command.FamilyNode, error) {
 	var failures []error
-	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
-	node := contracts.Family(
+	name := func(text string) command.Name { return cli.TreeName(text, &failures) }
+	node := command.Family(
 		name(FamilyName), contracts.RoleOperator,
-		contracts.Leaf(name("pair"), contracts.EffectAdmin, c.pairRun).HumanDecides(cli.AlwaysHuman).Access(deviceResource).
+		command.Leaf(name("pair"), contracts.EffectAdmin, c.pairRun).HumanDecides(cli.AlwaysHuman).Access(deviceResource).
 			ValueParam("name", clitext.CmdParamDevicePairName, false).
 			ValueParam("role", clitext.CmdParamDevicePairRole, false).
 			ValueParam("platform", clitext.CmdParamDevicePairPlatform, false),
-		contracts.Leaf(name("approve"), contracts.EffectAdmin, c.approveRun).HumanDecides(cli.AlwaysHuman).Role(contracts.RoleOwner).Access(deviceResource).
+		command.Leaf(name("approve"), contracts.EffectAdmin, c.approveRun).HumanDecides(cli.AlwaysHuman).Role(contracts.RoleOwner).Access(deviceResource).
 			ValueParam("code", clitext.CmdParamDeviceApproveCode, false).
 			ValueParam("fingerprint", clitext.CmdParamDeviceApproveFingerprint, false),
-		contracts.Leaf(name(verbDeny), contracts.EffectAdmin, c.denyRun).HumanDecides(cli.AlwaysHuman).Access(deviceResource).
+		command.Leaf(name(verbDeny), contracts.EffectAdmin, c.denyRun).HumanDecides(cli.AlwaysHuman).Access(deviceResource).
 			ValueParam("code", clitext.CmdParamDeviceDenyCode, false),
-		contracts.Leaf(name("list"), contracts.EffectRead, c.listRun),
-		contracts.Leaf(name("revoke"), contracts.EffectAdmin, c.revokeRun).HumanDecides(cli.AlwaysHuman).Access(deviceResource).
+		command.Leaf(name("list"), contracts.EffectRead, c.listRun),
+		command.Leaf(name("revoke"), contracts.EffectAdmin, c.revokeRun).HumanDecides(cli.AlwaysHuman).Access(deviceResource).
 			ValueParam("id", clitext.CmdParamDeviceRevokeID, false),
-	).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).RoleRefusal(string(ErrNeedsRoles.Key()))
+	).Sessions(command.SessionNever).Stewards(command.SessionNever).RoleRefusal(string(ErrNeedsRoles.Key()))
 	if len(failures) > 0 {
-		return contracts.FamilyNode{}, errors.Join(failures...)
+		return command.FamilyNode{}, errors.Join(failures...)
 	}
 	return node, nil
 }
 
-func (c commands) pairRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) pairRun(ctx context.Context, input command.Input) (contracts.Result, error) {
 	return cli.Data(c.pair(ctx, c.Lang(), input))
 }
 
-func (c commands) approveRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) approveRun(ctx context.Context, input command.Input) (contracts.Result, error) {
 	return cli.Data(c.approve(ctx, c.Lang(), input))
 }
 
-func (c commands) denyRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) denyRun(_ context.Context, input command.Input) (contracts.Result, error) {
 	return cli.Data(c.deny(c.Lang(), input))
 }
 
-func (c commands) listRun(_ context.Context, _ contracts.Input) (contracts.Result, error) {
+func (c commands) listRun(_ context.Context, _ command.Input) (contracts.Result, error) {
 	listing, err := c.list()
 	if err != nil {
 		return contracts.Result{}, err
@@ -92,11 +93,11 @@ func (c commands) listRun(_ context.Context, _ contracts.Input) (contracts.Resul
 	return contracts.DataResult(listing), nil
 }
 
-func (c commands) revokeRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) revokeRun(_ context.Context, input command.Input) (contracts.Result, error) {
 	return cli.Data(c.revoke(c.Lang(), input))
 }
 
-func (c commands) pair(ctx context.Context, lang i18n.Language, input contracts.Input) (string, error) {
+func (c commands) pair(ctx context.Context, lang i18n.Language, input command.Input) (string, error) {
 	name := strings.TrimSpace(input.Get("name"))
 	grantedRole := authz.RoleViewer
 	if role := strings.TrimSpace(input.Get("role")); role != "" {
@@ -145,7 +146,7 @@ func (c commands) announcement(text *clitext.Translator, now time.Time) string {
 	return text.Text(clitext.HostDeviceAnnounceFailed, nil)
 }
 
-func (c commands) approve(ctx context.Context, lang i18n.Language, input contracts.Input) (string, error) {
+func (c commands) approve(ctx context.Context, lang i18n.Language, input command.Input) (string, error) {
 	code, err := codeOperand(input)
 	if err != nil {
 		return "", err
@@ -201,7 +202,7 @@ func (c commands) sign(ctx context.Context, lang i18n.Language, code devices.Pai
 	return out, nil
 }
 
-func (c commands) deny(lang i18n.Language, input contracts.Input) (string, error) {
+func (c commands) deny(lang i18n.Language, input command.Input) (string, error) {
 	code, err := codeOperand(input)
 	if err != nil {
 		return "", err
@@ -224,7 +225,7 @@ func (c commands) list() (deviceListing, error) {
 	return listing, nil
 }
 
-func (c commands) revoke(lang i18n.Language, input contracts.Input) (string, error) {
+func (c commands) revoke(lang i18n.Language, input command.Input) (string, error) {
 	operand := strings.TrimSpace(cli.FirstOperand(input.Get("id"), input.Rest))
 	if operand == "" {
 		return "", errIDMissing
@@ -239,7 +240,7 @@ func (c commands) revoke(lang i18n.Language, input contracts.Input) (string, err
 	return c.Messages.For(lang).Text(clitext.HostDeviceRevoked, clitext.Params{clitext.ParamID: deviceID.String()}), nil
 }
 
-func codeOperand(input contracts.Input) (devices.PairingCode, error) {
+func codeOperand(input command.Input) (devices.PairingCode, error) {
 	operand := strings.TrimSpace(cli.FirstOperand(input.Get("code"), input.Rest))
 	if operand == "" {
 		return devices.PairingCode{}, errCodeMissing

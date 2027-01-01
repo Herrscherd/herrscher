@@ -14,6 +14,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
@@ -47,6 +49,12 @@ type TimeoutError struct {
 func (e *TimeoutError) Error() string { return e.Err.Error() }
 
 func (e *TimeoutError) Unwrap() error { return e.Err }
+
+// Phrase writes the deadline in lang, and keeps the words that Err adds to ErrTimeout.
+func (e *TimeoutError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
+	phrase := messages.For(lang).Text(clitext.DeviceFaultTailscaleTimeout, clitext.Params{clitext.ParamDuration: clitext.FormatDuration(lang, e.After)})
+	return strings.Replace(e.Error(), ErrTimeout.Error(), phrase, 1)
+}
 
 // Client talks to the local API of tailscaled over its unix socket.
 type Client struct {

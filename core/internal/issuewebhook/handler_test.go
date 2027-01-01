@@ -17,7 +17,7 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/forge"
 )
 
 const (
@@ -61,35 +61,35 @@ type fakeDelivery struct {
 	Ignored bool      `json:"ignored"`
 }
 
-func fakeParse(event string, body []byte) (contracts.IssueAnnouncement, bool, error) {
+func fakeParse(event string, body []byte) (forge.IssueAnnouncement, bool, error) {
 	if event != testEvent {
-		return contracts.IssueAnnouncement{}, false, nil
+		return forge.IssueAnnouncement{}, false, nil
 	}
 	var received fakeDelivery
 	if err := json.Unmarshal(body, &received); err != nil {
-		return contracts.IssueAnnouncement{}, false, err
+		return forge.IssueAnnouncement{}, false, err
 	}
 	if received.Ignored {
-		return contracts.IssueAnnouncement{}, false, nil
+		return forge.IssueAnnouncement{}, false, nil
 	}
-	repo, err := contracts.ParseRepoRef(received.Repo)
+	repo, err := forge.ParseRepoRef(received.Repo)
 	if err != nil {
-		return contracts.IssueAnnouncement{}, false, err
+		return forge.IssueAnnouncement{}, false, err
 	}
-	ref, err := contracts.NewIssueRef(repo, received.Number)
+	ref, err := forge.NewIssueRef(repo, received.Number)
 	if err != nil {
-		return contracts.IssueAnnouncement{}, false, err
+		return forge.IssueAnnouncement{}, false, err
 	}
-	return contracts.IssueAnnouncement{
+	return forge.IssueAnnouncement{
 		Repo:  repo,
-		Issue: contracts.Issue{Ref: ref, Title: "t", Body: "hello @alice", Labels: []string{"ready"}},
+		Issue: forge.Issue{Ref: ref, Title: "t", Body: "hello @alice", Labels: []string{"ready"}},
 		Texts: []string{"hello @alice"},
 		Stamp: received.Stamp,
 	}, true, nil
 }
 
-func testWebhook() *contracts.IssueWebhook {
-	return &contracts.IssueWebhook{
+func testWebhook() *forge.IssueWebhook {
+	return &forge.IssueWebhook{
 		Route:           testRoute,
 		EventHeader:     eventHeader,
 		DeliveryHeader:  deliveryHeader,
@@ -391,14 +391,14 @@ func TestUndeclaredWebhookIsRefused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for name, webhook := range map[string]*contracts.IssueWebhook{
+	for name, webhook := range map[string]*forge.IssueWebhook{
 		"nil":       nil,
 		"no route":  {EventHeader: eventHeader, DeliveryHeader: deliveryHeader, SignatureHeader: signatureHdr, SignaturePrefix: "sha256=", Parse: fakeParse},
 		"no parser": {Route: testRoute, EventHeader: eventHeader, DeliveryHeader: deliveryHeader, SignatureHeader: signatureHdr, SignaturePrefix: "sha256="},
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, err := newHandler(webhook, cfg, (&recorder{}).Dispatch, slog.New(slog.DiscardHandler), testNow)
-			if !errors.Is(err, contracts.ErrInvalidIssueWebhook) {
+			if !errors.Is(err, forge.ErrInvalidIssueWebhook) {
 				t.Fatalf("newHandler error = %v, want ErrInvalidIssueWebhook", err)
 			}
 		})

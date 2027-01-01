@@ -8,8 +8,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -53,6 +53,7 @@ type Needs struct {
 	Template        func(session string) worktreerules.Template
 	ProjectTemplate func(project string) worktreerules.Template
 	Trust           func() reviewloop.Trust
+	Delegate        sessionforge.Delegate
 	Limit           time.Duration
 	SpawnLimit      time.Duration
 }
@@ -61,10 +62,10 @@ type commands struct {
 	Needs
 }
 
-type naming func(verb string) contracts.Name
+type naming func(verb string) command.Name
 
 type request struct {
-	contracts.Input
+	command.Input
 
 	session  string
 	language i18n.Language
@@ -73,12 +74,12 @@ type request struct {
 type runner func(ctx context.Context, asked request) (contracts.Result, error)
 
 // SessionCommands returns the commands that act on the pull request and the issues of a session.
-func SessionCommands(needs Needs) ([]contracts.Command, error) {
+func SessionCommands(needs Needs) ([]command.Command, error) {
 	shared := commands{needs}
 	var failures []error
-	name := func(verb string) contracts.Name { return cli.TreeName(verb, &failures) }
-	declared := []contracts.Command{
-		contracts.Group(
+	name := func(verb string) command.Name { return cli.TreeName(verb, &failures) }
+	declared := []command.Command{
+		command.Group(
 			name(groupPull),
 			shared.open(name),
 			shared.status(name),
@@ -99,7 +100,7 @@ func SessionCommands(needs Needs) ([]contracts.Command, error) {
 			shared.inbox(name),
 			shared.file(name),
 		),
-		contracts.Group(
+		command.Group(
 			name(groupIssue),
 			shared.issues(name),
 			shared.issue(name),
@@ -115,19 +116,19 @@ func SessionCommands(needs Needs) ([]contracts.Command, error) {
 }
 
 // Family returns the commands that list the issues and the pull requests of a project.
-func Family(needs Needs) (contracts.FamilyNode, error) {
+func Family(needs Needs) (command.FamilyNode, error) {
 	shared := commands{needs}
 	var failures []error
-	name := func(verb string) contracts.Name { return cli.TreeName(verb, &failures) }
-	node := contracts.Family(name(FamilyName), contracts.RoleViewer, shared.projectIssues(name), shared.projectPulls(name))
+	name := func(verb string) command.Name { return cli.TreeName(verb, &failures) }
+	node := command.Family(name(FamilyName), contracts.RoleViewer, shared.projectIssues(name), shared.projectPulls(name))
 	if len(failures) > 0 {
-		return contracts.FamilyNode{}, errors.Join(failures...)
+		return command.FamilyNode{}, errors.Join(failures...)
 	}
 	return node, nil
 }
 
-func (c commands) onSession(name contracts.Name, effect contracts.Effect, run runner) contracts.LeafNode {
-	return contracts.Leaf(name, effect, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) onSession(name command.Name, effect contracts.Effect, run runner) command.LeafNode {
+	return command.Leaf(name, effect, func(ctx context.Context, input command.Input) (contracts.Result, error) {
 		session := input.Get(paramName)
 		asked := request{Input: input, session: session, language: c.Language(session)}
 		result, err := run(ctx, asked)
@@ -138,22 +139,22 @@ func (c commands) onSession(name contracts.Name, effect contracts.Effect, run ru
 	}).Bound(c.Limit).SessionParam(paramName)
 }
 
-func (c commands) onPull(name contracts.Name, effect contracts.Effect, run runner) contracts.LeafNode {
+func (c commands) onPull(name command.Name, effect contracts.Effect, run runner) command.LeafNode {
 	return c.onSession(name, effect, run).Param(paramName, clitext.CmdParamSessionName, true)
 }
 
-func (c commands) readPull(name contracts.Name, run runner) contracts.LeafNode {
+func (c commands) readPull(name command.Name, run runner) command.LeafNode {
 	return c.onPull(name, contracts.EffectRead, run).Role(contracts.RoleViewer)
 }
 
-func (c commands) writePull(name contracts.Name, run runner) contracts.LeafNode {
-	return c.onPull(name, contracts.EffectSend, run).Sessions(contracts.SessionAll).Access(authz.SessionResource)
+func (c commands) writePull(name command.Name, run runner) command.LeafNode {
+	return c.onPull(name, contracts.EffectSend, run).Sessions(command.SessionAll).Access(authz.SessionResource)
 }
 
-func (c commands) decidePull(name contracts.Name, effect contracts.Effect, run runner) contracts.LeafNode {
+func (c commands) decidePull(name command.Name, effect contracts.Effect, run runner) command.LeafNode {
 	return c.onPull(name, effect, run).
 		Role(contracts.RoleOperator).
-		Stewards(contracts.SessionAsks).
+		Stewards(command.SessionAsks).
 		Reach(contracts.UIReachAll()).
 		Access(authz.SessionResource)
 }

@@ -8,10 +8,11 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
-func gatewayPlugin(body string) []contracts.Plugin {
-	return []contracts.Plugin{{
+func gatewayPlugin(body string) []plugin.Plugin {
+	return []plugin.Plugin{{
 		Manifest: contracts.Manifest{Kind: "fake"},
 		Skills:   treeOf(map[string]string{"demo": body}),
 	}}

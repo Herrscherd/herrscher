@@ -8,9 +8,9 @@ import (
 	"testing/synctest"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 
-	"github.com/Herrscherd/herrscher/core/eventwire"
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/parkedturns"
 	"github.com/Herrscherd/herrscher/core/internal/session/pause"
@@ -109,8 +109,8 @@ func TestInterruptWhileARelaunchedTurnWaitsForTheSlotDiscardsIt(t *testing.T) {
 		time.Sleep(time.Second)
 		synctest.Wait()
 		for len(toBridge) > 0 {
-			if sent := <-toBridge; sent.T == eventwire.EventInput {
-				t.Fatalf("the interrupted turn %q reached the bridge", sent.Text)
+			if sent := <-toBridge; sent.Body.Type() == contracts.EventInput {
+				t.Fatalf("the interrupted turn %q reached the bridge", eventview.Of(sent).Text)
 			}
 		}
 		if kept := len(st.ParkedTurns("s1")); kept != 0 {

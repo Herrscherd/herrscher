@@ -4,21 +4,20 @@ import (
 	"io/fs"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/commandregistry"
+	"github.com/Herrscherd/herrscher/core/internal/state/connectionview"
 )
 
 func TestARegisteredConnectorFamilyTakesItsKeysFromItsCatalog(t *testing.T) {
-	hosted := newConnectorHost(clitext.NewMessages(), testLanguage(), nil, nil, connectorServices(t.TempDir(), nil, []*contracts.Connector{deskOperations(&memoryRemote{})}))
 	messages, err := clitext.MessagesWithCatalogs(map[string]fs.FS{deskFamily: deskCatalog()})
 	if err != nil {
 		t.Fatal(err)
 	}
-	reg := cli.NewRegistry(messages)
-	addListHelp(reg)
-	hosted.register(reg)
-	if hosted.families[deskFamily] == nil {
+	reg := commandregistry.New(messages)
+	carried := mountConnectors(reg, nil, connectionview.Services(t.TempDir(), nil, []*connector.Connector{deskOperations(&memoryRemote{})}))
+	if !carried.commands.Has(deskFamily) {
 		t.Fatal("the connector family was refused at registration")
 	}
 	texts, err := clitext.LoadHostTexts()

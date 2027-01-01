@@ -7,8 +7,7 @@ import (
 )
 
 func TestTheTableRunsOnlyTheGatewaysItHoldsByTheirExactKind(t *testing.T) {
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
-	sessions.gateways = []Deps{kindedDep("gateway-a"), {}}
+	sessions := newSessionTable(tableNeeds{messages: clitext.NewMessages(), gateways: []Deps{kindedDep("gateway-a"), {}}})
 	if !sessions.runsGateway("gateway-a") {
 		t.Fatal("a gateway of the daemon is not known")
 	}

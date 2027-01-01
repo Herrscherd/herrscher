@@ -4,14 +4,15 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
 func TestSpecsCarryTheDeclaredAccess(t *testing.T) {
 	reg := NewRegistry(clitext.NewMessages())
-	post := contracts.Leaf(mustName("post"), contracts.EffectSend, noopHandler).Help(clitext.CmdParamHealthDeep).Access(contracts.ResourceConnection)
-	if err := reg.Mount(contracts.Native(), contracts.Family(mustName("chat"), contracts.RoleMember, post)); err != nil {
+	post := command.Leaf(mustName("post"), contracts.EffectSend, noopHandler).Help(clitext.CmdParamHealthDeep).Access(contracts.ResourceConnection)
+	if err := reg.Mount(command.Native(), command.Family(mustName("chat"), contracts.RoleMember, post)); err != nil {
 		t.Fatal(err)
 	}
 	specs, err := reg.Specs(i18n.English)

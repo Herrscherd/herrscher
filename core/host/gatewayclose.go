@@ -5,7 +5,7 @@ import (
 	"log/slog"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 )
 
 const gatewayCloseTimeout = 10 * time.Second
@@ -15,17 +15,17 @@ type gatewayCloseOutcome struct {
 	err  error
 }
 
-func closeGateways(ctx context.Context, gateways []contracts.Gateway, log *slog.Logger) {
+func closeGateways(ctx context.Context, gateways []gateway.Gateway, log *slog.Logger) {
 	closeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), gatewayCloseTimeout)
 	defer cancel()
 	outcomes := make(chan gatewayCloseOutcome, len(gateways))
 	pending := make(map[string]int)
-	for _, gateway := range gateways {
-		closer, ok := gateway.(contracts.GatewayCloser)
+	for _, chatGateway := range gateways {
+		closer, ok := chatGateway.(gateway.Closer)
 		if !ok {
 			continue
 		}
-		kind := gateway.Manifest().Kind
+		kind := chatGateway.Manifest().Kind
 		pending[kind]++
 		go func() {
 			outcomes <- gatewayCloseOutcome{kind: kind, err: closer.Close(closeCtx)}

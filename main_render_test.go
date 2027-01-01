@@ -9,6 +9,7 @@ import (
 	"testing/fstest"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/host"
 )
@@ -58,11 +59,11 @@ func TestDefaultConfigRendersTheRealGatewaySettingsInFrench(t *testing.T) {
 }
 
 func TestRunRefusesACatalogCollisionBeforeAnyCommand(t *testing.T) {
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
-	contracts.Default = contracts.Registry{}
-	contracts.Default.Register(collidingPlugin("alpha", "a"))
-	contracts.Default.Register(collidingPlugin("beta", "b"))
+	saved := plugin.Default
+	t.Cleanup(func() { plugin.Default = saved })
+	plugin.Default = plugin.Registry{}
+	plugin.Default.Register(collidingPlugin("alpha", "a"))
+	plugin.Default.Register(collidingPlugin("beta", "b"))
 	refusal := testMessages().For(clitext.ClientLanguage()).Err()
 	if refusal == nil {
 		t.Fatal("the colliding plugins must break the catalogs")
@@ -116,8 +117,8 @@ func runCaptured(t *testing.T, args ...string) (int, string, string) {
 	return code, string(stdout), string(stderr)
 }
 
-func collidingPlugin(kind, text string) contracts.Plugin {
-	return contracts.Plugin{
+func collidingPlugin(kind, text string) plugin.Plugin {
+	return plugin.Plugin{
 		Manifest: contracts.Manifest{Kind: kind, Category: contracts.CategoryGateway},
 		Catalog: fstest.MapFS{
 			"en.json": &fstest.MapFile{Data: []byte(`[{"id":"x.dup","description":"","other":"` + text + `"}]`)},

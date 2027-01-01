@@ -5,8 +5,8 @@ import (
 	"errors"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/checkout"
 	"github.com/Herrscherd/herrscher/core/internal/sessiongit"
@@ -22,7 +22,7 @@ type pushView struct {
 	Warnings []string `json:"warnings,omitempty"`
 }
 
-func (c commands) push(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) push(ctx context.Context, input command.Input) (contracts.Result, error) {
 	name := input.Get(paramName)
 	pushed, err := c.sendBranch(ctx, name)
 	if err != nil {

@@ -3,24 +3,9 @@ package skilllibrary
 import (
 	"fmt"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
-
-// UnknownAgentError reports an activation for an agent that does not exist.
-type UnknownAgentError struct {
-	Name string
-}
-
-func (e *UnknownAgentError) Error() string {
-	return fmt.Sprintf("unknown agent %q", e.Name)
-}
-
-// Notice names the missing agent in the language of the caller.
-func (e *UnknownAgentError) Notice() contracts.Notice {
-	return clitext.NamedNotice(contracts.CodeUnknownAgent, e.Name)
-}
 
 // Uses keeps the skills each agent loads, and those of an agent that chose none.
 type Uses interface {
@@ -66,7 +51,7 @@ func (e *UnsavedUseError) Unwrap() error {
 // Use applies change. A skill the actor cannot read can still be switched off where it is in use.
 func (d *Desk) Use(actor authz.Actor, change UseChange) (Used, error) {
 	if change.Agent != "" && !d.needs.Agents.Has(change.Agent) {
-		return Used{}, &UnknownAgentError{Name: change.Agent}
+		return Used{}, &agent.UnknownError{Name: change.Agent}
 	}
 	if !change.Off || !d.inUse(change) {
 		if _, err := d.Skill(actor, change.Name); err != nil {

@@ -8,10 +8,11 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/bridge"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/errortext"
 	"github.com/Herrscherd/herrscher/core/internal/inflight"
 	"github.com/Herrscherd/herrscher/core/internal/memory"
 	"github.com/Herrscherd/herrscher/core/internal/metrics"
@@ -49,7 +50,7 @@ type driverNeeds struct {
 	quiet       quiet.Gate
 	routing     func() noticeroute.Policy
 	files       *outfiles.Box
-	fileSenders map[string]contracts.FileSender
+	fileSenders map[string]gateway.FileSender
 
 	gate        budgetGate
 	keepsAccess func() bool
@@ -67,7 +68,7 @@ type driverNeeds struct {
 	telemetry otelexport.Exporter
 
 	relay          mentionRelay
-	mentions       func(context.Context, contracts.Inbound) []contracts.TurnMention
+	mentions       func(context.Context, gateway.Inbound) []contracts.TurnMention
 	renewLease     func()
 	onDayCapParked func()
 
@@ -83,7 +84,7 @@ type noBudgetGate struct{}
 
 func (noBudgetGate) Check(string) budget.Verdict { return budget.Verdict{} }
 
-type mentionRelay func(ctx context.Context, inbound contracts.Inbound) (string, bool, error)
+type mentionRelay func(ctx context.Context, inbound gateway.Inbound) (string, bool, error)
 
 func newDriver(needs driverNeeds) *live.Session {
 	needs.queueCapacity = cmp.Or(needs.queueCapacity, turnQueueCapacity)
@@ -134,7 +135,7 @@ func newDriver(needs driverNeeds) *live.Session {
 		Mentions:    needs.mentions,
 		Project:     needs.sink.Project,
 		Begun:       needs.renewLease,
-		Identify:    newTurnID,
+		Identify:    turn.NewID,
 		Counters:    needs.metrics,
 		Warn:        needs.warn,
 		Now:         time.Now,
@@ -144,7 +145,7 @@ func newDriver(needs driverNeeds) *live.Session {
 }
 
 func (needs driverNeeds) errorText(lang i18n.Language, err error) string {
-	return LocalizeError(needs.messages, lang, err).Error()
+	return errortext.Localize(needs.messages, lang, err).Error()
 }
 
 func (needs driverNeeds) warn(lang i18n.Language, cause error, key clitext.Key, params clitext.Params) {
@@ -175,14 +176,14 @@ func (needs driverNeeds) spending() sessionSpending {
 	return sessionSpending{session: needs.name, model: needs.modelNow, keep: needs.sink.Usage, log: needs.log}
 }
 
-func (needs driverNeeds) fetchAttachments(ctx context.Context, message contracts.Message, hosts map[string]bool) []string {
+func (needs driverNeeds) fetchAttachments(ctx context.Context, message gateway.Message, hosts map[string]bool) []string {
 	return bridge.ResolveAttachments(ctx, Logger(false).With("component", "bridge"), nil, message, needs.name, hosts)
 }
 
-func (needs driverNeeds) settleRecalls(event contracts.Event) contracts.Event {
+func (needs driverNeeds) settleRecalls(event contracts.Event, reply contracts.ReplyEvent) contracts.ReplyEvent {
 	needs.recalls.Observe(event)
-	event.Injected = memory.WithoutKeys(event.Injected)
-	return event
+	reply.Injected = memory.WithoutKeys(reply.Injected)
+	return reply
 }
 
 func (needs driverNeeds) awaitedCursors() live.Cursors {

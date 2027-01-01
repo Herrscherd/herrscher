@@ -14,14 +14,15 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/memory"
 	transport "github.com/Herrscherd/herrscher-transport"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/host"
-	"github.com/Herrscherd/herrscher/core/localized"
+	"github.com/Herrscherd/herrscher/core/memorylink"
 	"github.com/Herrscherd/herrscher/core/startupsecret"
 )
 
-func memoryAnnouncement(manifest contracts.Manifest, mem contracts.Memory, addr, instanceID string) transport.Announcement {
+func memoryAnnouncement(manifest contracts.Manifest, mem memory.Memory, addr, instanceID string) transport.Announcement {
 	return transport.Announcement{
 		Kind:       manifest.Kind,
 		Category:   contracts.CategoryMemory,
@@ -37,13 +38,13 @@ func newPluginServer(messages *clitext.Messages, lang i18n.Language, tlsCfg tran
 	}
 	creds, err := tlsCfg.ServerCredentials()
 	if err != nil {
-		return nil, renderCaused(messages, lang, err, clitext.PluginHostFailed, clitext.Params{})
+		return nil, renderCaused(messages, lang, memorylink.ExplainTLS(err), clitext.PluginHostFailed, clitext.Params{})
 	}
 	return grpc.NewServer(grpc.Creds(creds)), nil
 }
 
 func announceEvery(ctx context.Context, conn *nats.Conn, ann transport.Announcement, key transport.AnnounceKey) {
-	ticker := time.NewTicker(host.AnnounceInterval)
+	ticker := time.NewTicker(memorylink.AnnounceInterval)
 	defer ticker.Stop()
 	for {
 		if err := transport.Announce(conn, ann, key); err != nil {
@@ -81,9 +82,9 @@ func runPluginHost(ctx context.Context, messages *clitext.Messages, args []strin
 		return err
 	}
 
-	tlsCfg := host.RemoteTLSFromEnv()
+	tlsCfg := memorylink.TLSFromEnv()
 	if err := tlsCfg.Validate(); err != nil {
-		return renderCaused(messages, lang, localized.CauseError(host.LocalizeError(messages, lang, err).Error()), clitext.PluginHostFailed, nil)
+		return renderCaused(messages, lang, memorylink.ExplainTLS(err), clitext.PluginHostFailed, nil)
 	}
 
 	startupsecret.AnnounceKey.Capture()
@@ -111,7 +112,7 @@ type memoryService struct {
 }
 
 func hostMemory(ctx context.Context, messages *clitext.Messages, lang i18n.Language, service memoryService) error {
-	mem, manifest, err := host.BuildFirstMemoryWithManifest(ctx, messages)
+	mem, manifest, err := memorylink.BuildFirst(ctx, messages)
 	if err != nil {
 		return err
 	}
@@ -134,7 +135,7 @@ func hostMemory(ctx context.Context, messages *clitext.Messages, lang i18n.Langu
 	}
 	transport.RegisterMemorySkeleton(server, mem)
 
-	conn, err := host.ConnectNATS(service.natsURL)
+	conn, err := memorylink.ConnectNATS(service.natsURL)
 	if err != nil {
 		return err
 	}

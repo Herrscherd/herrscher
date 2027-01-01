@@ -5,9 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 )
@@ -49,7 +48,7 @@ func TestHandoffReportsOrphanWhenRollbackFails(t *testing.T) {
 	c := orphanCoordinator(closer, fakeAgents{known: map[string]bool{"scripter": true}},
 		[]Session{{Name: "alpha", Project: "game", Worktree: "/wt/alpha"}})
 
-	name, err := c.Handoff(cancelledContext(t), contracts.HandoffRequest{
+	name, err := c.Handoff(cancelledContext(t), gateway.HandoffRequest{
 		FromSession: "alpha", ToAgent: "scripter", Task: "finir le module",
 	})
 	if err == nil {
@@ -69,7 +68,7 @@ func TestDelegateReportsOrphanWhenRollbackFails(t *testing.T) {
 	c := orphanCoordinator(closer, fakeAgents{known: map[string]bool{"scripter": true}},
 		[]Session{{Name: "lead", Project: "proj", Worktree: "/wt/lead"}})
 
-	worker, err := c.Delegate(cancelledContext(t), contracts.DelegateRequest{
+	worker, err := c.Delegate(cancelledContext(t), gateway.DelegateRequest{
 		FromSession: "lead", ToAgent: "scripter", Task: "écris le module",
 	})
 	if err == nil {
@@ -87,7 +86,7 @@ func TestDelegateAsRoleReportsOrphanWhenRollbackFails(t *testing.T) {
 	c := orphanCoordinator(closer, fakeAgents{profiles: map[string]Agent{target.Name: target}},
 		[]Session{{Name: "lead", Project: "proj", Worktree: "/wt/lead", Vendor: "banyan"}})
 
-	worker, err := c.Delegate(cancelledContext(t), contracts.DelegateRequest{
+	worker, err := c.Delegate(cancelledContext(t), gateway.DelegateRequest{
 		FromSession: "lead", ToAgent: "scripter/research", Task: "lis",
 	})
 	if err == nil {
@@ -105,7 +104,7 @@ func TestRouteReportsOrphanWhenRollbackFails(t *testing.T) {
 	c := orphanCoordinator(closer, fakeAgents{roster: roster},
 		[]Session{{Name: "lead", Project: "p", Worktree: "/wt/lead"}})
 
-	chosen, session, err := c.Route(cancelledContext(t), contracts.RouteRequest{
+	chosen, session, err := c.Route(cancelledContext(t), gateway.RouteRequest{
 		FromSession: "lead", Task: "un module network",
 	})
 	if err == nil {
@@ -123,7 +122,7 @@ func TestRouteAsRoleReportsOrphanWhenRollbackFails(t *testing.T) {
 	c := orphanCoordinator(closer, fakeAgents{roster: roster},
 		[]Session{{Name: "lead", Project: "p", Worktree: "/wt/lead", Vendor: "banyan"}})
 
-	chosen, session, err := c.Route(cancelledContext(t), contracts.RouteRequest{
+	chosen, session, err := c.Route(cancelledContext(t), gateway.RouteRequest{
 		FromSession: "lead", Task: "un module network", Role: "research",
 	})
 	if err == nil {
@@ -140,7 +139,7 @@ func TestFanOutRollbackFailureDoesNotSealTheCohort(t *testing.T) {
 	c := orphanCoordinator(closer, fakeAgents{known: map[string]bool{"scripter": true}},
 		[]Session{{Name: "lead", Project: "proj", Worktree: "/wt/lead"}})
 
-	spawned, err := c.FanOut(cancelledContext(t), contracts.FanOutRequest{
+	spawned, err := c.FanOut(cancelledContext(t), gateway.FanOutRequest{
 		FromSession: "lead", ToAgent: "scripter", Tasks: []string{"a", "b"},
 	})
 	if err == nil {
@@ -149,8 +148,8 @@ func TestFanOutRollbackFailureDoesNotSealTheCohort(t *testing.T) {
 	if len(spawned) != 0 {
 		t.Fatalf("fan-out reported %v as delivered workers", spawned)
 	}
-	if _, sealed := c.cohorts.expected["lead"]; sealed {
-		t.Fatalf("the cohort was sealed to %d although no worker was spawned", c.cohorts.expected["lead"])
+	if _, sealed := c.Cohorts.expected["lead"]; sealed {
+		t.Fatalf("the cohort was sealed to %d although no worker was spawned", c.Cohorts.expected["lead"])
 	}
 	assertOrphanedSession(t, err, "lead-scripter")
 }
@@ -160,7 +159,7 @@ func TestRollbackThatSucceedsReportsOnlyTheSeedTimeout(t *testing.T) {
 	c := orphanCoordinator(closer, fakeAgents{known: map[string]bool{"scripter": true}},
 		[]Session{{Name: "alpha", Project: "game", Worktree: "/wt/alpha"}})
 
-	name, err := c.Handoff(cancelledContext(t), contracts.HandoffRequest{
+	name, err := c.Handoff(cancelledContext(t), gateway.HandoffRequest{
 		FromSession: "alpha", ToAgent: "scripter", Task: "finir le module",
 	})
 	if err == nil {

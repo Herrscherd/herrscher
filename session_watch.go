@@ -7,19 +7,23 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"math"
 	"os"
 	"slices"
 	"strconv"
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/daemonclient"
 	"github.com/Herrscherd/herrscher/core/daemonlink"
-	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/errortext"
 	"github.com/Herrscherd/herrscher/core/host"
+	"github.com/Herrscherd/herrscher/core/statedir"
 	"github.com/Herrscherd/herrscher/core/timeline"
 )
 
@@ -78,9 +82,9 @@ func runSessionWatch(ctx context.Context, layout host.RuntimeLayout, messages *c
 			return renderError(messages, lang, err, clitext.SessionWatchBadHistory, clitext.Params{clitext.ParamArg: strconv.Quote(*opts.history)})
 		}
 	}
-	instance, err := host.ServedInstanceID(host.DefaultStatePath(), "")
+	instance, err := daemonclient.ServedInstance(statedir.DefaultStatePath(), "")
 	if err != nil {
-		return host.LocalizeError(messages, lang, err)
+		return errortext.Localize(messages, lang, err)
 	}
 	subscribe := func(ctx context.Context, cursor protocol.EventCursor) (<-chan daemonlink.Event, error) {
 		return daemonlink.Subscribe(ctx, layout, instance, cursor)
@@ -92,7 +96,7 @@ func runSessionWatch(ctx context.Context, layout host.RuntimeLayout, messages *c
 	return follow.run(ctx, subscribe)
 }
 
-func watchOptionsFrom(input contracts.Input) watchOptions {
+func watchOptionsFrom(input command.Input) watchOptions {
 	return watchOptions{
 		name:      input.Get(host.SessionWatchParamName),
 		since:     optionalValue(input, host.SessionWatchParamSince),
@@ -102,7 +106,7 @@ func watchOptionsFrom(input contracts.Input) watchOptions {
 	}
 }
 
-func optionalValue(input contracts.Input, name string) *string {
+func optionalValue(input command.Input, name string) *string {
 	value, given := input.Lookup(name)
 	if !given {
 		return nil
@@ -110,7 +114,7 @@ func optionalValue(input contracts.Input, name string) *string {
 	return &value
 }
 
-func blankWatchFlag(input contracts.Input) string {
+func blankWatchFlag(input command.Input) string {
 	for _, name := range []string{host.SessionWatchParamSince, host.SessionWatchParamHistory, host.SessionWatchParamSinceTurn} {
 		if value, given := input.Lookup(name); given && value == "" {
 			return "--" + name
@@ -219,16 +223,16 @@ func (f *sessionFollow) takeOvertaking(event *daemonlink.Event) error {
 }
 
 func (f *sessionFollow) take(event *daemonlink.Event) (followStep, error) {
-	if event.T == eventwire.EventGap && event.Value == eventwire.GapDropped {
+	if gap, isGap := event.Body.(contracts.GapEvent); isGap && gap.Reason == contracts.GapDropped {
 		return stepResume, nil
 	}
 	if event.Session != f.cursor.Session {
 		return stepContinue, nil
 	}
-	if event.T == eventwire.EventGap || event.T == eventwire.EventCaughtUp {
+	switch event.Body.(type) {
+	case contracts.GapEvent, contracts.CaughtUpEvent:
 		return stepContinue, f.view.show(event)
-	}
-	if event.Coordination != nil {
+	case contracts.StatusCoordinationEvent:
 		if f.hides(event) {
 			return stepContinue, nil
 		}
@@ -242,11 +246,12 @@ func (f *sessionFollow) take(event *daemonlink.Event) (followStep, error) {
 	if f.hides(event) {
 		return stepContinue, nil
 	}
-	if event.T != eventwire.EventClosed {
+	closed, isClosed := event.Body.(contracts.ClosedEvent)
+	if !isClosed {
 		return stepContinue, f.view.show(event)
 	}
-	if event.Value == eventwire.ClosedRenamed && event.Text != "" {
-		f.cursor.Session = event.Text
+	if closed.Reason == contracts.ClosedRenamed && closed.Text != "" {
+		f.cursor.Session = closed.Text
 		return stepContinue, f.view.show(event)
 	}
 	return stepClosed, f.view.show(event)
@@ -285,44 +290,60 @@ func (p *watchView) render(event *daemonlink.Event) error {
 	if err := p.settleCalls(event); err != nil {
 		return err
 	}
-	switch event.T {
-	case eventwire.EventHuman:
+	switch body := event.Body.(type) {
+	case contracts.HumanEvent:
 		p.streamed = false
-		return p.line(clitext.SessionWatchHuman, clitext.Params{clitext.ParamName: event.Who, clitext.ParamMessage: event.Text})
-	case eventwire.EventChunk:
+		return p.line(clitext.SessionWatchHuman, clitext.Params{clitext.ParamName: body.Who, clitext.ParamMessage: body.Text})
+	case contracts.ChunkEvent:
 		p.streamed = true
-		p.midLine = !strings.HasSuffix(event.Text, "\n")
-		_, err := io.WriteString(p.out, event.Text)
+		p.midLine = !strings.HasSuffix(body.Text, "\n")
+		_, err := io.WriteString(p.out, body.Text)
 		return err
-	case eventwire.EventStatus:
-		if event.Text == "" {
-			return nil
-		}
-		return p.line(clitext.SessionWatchStatus, clitext.Params{clitext.ParamMessage: event.Text})
-	case eventwire.EventSubagent:
-		if event.Subagent == nil {
-			return nil
-		}
-		return p.line(clitext.SessionWatchSubagent, clitext.Params{clitext.ParamName: event.Subagent.Name, clitext.ParamState: event.Subagent.State})
-	case eventwire.EventNotice, eventwire.EventProject:
-		if event.Notice == nil {
-			return nil
-		}
-		return p.line(clitext.SessionWatchNotice, clitext.Params{clitext.ParamMessage: clitext.RenderNotice(p.lang, *event.Notice)})
-	case eventwire.EventBackendNotice:
-		return p.line(clitext.SessionWatchNotice, clitext.Params{clitext.ParamMessage: event.Text})
-	case eventwire.EventReply:
-		return p.reply(event)
-	case eventwire.EventAbandoned:
+	case contracts.StatusTextEvent:
+		return p.status(body.Text)
+	case contracts.StatusToolEvent:
+		return p.status(body.Text)
+	case contracts.SubagentEvent:
+		return p.line(clitext.SessionWatchSubagent, clitext.Params{clitext.ParamName: body.Subagent.Name, clitext.ParamState: body.Subagent.State})
+	case contracts.NoticeEvent:
+		return p.notice(&body.Notice)
+	case contracts.ProjectEvent:
+		return p.notice(body.Notice)
+	case contracts.BackendNoticeEvent:
+		return p.backendNotice(body.Code)
+	case contracts.ReplyEvent:
+		return p.reply(body)
+	case contracts.AbandonedEvent:
 		return p.line(clitext.SessionWatchAbandoned, nil)
-	case eventwire.EventClosed:
-		return p.closed(event)
-	case eventwire.EventGap:
+	case contracts.ClosedEvent:
+		return p.closed(event, body)
+	case contracts.GapEvent:
 		return p.line(clitext.SessionWatchGap, nil)
-	case eventwire.EventCaughtUp:
-		return p.caughtUp(event)
+	case contracts.CaughtUpEvent:
+		return p.caughtUp(event, body)
 	}
 	return nil
+}
+
+func (p *watchView) status(text string) error {
+	if text == "" {
+		return nil
+	}
+	return p.line(clitext.SessionWatchStatus, clitext.Params{clitext.ParamMessage: text})
+}
+
+func (p *watchView) notice(notice *contracts.Notice) error {
+	if notice == nil {
+		return nil
+	}
+	return p.line(clitext.SessionWatchNotice, clitext.Params{clitext.ParamMessage: clitext.RenderNotice(p.lang, *notice)})
+}
+
+func (p *watchView) backendNotice(code int) error {
+	if code < 0 || code > math.MaxUint16 {
+		return nil
+	}
+	return p.notice(&contracts.Notice{Code: contracts.Code(code)})
 }
 
 func (p *watchView) settleCalls(event *daemonlink.Event) error {
@@ -348,37 +369,36 @@ func (p *watchView) printCalls(calls []timeline.Call) error {
 	return nil
 }
 
-func (p *watchView) closed(event *daemonlink.Event) error {
-	if event.Value == eventwire.ClosedRenamed {
-		return p.line(clitext.SessionWatchRenamed, clitext.Params{clitext.ParamName: event.Session, clitext.ParamTo: event.Text})
+func (p *watchView) closed(event *daemonlink.Event, closed contracts.ClosedEvent) error {
+	if closed.Reason == contracts.ClosedRenamed {
+		return p.line(clitext.SessionWatchRenamed, clitext.Params{clitext.ParamName: event.Session, clitext.ParamTo: closed.Text})
 	}
 	return p.line(clitext.SessionWatchClosed, clitext.Params{clitext.ParamName: event.Session})
 }
 
-func (p *watchView) caughtUp(event *daemonlink.Event) error {
-	switch event.Value {
-	case eventwire.CaughtUpIdle:
+func (p *watchView) caughtUp(event *daemonlink.Event, caught contracts.CaughtUpEvent) error {
+	switch caught.State {
+	case contracts.CaughtUpIdle:
 		return p.line(clitext.SessionWatchIdle, clitext.Params{clitext.ParamName: event.Session})
-	case eventwire.CaughtUpEmpty:
+	case contracts.CaughtUpEmpty:
 		return p.line(clitext.SessionWatchEmpty, clitext.Params{clitext.ParamName: event.Session})
+	case contracts.CaughtUpRunning:
+		return nil
 	}
 	return nil
 }
 
-func (p *watchView) reply(event *daemonlink.Event) error {
-	if !p.streamed && event.Text != "" {
-		if err := p.raw(event.Text + "\n"); err != nil {
+func (p *watchView) reply(reply contracts.ReplyEvent) error {
+	if !p.streamed && reply.Text != "" {
+		if err := p.raw(reply.Text + "\n"); err != nil {
 			return err
 		}
 	}
-	if !event.Done {
-		return nil
-	}
 	p.streamed = false
 	return p.line(clitext.SessionWatchDone, clitext.Params{
-		clitext.ParamIn:   clitext.FormatNumber(p.lang, float64(event.TokensIn), 0),
-		clitext.ParamOut:  clitext.FormatNumber(p.lang, float64(event.Tokens), 0),
-		clitext.ParamCost: "$" + clitext.FormatNumber(p.lang, event.Cost, watchMoneyDigs),
+		clitext.ParamIn:   clitext.FormatNumber(p.lang, float64(reply.TokensIn), 0),
+		clitext.ParamOut:  clitext.FormatNumber(p.lang, float64(reply.Tokens), 0),
+		clitext.ParamCost: "$" + clitext.FormatNumber(p.lang, reply.Cost, watchMoneyDigs),
 	})
 }
 

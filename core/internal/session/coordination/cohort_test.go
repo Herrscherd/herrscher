@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 )
 
 func TestForgetPurgesLeadCohort(t *testing.T) {
@@ -15,15 +15,15 @@ func TestForgetPurgesLeadCohort(t *testing.T) {
 			{Name: "w1", Worktree: "/wt/w1", Parent: "lead"},
 		}, &seeded)
 
-	if _, err := c.Report(t.Context(), contracts.ReportRequest{FromSession: "w1", Summary: "ok"}); err != nil {
+	if _, err := c.Report(t.Context(), gateway.ReportRequest{FromSession: "w1", Summary: "ok"}); err != nil {
 		t.Fatalf("report w1: %v", err)
 	}
-	if len(c.cohorts.reported["lead"]) == 0 {
+	if len(c.Cohorts.reported["lead"]) == 0 {
 		t.Fatalf("cohorte du lead devrait être peuplée avant purge")
 	}
-	c.Forget("lead")
-	if c.cohorts.reported["lead"] != nil {
-		t.Fatalf("forget(lead) devrait jeter la cohorte, got %v", c.cohorts.reported["lead"])
+	c.Cohorts.Forget("lead")
+	if c.Cohorts.reported["lead"] != nil {
+		t.Fatalf("forget(lead) devrait jeter la cohorte, got %v", c.Cohorts.reported["lead"])
 	}
 }
 
@@ -36,14 +36,14 @@ func TestForgetRemovesWorkerKeepsCountConsistent(t *testing.T) {
 			{Name: "w2", Worktree: "/wt/w2", Parent: "lead"},
 		}, &seeded)
 
-	if _, err := c.Report(t.Context(), contracts.ReportRequest{FromSession: "w1", Summary: "ok"}); err != nil {
+	if _, err := c.Report(t.Context(), gateway.ReportRequest{FromSession: "w1", Summary: "ok"}); err != nil {
 		t.Fatalf("report w1: %v", err)
 	}
-	c.Forget("w1")
-	if c.cohorts.reported["lead"]["w1"] {
+	c.Cohorts.Forget("w1")
+	if c.Cohorts.reported["lead"]["w1"] {
 		t.Fatalf("forget(w1) devrait retirer w1 des livrés")
 	}
-	if _, err := c.Report(t.Context(), contracts.ReportRequest{FromSession: "w2", Summary: "ok"}); err != nil {
+	if _, err := c.Report(t.Context(), gateway.ReportRequest{FromSession: "w2", Summary: "ok"}); err != nil {
 		t.Fatalf("report w2: %v", err)
 	}
 	if !strings.Contains(seeded[1], "(1/2)") {
@@ -59,15 +59,15 @@ func TestSealRecordsExpected(t *testing.T) {
 	c := newTestCoordinator(&fakeCreator{}, nil, true,
 		[]Session{{Name: "lead", Worktree: "/wt/lead"}}, &seeded)
 
-	lead, err := c.Seal(t.Context(), contracts.SealRequest{FromSession: "lead", Expected: 3})
+	lead, err := c.Seal(t.Context(), gateway.SealRequest{FromSession: "lead", Expected: 3})
 	if err != nil {
 		t.Fatalf("seal: %v", err)
 	}
 	if lead != "lead" {
 		t.Fatalf("seal should return the lead name, got %q", lead)
 	}
-	if c.cohorts.expected["lead"] != 3 {
-		t.Fatalf("expected[lead] should be 3, got %d", c.cohorts.expected["lead"])
+	if c.Cohorts.expected["lead"] != 3 {
+		t.Fatalf("expected[lead] should be 3, got %d", c.Cohorts.expected["lead"])
 	}
 }
 
@@ -76,10 +76,10 @@ func TestSealRefusesNonPositive(t *testing.T) {
 	c := newTestCoordinator(&fakeCreator{}, nil, true,
 		[]Session{{Name: "lead", Worktree: "/wt/lead"}}, &seeded)
 
-	if _, err := c.Seal(t.Context(), contracts.SealRequest{FromSession: "lead", Expected: 0}); err == nil {
+	if _, err := c.Seal(t.Context(), gateway.SealRequest{FromSession: "lead", Expected: 0}); err == nil {
 		t.Fatal("seal with Expected=0 should be refused")
 	}
-	if _, ok := c.cohorts.expected["lead"]; ok {
+	if _, ok := c.Cohorts.expected["lead"]; ok {
 		t.Fatal("refused seal must record nothing")
 	}
 }
@@ -94,10 +94,10 @@ func TestSealRefusesBelowCurrentCohort(t *testing.T) {
 			{Name: "w3", Worktree: "/wt/w3", Parent: "lead"},
 		}, &seeded)
 
-	if _, err := c.Seal(t.Context(), contracts.SealRequest{FromSession: "lead", Expected: 2}); err == nil {
+	if _, err := c.Seal(t.Context(), gateway.SealRequest{FromSession: "lead", Expected: 2}); err == nil {
 		t.Fatal("seal below current cohort size (3) should be refused")
 	}
-	if _, ok := c.cohorts.expected["lead"]; ok {
+	if _, ok := c.Cohorts.expected["lead"]; ok {
 		t.Fatal("refused seal must record nothing")
 	}
 }
@@ -105,7 +105,7 @@ func TestSealRefusesBelowCurrentCohort(t *testing.T) {
 func TestSealUnknownLead(t *testing.T) {
 	var seeded []string
 	c := newTestCoordinator(&fakeCreator{}, nil, true, nil, &seeded)
-	if _, err := c.Seal(t.Context(), contracts.SealRequest{FromSession: "ghost", Expected: 1}); err == nil {
+	if _, err := c.Seal(t.Context(), gateway.SealRequest{FromSession: "ghost", Expected: 1}); err == nil {
 		t.Fatal("seal on unknown lead should be refused")
 	}
 }
@@ -120,11 +120,11 @@ func TestReportUsesSealedTotal(t *testing.T) {
 			{Name: "w3", Worktree: "/wt/w3", Parent: "lead"},
 		}, &seeded)
 
-	if _, err := c.Seal(t.Context(), contracts.SealRequest{FromSession: "lead", Expected: 3}); err != nil {
+	if _, err := c.Seal(t.Context(), gateway.SealRequest{FromSession: "lead", Expected: 3}); err != nil {
 		t.Fatalf("seal: %v", err)
 	}
 	for _, w := range []string{"w1", "w2", "w3"} {
-		if _, err := c.Report(t.Context(), contracts.ReportRequest{FromSession: w, Summary: "ok"}); err != nil {
+		if _, err := c.Report(t.Context(), gateway.ReportRequest{FromSession: w, Summary: "ok"}); err != nil {
 			t.Fatalf("report %s: %v", w, err)
 		}
 	}
@@ -144,10 +144,10 @@ func TestReportSealedCompleteWording(t *testing.T) {
 			{Name: "w1", Worktree: "/wt/w1", Parent: "lead"},
 		}, &seeded)
 
-	if _, err := c.Seal(t.Context(), contracts.SealRequest{FromSession: "lead", Expected: 1}); err != nil {
+	if _, err := c.Seal(t.Context(), gateway.SealRequest{FromSession: "lead", Expected: 1}); err != nil {
 		t.Fatalf("seal: %v", err)
 	}
-	if _, err := c.Report(t.Context(), contracts.ReportRequest{FromSession: "w1", Summary: "ok"}); err != nil {
+	if _, err := c.Report(t.Context(), gateway.ReportRequest{FromSession: "w1", Summary: "ok"}); err != nil {
 		t.Fatalf("report: %v", err)
 	}
 	if !strings.Contains(seeded[0], "cohort complete") {
@@ -162,11 +162,11 @@ func TestForgetPurgesSeal(t *testing.T) {
 	var seeded []string
 	c := newTestCoordinator(&fakeCreator{}, nil, true,
 		[]Session{{Name: "lead", Worktree: "/wt/lead"}}, &seeded)
-	if _, err := c.Seal(t.Context(), contracts.SealRequest{FromSession: "lead", Expected: 2}); err != nil {
+	if _, err := c.Seal(t.Context(), gateway.SealRequest{FromSession: "lead", Expected: 2}); err != nil {
 		t.Fatalf("seal: %v", err)
 	}
-	c.Forget("lead")
-	if _, ok := c.cohorts.expected["lead"]; ok {
+	c.Cohorts.Forget("lead")
+	if _, ok := c.Cohorts.expected["lead"]; ok {
 		t.Fatal("forget(lead) should purge expected[lead]")
 	}
 }

@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
@@ -76,7 +77,7 @@ func TestEveryDroppedAttachmentIsLogged(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			log, buf := captureLog(t)
 			hosts := map[string]bool{"cdn.example.test": true}
-			m := contracts.Message{ID: "1", Attachments: []contracts.Attachment{tc.att}}
+			m := gateway.Message{ID: "1", Attachments: []contracts.Attachment{tc.att}}
 			if paths := ResolveAttachments(context.Background(), log, http.DefaultClient, m, "drops", hosts); len(paths) != 0 {
 				t.Fatalf("want nothing resolved, got %v", paths)
 			}
@@ -89,7 +90,7 @@ func TestEveryDroppedAttachmentIsLogged(t *testing.T) {
 
 func TestPassingTheCapIsLogged(t *testing.T) {
 	log, buf := captureLog(t)
-	m := contracts.Message{ID: "1"}
+	m := gateway.Message{ID: "1"}
 	for range maxAttachmentsPerMessage + 1 {
 		m.Attachments = append(m.Attachments, contracts.Attachment{
 			Filename: "shot.png", URL: "https://evil.test/shot.png", ContentType: "image/png",

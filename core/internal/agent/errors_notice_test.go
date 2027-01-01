@@ -44,6 +44,13 @@ func TestAgentNoticesCarryTheirCodeArgsAndEnglishText(t *testing.T) {
 			wantCode: contracts.CodeAgentNotFound,
 			wantArgs: []string{"Name/1=revue"},
 		},
+		{
+			name:     "unknown",
+			err:      &UnknownError{Name: "revue"},
+			text:     `unknown agent "revue"`,
+			wantCode: contracts.CodeUnknownAgent,
+			wantArgs: []string{"Name/1=revue"},
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

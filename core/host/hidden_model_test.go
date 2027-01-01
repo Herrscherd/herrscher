@@ -6,7 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
 func TestModelsListAllShowsHiddenWhenRequested(t *testing.T) {
@@ -16,7 +17,7 @@ func TestModelsListAllShowsHiddenWhenRequested(t *testing.T) {
 	listedModelsAt(t, statePath, pluginsWithRetiredModel())
 	list := mountedLeaf(t, productionRegistry(t), []string{"models", "list"})
 
-	plainRes, err := list.Run(context.Background(), contracts.Input{JSON: true, Args: map[string]string{"state": statePath}})
+	plainRes, err := list.Run(context.Background(), command.Input{JSON: true, Args: map[string]string{"state": statePath}})
 	if err != nil {
 		t.Fatalf("models list --json: %v", err)
 	}
@@ -28,7 +29,7 @@ func TestModelsListAllShowsHiddenWhenRequested(t *testing.T) {
 		t.Fatalf("default listing offers the hidden model: %s", plain)
 	}
 
-	allRes, err := list.Run(context.Background(), contracts.Input{JSON: true, Args: map[string]string{"state": statePath, "all": "true"}})
+	allRes, err := list.Run(context.Background(), command.Input{JSON: true, Args: map[string]string{"state": statePath, "all": "true"}})
 	if err != nil {
 		t.Fatalf("models list --all --json: %v", err)
 	}
@@ -41,8 +42,8 @@ func TestModelsListAllShowsHiddenWhenRequested(t *testing.T) {
 	}
 }
 
-func pluginsWithRetiredModel() []contracts.Plugin {
+func pluginsWithRetiredModel() []plugin.Plugin {
 	retired := nativeModel("a-retired")
 	retired.Hidden = true
-	return []contracts.Plugin{servingPlugin("alpha", nativeModel("a-visible"), retired)}
+	return []plugin.Plugin{servingPlugin("alpha", nativeModel("a-visible"), retired)}
 }

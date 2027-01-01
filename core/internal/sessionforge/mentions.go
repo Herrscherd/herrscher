@@ -11,7 +11,7 @@ import (
 	"unicode/utf8"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	contractsforge "github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 )
 
@@ -121,7 +121,7 @@ func distinctFacts(read []*contracts.TurnMention) []contracts.TurnMention {
 }
 
 func (o origin) mentionOf(ctx context.Context, number int) (contracts.TurnMention, bool) {
-	ref, err := contracts.NewIssueRef(o.repo, number)
+	ref, err := contractsforge.NewIssueRef(o.repo, number)
 	if err != nil {
 		return contracts.TurnMention{}, false
 	}
@@ -147,11 +147,11 @@ func (o origin) mentionOf(ctx context.Context, number int) (contracts.TurnMentio
 }
 
 func (o origin) pullMention(ctx context.Context, number int, description string) (contracts.TurnMention, bool) {
-	ref, err := contracts.NewPullRequestRef(o.repo, number)
+	ref, err := contractsforge.NewPullRequestRef(o.repo, number)
 	if err != nil {
 		return contracts.TurnMention{}, false
 	}
-	pull, err := o.forge.PullRequest(ctx, ref, contracts.Revision(""))
+	pull, err := o.forge.PullRequest(ctx, ref, contractsforge.Revision(""))
 	if err != nil {
 		return contracts.TurnMention{}, false
 	}
@@ -173,8 +173,8 @@ func (o origin) pullMention(ctx context.Context, number int, description string)
 	return fact, true
 }
 
-func (o origin) checksOf(ctx context.Context, head contracts.CommitSHA) []contracts.TurnCheck {
-	checks, _, err := forge.CollectUpTo(ctx, mentionCheckLimit, keepEveryCheck, func(ctx context.Context, page contracts.PageRequest) (contracts.Page[contracts.Check], error) {
+func (o origin) checksOf(ctx context.Context, head contractsforge.CommitSHA) []contracts.TurnCheck {
+	checks, _, err := forge.CollectUpTo(ctx, mentionCheckLimit, keepEveryCheck, func(ctx context.Context, page contractsforge.PageRequest) (contractsforge.Page[contractsforge.Check], error) {
 		return o.forge.Checks(ctx, o.repo, head, page)
 	})
 	if err != nil {
@@ -187,13 +187,13 @@ func (o origin) checksOf(ctx context.Context, head contracts.CommitSHA) []contra
 	return turnChecks
 }
 
-func keepEveryCheck(contracts.Check) bool { return true }
+func keepEveryCheck(contractsforge.Check) bool { return true }
 
-func issueMentionState(state contracts.IssueState) (contracts.MentionState, bool) {
-	if state == contracts.IssueOpen {
+func issueMentionState(state contractsforge.IssueState) (contracts.MentionState, bool) {
+	if state == contractsforge.IssueOpen {
 		return contracts.MentionOpen, true
 	}
-	if state == contracts.IssueClosed {
+	if state == contractsforge.IssueClosed {
 		return contracts.MentionClosed, true
 	}
 	return "", false
@@ -212,17 +212,17 @@ func pullMentionState(state contracts.PullRequestState) (contracts.MentionState,
 	return "", false
 }
 
-func checkMentionState(check contracts.Check) contracts.MentionCheckState {
-	if check.Status != contracts.CheckCompleted {
+func checkMentionState(check contractsforge.Check) contracts.MentionCheckState {
+	if check.Status != contractsforge.CheckCompleted {
 		return contracts.MentionCheckPending
 	}
-	if check.Conclusion == contracts.ConclusionActionRequired {
+	if check.Conclusion == contractsforge.ConclusionActionRequired {
 		return contracts.MentionCheckActionRequired
 	}
-	if check.Conclusion == contracts.ConclusionSuccess || check.Conclusion == contracts.ConclusionNeutral || check.Conclusion == contracts.ConclusionSkipped {
+	if check.Conclusion == contractsforge.ConclusionSuccess || check.Conclusion == contractsforge.ConclusionNeutral || check.Conclusion == contractsforge.ConclusionSkipped {
 		return contracts.MentionCheckPassed
 	}
-	if check.Conclusion == contracts.ConclusionNone {
+	if check.Conclusion == contractsforge.ConclusionNone {
 		return contracts.MentionCheckPending
 	}
 	return contracts.MentionCheckFailed

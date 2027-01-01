@@ -5,25 +5,27 @@ import (
 	"slices"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/vault"
 )
 
 type settingValue func(env string) string
 
-type fieldValue func(field *contracts.SetupField) string
+type fieldValue func(field *plugin.SetupField) string
 
-func modeTexts(mode *contracts.SetupMode) (clitext.Key, clitext.Key) {
+func modeTexts(mode *plugin.SetupMode) (clitext.Key, clitext.Key) {
 	label, hint := clitext.ExternalKey(mode.Label), clitext.ExternalKey(mode.Hint)
-	if mode.Form == contracts.LoginKey && label == "" {
+	if mode.Form == backend.LoginKey && label == "" {
 		return clitext.SetupAPIKey, cmp.Or(hint, clitext.SetupAPIKeyHint)
 	}
 	return label, hint
 }
 
-func fieldLabel(mode *contracts.SetupMode, field *contracts.SetupField) clitext.Key {
+func fieldLabel(mode *plugin.SetupMode, field *plugin.SetupField) clitext.Key {
 	label := clitext.ExternalKey(field.Label)
-	if mode.Form == contracts.LoginKey && label == "" {
+	if mode.Form == backend.LoginKey && label == "" {
 		return clitext.SetupAPIKey
 	}
 	return label
@@ -37,7 +39,7 @@ func appliedSetting(path bool, raw string) string {
 }
 
 func (mod *setupModule) pathSetting(env string) bool {
-	return slices.ContainsFunc(mod.fields(), func(field contracts.SetupField) bool {
+	return slices.ContainsFunc(mod.fields(), func(field plugin.SetupField) bool {
 		return field.Env == env && field.Path
 	})
 }
@@ -57,7 +59,7 @@ func (mod *setupModule) pluginConfig(raw settingValue) contracts.PluginConfig {
 	return config
 }
 
-func (mod *setupModule) refusalOf(raw settingValue) *contracts.SetupMessage {
+func (mod *setupModule) refusalOf(raw settingValue) *plugin.SetupMessage {
 	validate := mod.screen().Validate
 	if validate == nil {
 		return nil
@@ -65,13 +67,13 @@ func (mod *setupModule) refusalOf(raw settingValue) *contracts.SetupMessage {
 	return validate(mod.pluginConfig(raw))
 }
 
-func missingRequired(mode *contracts.SetupMode, value fieldValue) bool {
-	return slices.ContainsFunc(mode.Fields, func(field contracts.SetupField) bool {
+func missingRequired(mode *plugin.SetupMode, value fieldValue) bool {
+	return slices.ContainsFunc(mode.Fields, func(field plugin.SetupField) bool {
 		return field.Required && value(&field) == ""
 	})
 }
 
-func summaryOf(mode *contracts.SetupMode, value fieldValue) string {
+func summaryOf(mode *plugin.SetupMode, value fieldValue) string {
 	for index := range mode.Fields {
 		field := &mode.Fields[index]
 		if field.Summary {
@@ -81,12 +83,12 @@ func summaryOf(mode *contracts.SetupMode, value fieldValue) string {
 	return ""
 }
 
-func modeConfigured(mode *contracts.SetupMode, value fieldValue) bool {
+func modeConfigured(mode *plugin.SetupMode, value fieldValue) bool {
 	return summaryOf(mode, value) != "" || !missingRequired(mode, value)
 }
 
 func screenValues(getenv func(string) string) fieldValue {
-	return func(field *contracts.SetupField) string {
+	return func(field *plugin.SetupField) string {
 		if field.Env == "" {
 			return ""
 		}

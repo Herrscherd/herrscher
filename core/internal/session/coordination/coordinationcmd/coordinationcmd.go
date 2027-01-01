@@ -9,8 +9,9 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -42,13 +43,13 @@ var (
 
 // Coordinator is what the commands ask of the domain. Route answers the agent it chose, then the session it opened.
 type Coordinator interface {
-	DelegateWithPosture(ctx context.Context, req contracts.DelegateRequest, approvals string) (string, error)
-	FanOut(ctx context.Context, req contracts.FanOutRequest) ([]string, error)
-	Route(ctx context.Context, req contracts.RouteRequest) (string, string, error)
-	Seal(ctx context.Context, req contracts.SealRequest) (string, error)
-	Merge(ctx context.Context, req contracts.MergeRequest) (string, error)
-	Report(ctx context.Context, req contracts.ReportRequest) (string, error)
-	Handoff(ctx context.Context, req contracts.HandoffRequest) (string, error)
+	DelegateWithPosture(ctx context.Context, req gateway.DelegateRequest, approvals string) (string, error)
+	FanOut(ctx context.Context, req gateway.FanOutRequest) ([]string, error)
+	Route(ctx context.Context, req gateway.RouteRequest) (string, string, error)
+	Seal(ctx context.Context, req gateway.SealRequest) (string, error)
+	Merge(ctx context.Context, req gateway.MergeRequest) (string, error)
+	Report(ctx context.Context, req gateway.ReportRequest) (string, error)
+	Handoff(ctx context.Context, req gateway.HandoffRequest) (string, error)
 }
 
 // Needs is what the commands ask of their host. Coordinator refuses when none runs here, Language tells the language of a
@@ -66,14 +67,14 @@ type Needs struct {
 }
 
 // Commands returns the commands, each under the name that name gives it.
-func Commands(name func(verb string) contracts.Name, needs Needs) []contracts.Command {
-	opening := func(verb string, run handler) contracts.LeafNode {
+func Commands(name func(verb string) command.Name, needs Needs) []command.Command {
+	opening := func(verb string, run handler) command.LeafNode {
 		return needs.leaf(name(verb), needs.SpawnLimit, run)
 	}
-	answering := func(verb string, run handler) contracts.LeafNode {
+	answering := func(verb string, run handler) command.LeafNode {
 		return needs.leaf(name(verb), needs.AnswerLimit, run)
 	}
-	return []contracts.Command{
+	return []command.Command{
 		opening(verbDelegate, needs.delegate).
 			Param(paramAgent, clitext.CmdParamSessionCoordAgent, true).
 			Param(paramTask, clitext.CmdParamSessionCoordTask, true).
@@ -97,14 +98,14 @@ func Commands(name func(verb string) contracts.Name, needs Needs) []contracts.Co
 	}
 }
 
-type handler func(ctx context.Context, input contracts.Input) (string, error)
+type handler func(ctx context.Context, input command.Input) (string, error)
 
-func (n Needs) leaf(name contracts.Name, limit time.Duration, run handler) contracts.LeafNode {
-	return contracts.Leaf(name, contracts.EffectSend, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (n Needs) leaf(name command.Name, limit time.Duration, run handler) command.LeafNode {
+	return command.Leaf(name, contracts.EffectSend, func(ctx context.Context, input command.Input) (contracts.Result, error) {
 		ctx, cancel := context.WithTimeout(ctx, limit)
 		defer cancel()
 		return cli.Data(run(ctx, input))
-	}).Bound(limit).Reconciled(false).Sessions(contracts.SessionAll).Access(authz.SessionResource)
+	}).Bound(limit).Reconciled(false).Sessions(command.SessionAll).Access(authz.SessionResource)
 }
 
 func (n Needs) caller(ctx context.Context) (call, error) {
@@ -119,7 +120,7 @@ func (n Needs) caller(ctx context.Context) (call, error) {
 	return call{Needs: n, coordinator: coordinator, from: from, lang: n.Language(from)}, nil
 }
 
-func (n Needs) delegate(ctx context.Context, input contracts.Input) (string, error) {
+func (n Needs) delegate(ctx context.Context, input command.Input) (string, error) {
 	approvals := strings.TrimSpace(input.Get(paramApprovals))
 	if approvals != "" {
 		if err := n.CheckApprovals(approvals); err != nil {
@@ -131,7 +132,7 @@ func (n Needs) delegate(ctx context.Context, input contracts.Input) (string, err
 		return "", err
 	}
 	agent := input.Get(paramAgent)
-	worker, err := caller.coordinator.DelegateWithPosture(ctx, contracts.DelegateRequest{
+	worker, err := caller.coordinator.DelegateWithPosture(ctx, gateway.DelegateRequest{
 		FromSession: caller.from, ToAgent: agent, Task: input.Get(paramTask), Role: input.Get(paramRole),
 	}, approvals)
 	if err != nil {
@@ -143,12 +144,12 @@ func (n Needs) delegate(ctx context.Context, input contracts.Input) (string, err
 	return caller.routed(agent, worker), nil
 }
 
-func (n Needs) fanOut(ctx context.Context, input contracts.Input) (string, error) {
+func (n Needs) fanOut(ctx context.Context, input command.Input) (string, error) {
 	caller, err := n.caller(ctx)
 	if err != nil {
 		return "", err
 	}
-	workers, err := caller.coordinator.FanOut(ctx, contracts.FanOutRequest{
+	workers, err := caller.coordinator.FanOut(ctx, gateway.FanOutRequest{
 		FromSession: caller.from, ToAgent: input.Get(paramAgent), Tasks: input.Rest, Role: input.Get(paramRole),
 	})
 	if err != nil {
@@ -160,12 +161,12 @@ func (n Needs) fanOut(ctx context.Context, input contracts.Input) (string, error
 	})), nil
 }
 
-func (n Needs) route(ctx context.Context, input contracts.Input) (string, error) {
+func (n Needs) route(ctx context.Context, input command.Input) (string, error) {
 	caller, err := n.caller(ctx)
 	if err != nil {
 		return "", err
 	}
-	agent, worker, err := caller.coordinator.Route(ctx, contracts.RouteRequest{
+	agent, worker, err := caller.coordinator.Route(ctx, gateway.RouteRequest{
 		FromSession: caller.from, Task: input.Get(paramTask), Role: input.Get(paramRole),
 	})
 	if err != nil {
@@ -175,7 +176,7 @@ func (n Needs) route(ctx context.Context, input contracts.Input) (string, error)
 	return caller.tell(caller.routed(agent, worker)), nil
 }
 
-func (n Needs) seal(ctx context.Context, input contracts.Input) (string, error) {
+func (n Needs) seal(ctx context.Context, input command.Input) (string, error) {
 	expected, err := strconv.Atoi(input.Get(paramExpected))
 	if err != nil {
 		return "", errExpectedNumber
@@ -184,19 +185,19 @@ func (n Needs) seal(ctx context.Context, input contracts.Input) (string, error) 
 	if err != nil {
 		return "", err
 	}
-	if _, err := caller.coordinator.Seal(ctx, contracts.SealRequest{FromSession: caller.from, Expected: expected}); err != nil {
+	if _, err := caller.coordinator.Seal(ctx, gateway.SealRequest{FromSession: caller.from, Expected: expected}); err != nil {
 		caller.refuse(clitext.SealRefused, err)
 		return "", n.Messages.CausedFailure(i18n.English, err, clitext.SealRefused, nil)
 	}
 	return caller.tell(n.Messages.Line(caller.lang, clitext.CoordinationSealed, clitext.Params{clitext.ParamNode: expected})), nil
 }
 
-func (n Needs) merge(ctx context.Context, input contracts.Input) (string, error) {
+func (n Needs) merge(ctx context.Context, input command.Input) (string, error) {
 	caller, err := n.caller(ctx)
 	if err != nil {
 		return "", err
 	}
-	lead, err := caller.coordinator.Merge(ctx, contracts.MergeRequest{FromSession: caller.from, Worker: input.Get(paramWorker)})
+	lead, err := caller.coordinator.Merge(ctx, gateway.MergeRequest{FromSession: caller.from, Worker: input.Get(paramWorker)})
 	if err != nil {
 		caller.refuse(clitext.MergeRefused, err)
 		return "", n.Messages.CausedFailure(i18n.English, err, clitext.MergeRefused, nil)
@@ -204,13 +205,13 @@ func (n Needs) merge(ctx context.Context, input contracts.Input) (string, error)
 	return caller.tell(n.Messages.Line(caller.lang, clitext.CoordinationMerged, clitext.Params{clitext.ParamLead: lead})), nil
 }
 
-func (n Needs) done(ctx context.Context, input contracts.Input) (string, error) {
+func (n Needs) done(ctx context.Context, input command.Input) (string, error) {
 	caller, err := n.caller(ctx)
 	if err != nil {
 		return "", err
 	}
 	summary := input.Get(paramSummary)
-	lead, err := caller.coordinator.Report(ctx, contracts.ReportRequest{FromSession: caller.from, Summary: summary})
+	lead, err := caller.coordinator.Report(ctx, gateway.ReportRequest{FromSession: caller.from, Summary: summary})
 	if err != nil {
 		refusal := caller.refuse(clitext.ReportRefused, err)
 		caller.record(contracts.CoordinationEvent{Kind: "report_failed", SourceSession: caller.from, Summary: refusal})
@@ -221,13 +222,13 @@ func (n Needs) done(ctx context.Context, input contracts.Input) (string, error) 
 	return delivered, nil
 }
 
-func (n Needs) relay(ctx context.Context, input contracts.Input) (string, error) {
+func (n Needs) relay(ctx context.Context, input command.Input) (string, error) {
 	caller, err := n.caller(ctx)
 	if err != nil {
 		return "", err
 	}
 	agent := input.Get(paramAgent)
-	session, err := caller.coordinator.Handoff(ctx, contracts.HandoffRequest{FromSession: caller.from, ToAgent: agent, Task: input.Get(paramTask)})
+	session, err := caller.coordinator.Handoff(ctx, gateway.HandoffRequest{FromSession: caller.from, ToAgent: agent, Task: input.Get(paramTask)})
 	if err != nil {
 		caller.refuse(clitext.CoordinationHandoffRefused, err)
 		return "", n.Messages.CausedFailure(i18n.English, err, clitext.CoordinationHandoffRefused, nil)

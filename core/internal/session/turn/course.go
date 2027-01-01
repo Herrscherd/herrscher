@@ -4,21 +4,19 @@ import (
 	"context"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
-	"github.com/Herrscherd/herrscher/core/eventwire"
-	"github.com/Herrscherd/herrscher/core/historywire"
+	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/record"
-	"github.com/Herrscherd/herrscher/core/outbox"
-	"github.com/Herrscherd/herrscher/core/probewire"
+	"github.com/Herrscherd/herrscher/core/timeline"
 )
 
 type course struct {
 	*Engine
 
-	event    contracts.Event
-	recorded *record.Turn
-	ceiling  ceiling
-	files    outbox.Frame
+	event     contracts.Event
+	messageID string
+	recorded  *record.Turn
+	ceiling   ceiling
+	files     contracts.TurnFilesEvent
 }
 
 func (c *course) run(ctx context.Context) {
@@ -28,8 +26,8 @@ func (c *course) run(ctx context.Context) {
 		return
 	}
 	c.recorded.Abandon(ctx)
-	if c.event.T == eventwire.EventInput {
-		c.needs.Voice.Show(ctx, contracts.Event{T: eventwire.EventAbandoned})
+	if _, isInput := c.event.Body.(contracts.InputEvent); isInput {
+		c.needs.Voice.Show(ctx, contracts.Event{Body: contracts.AbandonedEvent{MessageID: c.messageID}})
 	}
 }
 
@@ -50,11 +48,11 @@ func (c *course) await(ctx context.Context) bool {
 			c.needs.Counters.TurnAbandoned()
 			return false
 		}
-		switch {
-		case event.T == outbox.EventFiles:
+		switch body := event.Body.(type) {
+		case contracts.TurnFilesEvent:
 			c.files = c.needs.Files.Gather(c.files, event)
-		case event.T == eventwire.EventReply && event.Done:
-			c.complete(ctx, c.needs.Recalled(event))
+		case contracts.ReplyEvent:
+			c.complete(ctx, c.needs.Recalled(event, body))
 			return true
 		default:
 			c.relay(ctx, event)
@@ -74,10 +72,10 @@ func (c *course) next(ctx context.Context) (contracts.Event, bool) {
 }
 
 func (c *course) relay(ctx context.Context, event contracts.Event) {
-	if historywire.IsFrame(event.T) || probewire.IsFrame(event.T) {
+	if bridgelink.IsAnswer(event.Body) {
 		return
 	}
-	if event.T == eventwire.EventBackendNotice {
+	if _, isNotice := event.Body.(contracts.BackendNoticeEvent); isNotice {
 		c.needs.Voice.NotifyFromAgent(ctx, event)
 		return
 	}
@@ -90,15 +88,15 @@ func (c *course) relay(ctx context.Context, event contracts.Event) {
 	}
 }
 
-func (c *course) complete(ctx context.Context, event contracts.Event) {
-	event = c.recorded.End(ctx, event)
+func (c *course) complete(ctx context.Context, reply contracts.ReplyEvent) {
+	reply = c.recorded.End(ctx, reply)
 	c.needs.Compaction.Measured(c.recorded.Context())
-	shown := c.needs.Voice.Reply(ctx, event, c.files)
-	if event.Project != "" {
-		c.needs.Project(event.Project)
+	shown := c.needs.Voice.Reply(ctx, contracts.Event{Body: reply}, c.files)
+	if reply.Project != "" {
+		c.needs.Project(reply.Project)
 	}
-	c.recorded.Reply(ctx, event, shown.Text)
-	c.needs.Backlog.Answer(c.event.TurnID, event.Text)
+	c.recorded.Reply(ctx, reply, timeline.TextOf(shown.Body))
+	c.needs.Backlog.Answer(c.event.TurnID, reply.Text)
 	c.needs.Counters.TurnCompleted()
 	if allowance := c.needs.Allowance(); allowance.Reason != 0 {
 		c.tellPaused(ctx, allowance.Reason)

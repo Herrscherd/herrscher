@@ -6,16 +6,15 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
 type plainSeedBackend struct{}
 
-func (plainSeedBackend) Respond(context.Context, contracts.Prompt, func(contracts.BackendEvent)) (string, error) {
+func (plainSeedBackend) Respond(context.Context, contracts.Prompt, func(backend.Event)) (string, error) {
 	return "Bonjour, c'est noté.", nil
 }
 
@@ -23,7 +22,7 @@ func (plainSeedBackend) Close() error { return nil }
 
 func TestDaemonSeedPersistsTheUserAndAssistantTurn(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessionTab := idleTable()
 	approvalTab := testApprovals(t, servedTo(sessionTab))
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
@@ -37,16 +36,9 @@ func TestDaemonSeedPersistsTheUserAndAssistantTurn(t *testing.T) {
 	}, nil); err != nil {
 		t.Fatal(err)
 	}
-	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
-	reg, _, err := buildTestRegistry(ctx, Options{Runtime: testRuntime(t), StatePath: statePath}, st, sup, nil, approvalTab, sessionTab)
-	if err != nil {
-		t.Fatal(err)
-	}
-	h := newHub(st, sup, nil, partDir, reg, nil, approvalTab, sessionTab, config.PluginWritesAllow)
-	h.runtime = isolatedRuntimeDir(t)
-	h.asked = consentOver(st, approvalTab)
-	h.eventPublisher = func(string, contracts.Event) {}
-	h.seedBackend = func(context.Context, state.Session) (contracts.Backend, error) {
+	sup := idleSupervisor(ctx, t)
+	h := servedTestHub(ctx, t, Options{Runtime: testRuntime(t), StatePath: statePath}, hubNeeds{store: st, bridges: sup, partDir: partDir, approvals: approvalTab, sessions: sessionTab, writes: config.PluginWritesAllow, runtime: isolatedRuntimeDir(t), asked: consentOver(st, approvalTab)})
+	h.seeds.backend = func(context.Context, state.Session) (backend.Backend, error) {
 		return plainSeedBackend{}, nil
 	}
 

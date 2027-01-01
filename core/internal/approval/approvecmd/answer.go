@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
@@ -15,53 +16,18 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
 
-const flagGiven = "true"
-
-// AllowOperands reads the request an `approve allow` names, and how far its answer reaches.
-func AllowOperands(input contracts.Input) (string, approvaldesk.Scope, error) {
-	operands := append([]string{}, input.Rest...)
-	if requestID := input.Get(paramID); requestID != "" {
-		operands = append([]string{requestID}, operands...)
-	}
-	var scopes []approvaldesk.Scope
-	for _, flag := range []struct {
-		name  string
-		scope approvaldesk.Scope
-	}{{paramSession, approvaldesk.ForSession}, {paramAlways, approvaldesk.Always}} {
-		value := input.Get(flag.name)
-		if value == "" {
-			continue
-		}
-		scopes = append(scopes, flag.scope)
-		if value != flagGiven {
-			operands = append(operands, value)
-		}
-	}
-	if len(scopes) > 1 {
-		return "", 0, ErrScopeConflict
-	}
-	if len(operands) == 0 {
-		return "", 0, ErrRequestMissing
-	}
-	scope := approvaldesk.Once
-	if len(scopes) == 1 {
-		scope = scopes[0]
-	}
-	return operands[0], scope, nil
-}
-
-func (c commands) allow(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-	requestID, scope, err := AllowOperands(input)
+func (c commands) allow(ctx context.Context, input command.Input) (contracts.Result, error) {
+	requestID, scope, err := approvalview.AllowOperands(input)
 	if err != nil {
 		return contracts.Result{}, err
 	}
 	return c.settle(ctx, requestID, approvaldesk.Answer{Scope: scope, Remote: approvalview.RemoteOrigin(ctx)}, clitext.HostApproveAllowed)
 }
 
-func (c commands) deny(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) deny(ctx context.Context, input command.Input) (contracts.Result, error) {
 	requestID := cli.FirstOperand(input.Get(paramID), input.Rest)
 	if requestID == "" {
-		return contracts.Result{}, ErrRequestMissing
+		return contracts.Result{}, approvalview.ErrRequestMissing
 	}
 	answer := approvaldesk.Answer{Scope: approvaldesk.Refused, Reason: strings.TrimSpace(input.Get(paramReason))}
 	return c.settle(ctx, requestID, answer, clitext.HostApproveDenied)
@@ -93,7 +59,7 @@ func AskArgs(session string, request approval.Request) []string {
 	)
 }
 
-func (c commands) ask(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) ask(ctx context.Context, input command.Input) (contracts.Result, error) {
 	session := strings.TrimSpace(input.Get(paramSession))
 	if !c.Sessions.Authenticated(session, authz.CallerToken(ctx)) {
 		return contracts.Result{}, clitext.RefuseNamed(c.Messages, ErrAskUnauthenticated, clitext.ApproveAskUnauthenticated, contracts.CodeApproveAskUnauthenticated, session)

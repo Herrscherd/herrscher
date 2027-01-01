@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
@@ -52,10 +53,10 @@ func (i Instance) WithAccess(agent string, access Access) Instance {
 }
 
 // ExposedFolders parses the folders the instance exposes. An empty list exposes the whole instance.
-func (i Instance) ExposedFolders() ([]contracts.ScopedPath, error) {
-	folders := make([]contracts.ScopedPath, 0, len(i.Folders))
+func (i Instance) ExposedFolders() ([]connector.ScopedPath, error) {
+	folders := make([]connector.ScopedPath, 0, len(i.Folders))
 	for _, raw := range i.Folders {
-		folder, err := contracts.ParseScopedPath(raw)
+		folder, err := connector.ParseScopedPath(raw)
 		if err != nil {
 			return nil, err
 		}
@@ -67,7 +68,7 @@ func (i Instance) ExposedFolders() ([]contracts.ScopedPath, error) {
 }
 
 // Exposes reports whether path sits inside one of the exposed folders.
-func (i Instance) Exposes(path contracts.ScopedPath) (bool, error) {
+func (i Instance) Exposes(path connector.ScopedPath) (bool, error) {
 	folders, err := i.ExposedFolders()
 	if err != nil {
 		return false, err
@@ -78,12 +79,12 @@ func (i Instance) Exposes(path contracts.ScopedPath) (bool, error) {
 	return slices.ContainsFunc(folders, path.Within), nil
 }
 
-func (i Instance) config(dir string) (contracts.ConnectorConfig, error) {
+func (i Instance) config(dir string) (connector.Config, error) {
 	name, err := contracts.ParseConnectorName(i.Name)
 	if err != nil {
-		return contracts.ConnectorConfig{}, err
+		return connector.Config{}, err
 	}
-	return contracts.ConnectorConfig{Instance: name, Kind: i.Kind, Settings: contracts.PluginConfig{Settings: maps.Clone(i.Settings)}, Dir: dir}, nil
+	return connector.Config{Instance: name, Kind: i.Kind, Settings: contracts.PluginConfig{Settings: maps.Clone(i.Settings)}, Dir: dir}, nil
 }
 
 // ParseFolders reads a comma separated list of folders to expose, each a
@@ -96,7 +97,7 @@ func ParseFolders(raw string) ([]string, error) {
 		if trimmed == "" {
 			continue
 		}
-		folder, err := contracts.ParseScopedPath(trimmed)
+		folder, err := connector.ParseScopedPath(trimmed)
 		if err != nil {
 			return nil, err
 		}

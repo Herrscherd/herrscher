@@ -31,7 +31,7 @@ func NewBox(needs Needs) *Box {
 
 // Gather returns the files of a turn once event has announced more of them. A turn has one directory:
 // announcing another one drops the files gathered so far.
-func (b *Box) Gather(gathered outbox.Frame, event contracts.Event) outbox.Frame {
+func (b *Box) Gather(gathered contracts.TurnFilesEvent, event contracts.Event) contracts.TurnFilesEvent {
 	announced := b.decode(event)
 	switch {
 	case announced.Dir == "":
@@ -50,7 +50,7 @@ func (b *Box) Gather(gathered outbox.Frame, event contracts.Event) outbox.Frame 
 }
 
 // Vet checks the files again just before they leave, and moves those that may not to the refused ones.
-func (b *Box) Vet(files outbox.Frame) outbox.Frame {
+func (b *Box) Vet(files contracts.TurnFilesEvent) contracts.TurnFilesEvent {
 	if len(files.Files) == 0 {
 		return files
 	}
@@ -64,7 +64,7 @@ func (b *Box) Vet(files outbox.Frame) outbox.Frame {
 }
 
 // Drop removes the directory of the files of a turn.
-func (b *Box) Drop(files outbox.Frame) {
+func (b *Box) Drop(files contracts.TurnFilesEvent) {
 	if files.Dir == "" {
 		return
 	}
@@ -73,15 +73,14 @@ func (b *Box) Drop(files outbox.Frame) {
 	}
 }
 
-func (b *Box) decode(event contracts.Event) outbox.Frame {
-	frame, err := outbox.Decode(event.Value)
-	if err != nil {
-		b.needs.Log.Warn("outbound files dropped", "err", err)
-		return outbox.Frame{}
+func (b *Box) decode(event contracts.Event) contracts.TurnFilesEvent {
+	frame, isFrame := event.Body.(contracts.TurnFilesEvent)
+	if !isFrame {
+		return contracts.TurnFilesEvent{}
 	}
 	if frame.Dir != "" && !outbox.Owns(b.needs.Root, frame.Dir) {
 		b.needs.Log.Warn("outbound files dropped, turn directory outside the outbox", "dir", frame.Dir)
-		return outbox.Frame{}
+		return contracts.TurnFilesEvent{}
 	}
 	return frame
 }

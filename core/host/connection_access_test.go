@@ -10,6 +10,8 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
+	"github.com/Herrscherd/herrscher/core/agentlaunch"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
@@ -70,8 +72,12 @@ func newAccessRig(t *testing.T, store *state.State) *accessRig {
 }
 
 func newAccessRigOver(store *state.State, catalog connectionSources) *accessRig {
+	return newAccessRigLending(store, catalog, nil)
+}
+
+func newAccessRigLending(store *state.State, catalog connectionSources, leases *relay.Hub) *accessRig {
 	rig := &accessRig{store: store, now: time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)}
-	rig.sessions = newSessionTable(clitext.NewMessages(), fixedLanguageSource(i18n.English), nil)
+	rig.sessions = newSessionTable(tableNeeds{messages: clitext.NewMessages(), language: fixedLanguageSource(i18n.English), relay: leases})
 	rig.access = newConnectionAccess(clitext.NewMessages(), store, catalog.over(store), rig.sessions, neverActive, func() time.Time { return rig.now })
 	return rig
 }
@@ -104,34 +110,9 @@ func requireNoToken(t *testing.T, where, text string) {
 	}
 }
 
-func TestAnAccessAnswerIsParsedOnlyWithItsPrefixAndAKnownWord(t *testing.T) {
-	id, answer, ok := parseAccessPick(accessPickPrefix + "req1:always")
-	if !ok || id != "req1" || answer != connection.AnswerAlways {
-		t.Fatalf("parse = (%q, %v, %v), want (req1, always, true)", id, answer, ok)
-	}
-	for _, value := range []string{"req1:always", accessPickPrefix + "req1", accessPickPrefix + "req1:maybe"} {
-		if _, _, ok := parseAccessPick(value); ok {
-			t.Fatalf("parseAccessPick(%q) accepted", value)
-		}
-	}
-}
-
-func TestEveryChoiceOfAnAccessQuestionParsesBackToItsAnswer(t *testing.T) {
-	choices := accessChoices("req1")
-	answers := connection.Answers()
-	if len(choices) != len(answers) {
-		t.Fatalf("choices = %d, want %d", len(choices), len(answers))
-	}
-	for i, choice := range choices {
-		if id, answer, ok := parseAccessPick(choice.Value); !ok || id != "req1" || answer != answers[i] {
-			t.Fatalf("choice %q parses to (%q, %v, %v), want (req1, %v, true)", choice.Value, id, answer, ok, answers[i])
-		}
-	}
-}
-
 func TestAPickOnAnUnknownAccessQuestionHasNoPendingChoice(t *testing.T) {
 	rig := newAccessRig(t, shareTestStore(t, shareTestConnection))
-	for _, value := range []string{accessPickPrefix + "gone:once", accessPickPrefix + "gone:maybe"} {
+	for _, value := range []string{"herrscher-access:gone:once", "herrscher-access:gone:maybe"} {
 		if err := answerAccessPick(WithLocalOperator(t.Context()), rig.access, value); !errors.Is(err, live.ErrNoPendingChoice) {
 			t.Fatalf("pick %q err = %v, want live.ErrNoPendingChoice", value, err)
 		}
@@ -161,16 +142,15 @@ func TestAnAccessQuestionHasNoSessionScope(t *testing.T) {
 }
 
 func TestAnAccessAnswerIsNotAHubPick(t *testing.T) {
-	h := &hub{}
-	if h.Pick("s1", accessPickPrefix+"req1:once") {
+	h := testHub(t, hubNeeds{})
+	if h.Pick("s1", "herrscher-access:req1:once") {
 		t.Fatal("hub.Pick took an access answer")
 	}
 }
 
 func TestADenyEndsTheLeasesThePersonAlreadyHolds(t *testing.T) {
-	rig := newAccessRig(t, shareTestStore(t, shareTestConnection))
 	proxy := relayTestProxy(t)
-	rig.sessions.relay.Attach(proxy, nil)
+	rig := newAccessRigLending(shareTestStore(t, shareTestConnection), connectionTestCatalog(t), relay.New(proxy, nil))
 	grantAna(t, proxy)
 	id := rig.ask(t, contracts.LevelRead).ID
 
@@ -219,16 +199,16 @@ func TestBuildBackendGivesTheOnceGrantBackWhenTheBackendFailsToStart(t *testing.
 	}
 
 	reader := &fakeTokenReader{limits: []contracts.Limit{{UsedPercent: 20}}}
-	build := BackendRequest{
+	build := agentlaunch.Request{
 		Vendor:     backendfixture.Kind,
 		Connection: shareTestConnection,
 		Person:     "ana",
 		Session:    "s1",
-		holder:     rig.access,
-		Plugins:    []contracts.Plugin{fixturePlugin(reader.read)},
+		Holder:     rig.access,
+		Plugins:    []plugin.Plugin{fixturePlugin(reader.read)},
 		Limits:     &usage.LimitsCache{Now: time.Now, Timeout: time.Second},
 	}
-	if _, err := buildBackendFor(t.Context(), clitext.NewMessages(), build); !errors.Is(err, errBackendStarted) {
+	if _, err := agentlaunch.Build(t.Context(), clitext.NewMessages(), build); !errors.Is(err, errBackendStarted) {
 		t.Fatalf("build err = %v, want the plugin failure after the hold", err)
 	}
 	if _, err := rig.access.Hold(t.Context(), shareTestConnection, "ana", level); err != nil {

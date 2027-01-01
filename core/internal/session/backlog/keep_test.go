@@ -5,8 +5,10 @@ import (
 	"sync"
 	"testing"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
+
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/parkedturns"
 	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 )
@@ -25,7 +27,7 @@ func TestKeptTurnsComeBackInOrderAfterARestart(t *testing.T) {
 	restarted.Resume()
 	for _, item := range expectNext(t, restarted, "one", "two", "three") {
 		if !item.Resumed() {
-			t.Fatalf("%q does not say that it comes back", item.Event.Text)
+			t.Fatalf("%q does not say that it comes back", eventview.Of(item.Event).Text)
 		}
 	}
 	expectNothing(t, restarted)
@@ -40,7 +42,7 @@ func TestATurnBeyondTheBoundIsAbandoned(t *testing.T) {
 	if kept := len(restarted.store.texts()); kept != parkedturns.Limit {
 		t.Fatalf("the store keeps %d turns, want %d", kept, parkedturns.Limit)
 	}
-	expectTexts(t, "abandoned", restarted.screen.texts(eventwire.EventAbandoned), "overflow")
+	expectTexts(t, "abandoned", restarted.screen.texts(contracts.EventAbandoned), "overflow")
 }
 
 func TestTwoSimultaneousResumesRelaunchATurnOnce(t *testing.T) {
@@ -103,7 +105,7 @@ func TestATurnTheStoreCannotForgetWaitsForTheNextResume(t *testing.T) {
 	if fx.Accept(t.Context(), item) {
 		t.Fatal("a turn still kept by the store is accepted, it would run twice")
 	}
-	if got := fx.screen.texts(eventwire.EventStatus); got[len(got)-1] != english(clitext.TurnParkStoreFailed, nil) {
+	if got := fx.screen.texts(contracts.EventStatus); got[len(got)-1] != english(clitext.TurnParkStoreFailed, nil) {
 		t.Fatalf("last status is %q, want the store failure", got[len(got)-1])
 	}
 	for range 3 {
@@ -172,8 +174,8 @@ func TestARefusedTurnReadsTheSentenceOfItsRefusal(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			fx := fixtureOn(&memoryStore{refuseDrop: true})
 			fx.RefuseTurn(t.Context(), refused.item, refused.reason)
-			expectTexts(t, "status", fx.screen.texts(eventwire.EventStatus), refused.sentence)
-			expectTexts(t, "abandoned", fx.screen.texts(eventwire.EventAbandoned), refused.abandoned...)
+			expectTexts(t, "status", fx.screen.texts(contracts.EventStatus), refused.sentence)
+			expectTexts(t, "abandoned", fx.screen.texts(contracts.EventAbandoned), refused.abandoned...)
 		})
 	}
 }

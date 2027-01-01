@@ -7,8 +7,8 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -51,7 +51,7 @@ func mcpRolesHub(t *testing.T) (*hub, *cli.Registry) {
 func checkLeafRoles(t *testing.T, h *hub, args, allowed, refused []string) {
 	t.Helper()
 	for _, principal := range allowed {
-		if _, err := h.authorize(contracts.WithPrincipal(context.Background(), principal), args); err != nil {
+		if _, err := h.door.authorize(contracts.WithPrincipal(context.Background(), principal), args); err != nil {
 			t.Fatalf("%s was refused %v through the hub: %v", principal, args[:2], err)
 		}
 	}
@@ -66,7 +66,7 @@ func TestOnlyTheOwnerChangesTheMCPRegistryThroughTheMountedLeaves(t *testing.T) 
 	h, reg := mcpRolesHub(t)
 	for _, args := range mcpOwnerWrites() {
 		checkLeafRoles(t, h, args, []string{"chat:1"}, []string{"chat:2", "chat:3", "chat:4"})
-		if routing := mountedRoute(t, reg, args[:2]); !routing.writes || routing.daemon != contracts.DaemonIfRunning || routing.stateLocked {
+		if routing := mountedRoute(t, reg, args[:2]); !routing.writes || routing.daemon != command.DaemonIfRunning || routing.stateLocked {
 			t.Fatalf("%v routed as %+v, want an unlocked write the daemon runs when it listens", args[:2], routing)
 		}
 	}
@@ -78,10 +78,10 @@ func TestAnOperatorReadsConnectsWeighsAndFetchesHeadersButAMemberDoesNot(t *test
 		checkLeafRoles(t, h, args, []string{"chat:1", "chat:2"}, []string{"chat:3", "chat:4"})
 	}
 	want := map[string]leafRoute{
-		"list":    {daemon: contracts.DaemonIfRunning},
-		"connect": {daemon: contracts.DaemonIfRunning, writes: true},
-		"header":  {daemon: contracts.DaemonIfRunning, writes: true},
-		"weight":  {daemon: contracts.DaemonRequired, writes: true},
+		"list":    {daemon: command.DaemonIfRunning},
+		"connect": {daemon: command.DaemonIfRunning, writes: true},
+		"header":  {daemon: command.DaemonIfRunning, writes: true},
+		"weight":  {daemon: command.DaemonRequired, writes: true},
 	}
 	for verb, route := range want {
 		if routing := mountedRoute(t, reg, []string{mcpcmd.FamilyName, verb}); routing != route {
@@ -125,12 +125,12 @@ func TestASessionPutsTheOperatorMCPLeavesToTheOperatorWhileAStewardRunsThem(t *t
 		if !authz.Escalable(request, authz.Agent()) {
 			t.Fatalf("a session's %v is not put to the operator", args[:2])
 		}
-		admitted, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead")), args)
+		admitted, err := h.door.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead")), args)
 		if err != nil {
 			t.Fatalf("a steward was refused %v through the hub: %v", args[:2], err)
 		}
 		announced := args[1] != "list"
-		if (admitted.session == "lead") != announced {
+		if (admitted.Session == "lead") != announced {
 			t.Fatalf("the steward's %v was admitted as %+v, want announced=%v", args[:2], admitted, announced)
 		}
 	}

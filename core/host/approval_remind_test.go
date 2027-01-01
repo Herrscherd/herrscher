@@ -9,7 +9,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
@@ -42,13 +42,12 @@ func requireArgNames(t *testing.T, notice contracts.Notice, want ...string) map[
 func reminderRig(t *testing.T, remind time.Duration, window approval.QuietHours) (*approvaldesk.Desk, *noticeGateway) {
 	t.Helper()
 	store := storeWithWindow(t, window)
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessions := newSessionTable(tableNeeds{messages: clitext.NewMessages(), store: store})
 	approvals := testApprovals(t, servedTo(sessions), remindedAfter(remind))
-	sessions.store = store
 	gateway := newNoticeGateway()
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	driver := testDriver(driverNeeds{name: "s1", following: followedBy(contracts.GatewaySet{Gateway: gateway}), quiet: quietGateOf(store, quietNoon, runAfter)})
+	driver := testDriver(driverNeeds{name: "s1", following: followedBy(plugin.GatewaySet{Gateway: gateway}), quiet: quietGateOf(store, quietNoon, runAfter)})
 	driver.Delivery.Start(ctx)
 	sessions.register(driver)
 	return approvals, gateway

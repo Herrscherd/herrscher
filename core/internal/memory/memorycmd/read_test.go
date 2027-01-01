@@ -5,14 +5,14 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	contractsmemory "github.com/Herrscherd/herrscher-contracts/memory"
 	"github.com/Herrscherd/herrscher/core/internal/memory"
 )
 
 func TestSearchShowsOneMemoryPerLine(t *testing.T) {
-	held := &plainMemory{found: []contracts.Node{
-		{Key: "facts/a", Kind: contracts.KindDecision, Title: "First"},
-		{Key: "facts/b", Kind: contracts.KindRepo, Title: "Second"},
+	held := &plainMemory{found: []contractsmemory.Node{
+		{Key: "facts/a", Kind: contractsmemory.KindDecision, Title: "First"},
+		{Key: "facts/b", Kind: contractsmemory.KindRepo, Title: "Second"},
 	}}
 	built := newRig(t, held)
 	if got := built.must(t, "search", "--text", "x"); got != "facts/a\t[decision]\tFirst\nfacts/b\t[repo]\tSecond" {
@@ -34,11 +34,11 @@ func TestSearchShowsOneMemoryPerLine(t *testing.T) {
 func TestLocateShowsTheLinkBeforeTheFile(t *testing.T) {
 	cases := []struct {
 		name  string
-		place contracts.Location
+		place contractsmemory.Location
 		want  string
 	}{
-		{name: "a link", place: contracts.Location{File: "file:///a.md", Link: "https://notes/a"}, want: "https://notes/a"},
-		{name: "a file alone", place: contracts.Location{File: "file:///a.md"}, want: "file:///a.md"},
+		{name: "a link", place: contractsmemory.Location{File: "file:///a.md", Link: "https://notes/a"}, want: "https://notes/a"},
+		{name: "a file alone", place: contractsmemory.Location{File: "file:///a.md"}, want: "file:///a.md"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -50,10 +50,10 @@ func TestLocateShowsTheLinkBeforeTheFile(t *testing.T) {
 }
 
 func shopMemories() *plainMemory {
-	return &plainMemory{found: []contracts.Node{
-		{Key: "projects/shop/docs", Kind: contracts.KindProject, Title: "docs"},
-		{Key: "orgs/acme", Kind: contracts.KindOrganization, Title: "acme"},
-		{Key: "agents/bob/api", Kind: contracts.KindDecision, Title: "api", Meta: map[string]string{contracts.MetaLastSeen: "2026-12-20"}},
+	return &plainMemory{found: []contractsmemory.Node{
+		{Key: "projects/shop/docs", Kind: contractsmemory.KindProject, Title: "docs"},
+		{Key: "orgs/acme", Kind: contractsmemory.KindOrganization, Title: "acme"},
+		{Key: "agents/bob/api", Kind: contractsmemory.KindDecision, Title: "api", Meta: map[string]string{contractsmemory.MetaLastSeen: "2026-12-20"}},
 	}}
 }
 

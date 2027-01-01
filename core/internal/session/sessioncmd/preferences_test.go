@@ -6,9 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/session/roster"
 	"github.com/Herrscherd/herrscher/core/language"
@@ -49,9 +48,9 @@ func (k *keptPreferences) CompactAt(name string, percent *int) error {
 
 func prefer(t *testing.T, kept *keptPreferences, operator i18n.Language, args ...string) (string, error) {
 	t.Helper()
-	return dispatch(t.Context(), t, func(messages *clitext.Messages, name naming) []contracts.Command {
+	return dispatch(t.Context(), t, func(messages *clitext.Messages, name naming) []command.Command {
 		needs := PreferenceNeeds{Messages: messages, Language: speaking(operator), Preferences: kept}
-		return []contracts.Command{Lang(name, needs), Title(name, needs), SetCompact(name, needs)}
+		return []command.Command{Lang(name, needs), Title(name, needs), SetCompact(name, needs)}
 	}, operator, args...)
 }
 

@@ -9,9 +9,11 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/gitenv/gitenvtest"
+	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/skilllibrary"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/skillview"
 )
 
 func skillImportHome(t *testing.T) {
@@ -41,7 +43,7 @@ func TestRepoFollowDryRunWritesNothingAndYesCreatesTheFollowedSkill(t *testing.T
 	st := skillTestStore(t)
 	h := skillTestHub(t, st)
 	repo := skillRepoUpstream(t)
-	lib := skilllibrary.Open(skillLibraryRoot(statePathOf(st)), nil)
+	lib := skilllibrary.Open(skillview.LibraryRoot(st.Path()), nil)
 
 	skillTestMustRun(t, h, authz.LocalPrincipal, "skill", "repo", "follow", repo)
 	if _, err := lib.Get("notes"); err == nil {
@@ -71,7 +73,7 @@ func TestRepoVerbsNeedTheOperatorRoleForAMember(t *testing.T) {
 	h := skillTestHub(t, st)
 	repo := skillRepoUpstream(t)
 	skillTestMustRun(t, h, authz.LocalPrincipal, "skill", "repo", "follow", repo, "--yes")
-	lib := skilllibrary.Open(skillLibraryRoot(statePathOf(st)), nil)
+	lib := skilllibrary.Open(skillview.LibraryRoot(st.Path()), nil)
 	follows, err := lib.Follows()
 	if err != nil || len(follows) != 1 {
 		t.Fatalf("follows = %v, %v", follows, err)
@@ -89,7 +91,7 @@ func TestRepoVerbsNeedTheOperatorRoleForAMember(t *testing.T) {
 			{"skill", "repo", "check"},
 		} {
 			text, err := skillTestRunAs(t, h, principal, args...)
-			refused, typed := errors.AsType[*accessDeniedError](err)
+			refused, typed := errors.AsType[*admission.DeniedError](err)
 			if !typed || (refused.Refusal.Kind != authz.RefusalNeedsRole && refused.Refusal.Kind != authz.RefusalNeverForSession) {
 				t.Fatalf("%v as %q = %q, %v, want a refusal for the role", args, principal.ID, text, err)
 			}
@@ -108,7 +110,7 @@ func TestRepoListDoesNotShowTheOriginToAMember(t *testing.T) {
 	skillTestMustRun(t, h, authz.LocalPrincipal, "skill", "repo", "follow", repo, "--yes")
 
 	text, err := skillTestRun(t, h, skillTestAlice, "skill", "repo", "list")
-	refused, typed := errors.AsType[*accessDeniedError](err)
+	refused, typed := errors.AsType[*admission.DeniedError](err)
 	if !typed || refused.Refusal.Kind != authz.RefusalNeedsRole {
 		t.Fatalf("a member's list = %q, %v, want a needs-role refusal", text, err)
 	}
@@ -146,7 +148,7 @@ func TestRepoFollowOfAMissingRepositoryRecordsNothing(t *testing.T) {
 	if _, err := skillTestRun(t, h, authz.LocalPrincipal, "skill", "repo", "follow", missing, "--yes"); err == nil {
 		t.Fatal("a missing repository was followed")
 	}
-	lib := skilllibrary.Open(skillLibraryRoot(statePathOf(st)), nil)
+	lib := skilllibrary.Open(skillview.LibraryRoot(st.Path()), nil)
 	if follows, err := lib.Follows(); err != nil || len(follows) != 0 {
 		t.Fatalf("follows = %v, %v: a failed first pass left a follow behind", follows, err)
 	}

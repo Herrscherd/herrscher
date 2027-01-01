@@ -8,6 +8,8 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/memory"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/host"
@@ -17,21 +19,21 @@ import (
 var errNoNode = errors.New("no node at this key")
 
 type verbMemory struct {
-	contracts.Memory
+	memory.Memory
 
-	nodes map[string]contracts.Node
+	nodes map[string]memory.Node
 }
 
-func (m *verbMemory) Record(_ context.Context, node contracts.Node) error {
+func (m *verbMemory) Record(_ context.Context, node memory.Node) error {
 	m.nodes[node.Key] = node
 	return nil
 }
 
-func (m *verbMemory) Locate(_ context.Context, key string) (contracts.Location, error) {
+func (m *verbMemory) Locate(_ context.Context, key string) (memory.Location, error) {
 	if _, ok := m.nodes[key]; !ok {
-		return contracts.Location{}, errNoNode
+		return memory.Location{}, errNoNode
 	}
-	return contracts.Location{File: "file:///notes/" + key + ".md", Link: "notes://open/" + key}, nil
+	return memory.Location{File: "file:///notes/" + key + ".md", Link: "notes://open/" + key}, nil
 }
 
 func (m *verbMemory) Delete(_ context.Context, key string) error {
@@ -46,13 +48,13 @@ func (m *verbMemory) Close() error { return nil }
 
 func useVerbMemory(t *testing.T) {
 	t.Helper()
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
-	contracts.Default = contracts.Registry{}
-	mem := &verbMemory{nodes: make(map[string]contracts.Node)}
-	contracts.Register(contracts.Plugin{
+	saved := plugin.Default
+	t.Cleanup(func() { plugin.Default = saved })
+	plugin.Default = plugin.Registry{}
+	mem := &verbMemory{nodes: make(map[string]memory.Node)}
+	plugin.Register(plugin.Plugin{
 		Manifest: contracts.Manifest{Kind: "notes", Category: contracts.CategoryMemory},
-		Memory:   func(context.Context, contracts.PluginConfig) (contracts.Memory, error) { return mem, nil },
+		Memory:   func(context.Context, contracts.PluginConfig) (memory.Memory, error) { return mem, nil },
 	})
 }
 
@@ -77,11 +79,11 @@ func TestMemoryLocateVerb(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var loc contracts.Location
+	var loc memory.Location
 	if err := json.Unmarshal([]byte(out), &loc); err != nil {
 		t.Fatalf("bad json %q: %v", out, err)
 	}
-	if want := (contracts.Location{File: "file:///notes/a/b.md", Link: "notes://open/a/b"}); loc != want {
+	if want := (memory.Location{File: "file:///notes/a/b.md", Link: "notes://open/a/b"}); loc != want {
 		t.Fatalf("location = %+v, want %+v", loc, want)
 	}
 }

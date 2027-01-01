@@ -6,6 +6,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/access"
 	"github.com/Herrscherd/herrscher/core/internal/access/accesscmd"
+	"github.com/Herrscherd/herrscher/core/internal/access/pluginwrites"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -45,7 +46,7 @@ func roleNeeds(reg *cli.Registry, messages *clitext.Messages, options Options, s
 func pluginVerbs(index cli.CommandIndex, writes config.PluginWrites) []authz.Verb {
 	verbs := index.Verbs()
 	for i := range verbs {
-		verbs[i] = withPluginWrites(verbs[i], writes)
+		verbs[i] = pluginwrites.Apply(verbs[i], writes)
 	}
 	return verbs
 }

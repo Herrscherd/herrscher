@@ -10,8 +10,9 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	contractsforge "github.com/Herrscherd/herrscher-contracts/forge"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
@@ -24,11 +25,11 @@ const maxSessionName = 64
 var errWatchMoved = errors.New("issue watch moved by another read")
 
 // Opener returns the forge client that reads the issues of host.
-type Opener func(ctx context.Context, target Target) (contracts.Forge, error)
+type Opener func(ctx context.Context, target Target) (contractsforge.Forge, error)
 
 // Creator opens a session from a spec, as the host does for schedules, and closes one it opened.
 type Creator interface {
-	Create(context.Context, contracts.CreateSession) (contracts.Result, error)
+	Create(context.Context, gateway.CreateSession) (contracts.Result, error)
 	Close(ctx context.Context, name string, force bool) (contracts.Result, error)
 }
 
@@ -123,7 +124,7 @@ func (p *Poller) read(ctx context.Context, target Target) error {
 	return nil
 }
 
-func (p *Poller) readFilter(ctx context.Context, forgeClient contracts.Forge, target Target, filter Filter, limit int) (int, error) {
+func (p *Poller) readFilter(ctx context.Context, forgeClient contractsforge.Forge, target Target, filter Filter, limit int) (int, error) {
 	repo := target.Repo.String()
 	record := p.store.IssueTriggerRepo(repo)
 	watch := record.Watches[filter.Key()]
@@ -133,7 +134,7 @@ func (p *Poller) readFilter(ctx context.Context, forgeClient contracts.Forge, ta
 	}
 	reader := newListingReader(forgeClient, target.Repo, filter.query(watch.Since), watch.Revision)
 	taken := p.settledNumbers(record)
-	issues, truncated, err := forge.CollectUpTo(ctx, limit, func(issue contracts.Issue) bool {
+	issues, truncated, err := forge.CollectUpTo(ctx, limit, func(issue contractsforge.Issue) bool {
 		return reader.keep(issue, taken)
 	}, reader.fetch)
 	if err != nil {
@@ -160,12 +161,12 @@ func (p *Poller) readFilter(ctx context.Context, forgeClient contracts.Forge, ta
 var ErrNotOffered = errors.New("issue not offered to the trigger")
 
 // Serves reports whether the config declares a trigger for repo.
-func (p *Poller) Serves(repo contracts.ForgeRepoRef) bool {
+func (p *Poller) Serves(repo contractsforge.RepoRef) bool {
 	_, served := p.targetOf(repo)
 	return served
 }
 
-func (p *Poller) targetOf(repo contracts.ForgeRepoRef) (Target, bool) {
+func (p *Poller) targetOf(repo contractsforge.RepoRef) (Target, bool) {
 	for _, target := range p.targets {
 		if target.Repo.SameRepo(repo) {
 			return target, true
@@ -175,7 +176,7 @@ func (p *Poller) targetOf(repo contracts.ForgeRepoRef) (Target, bool) {
 }
 
 // Offer claims issue of repo when the trigger selects it and returns the function that opens its session, which must be called: until it runs, the issue is skipped.
-func (p *Poller) Offer(repo contracts.ForgeRepoRef, issue contracts.Issue, texts []string) (func(context.Context) error, error) {
+func (p *Poller) Offer(repo contractsforge.RepoRef, issue contractsforge.Issue, texts []string) (func(context.Context) error, error) {
 	target, served := p.targetOf(repo)
 	if !served || issue.IsPullRequest || !Trusted(issue.Author) || !target.selects(issue, texts) {
 		return nil, ErrNotOffered
@@ -205,7 +206,7 @@ func (p *Poller) endOffer(key offerKey) {
 	delete(p.offering, key)
 }
 
-func (p *Poller) openIssues(ctx context.Context, target Target, issues []contracts.Issue, writer *watchWriter) (int, error) {
+func (p *Poller) openIssues(ctx context.Context, target Target, issues []contractsforge.Issue, writer *watchWriter) (int, error) {
 	opened := 0
 	for index := range issues {
 		issue := issues[index]
@@ -223,7 +224,7 @@ func (p *Poller) openIssues(ctx context.Context, target Target, issues []contrac
 	return opened, nil
 }
 
-func (p *Poller) openIssue(ctx context.Context, target Target, issue contracts.Issue) (bool, error) {
+func (p *Poller) openIssue(ctx context.Context, target Target, issue contractsforge.Issue) (bool, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	repo := target.Repo.String()
@@ -244,7 +245,7 @@ func (p *Poller) openIssue(ctx context.Context, target Target, issue contracts.I
 	return true, nil
 }
 
-func (p *Poller) reopenTaken(ctx context.Context, target Target, issue contracts.Issue, entry Taken) (bool, error) {
+func (p *Poller) reopenTaken(ctx context.Context, target Target, issue contractsforge.Issue, entry Taken) (bool, error) {
 	repo := target.Repo.String()
 	number := issue.Ref.Number()
 	if entry.settled() {
@@ -288,7 +289,7 @@ func (p *Poller) takenEntry(repo string, number int) (Taken, bool) {
 	return Taken{}, false
 }
 
-func (p *Poller) claim(target Target, issue contracts.Issue) (string, bool, error) {
+func (p *Poller) claim(target Target, issue contractsforge.Issue) (string, bool, error) {
 	repo := target.Repo.String()
 	number := issue.Ref.Number()
 	name := SessionName(target.Repo, number)
@@ -306,10 +307,10 @@ func (p *Poller) claim(target Target, issue contracts.Issue) (string, bool, erro
 	return name, true, nil
 }
 
-func (p *Poller) openSession(ctx context.Context, target Target, issue contracts.Issue, name string, retaken bool) error {
+func (p *Poller) openSession(ctx context.Context, target Target, issue contractsforge.Issue, name string, retaken bool) error {
 	repo := target.Repo.String()
 	number := issue.Ref.Number()
-	spec := contracts.CreateSession{Name: name, Agent: target.Agent, Clone: "https://" + repo}
+	spec := gateway.CreateSession{Name: name, Agent: target.Agent, Clone: "https://" + repo}
 	if _, err := p.sessions.Create(contracts.WithPrincipal(ctx, authz.LocalPrincipal), spec); err != nil {
 		if retaken {
 			return fmt.Errorf("issue trigger %s: open #%d: %w", repo, number, err)
@@ -325,7 +326,7 @@ func (p *Poller) openSession(ctx context.Context, target Target, issue contracts
 	return p.deliver(ctx, target, issue, name, true)
 }
 
-func (p *Poller) deliver(ctx context.Context, target Target, issue contracts.Issue, name string, fresh bool) error {
+func (p *Poller) deliver(ctx context.Context, target Target, issue contractsforge.Issue, name string, fresh bool) error {
 	repo := target.Repo.String()
 	number := issue.Ref.Number()
 	if p.seed(name, p.task(issue)) {
@@ -405,7 +406,7 @@ func (p *Poller) settledNumbers(record Record) map[int]bool {
 }
 
 // SessionName returns the session name of issue number of repo: issue-<namespace>-<repo>-<number>, every byte outside [A-Za-z0-9_] replaced by a dash, the slug cut so the whole name stays within 64 bytes.
-func SessionName(repo contracts.ForgeRepoRef, number int) string {
+func SessionName(repo contractsforge.RepoRef, number int) string {
 	suffix := fmt.Sprintf("-%d", number)
 	slug := sanitize("issue-" + repo.Namespace() + "-" + repo.Name())
 	if room := maxSessionName - len(suffix); len(slug) > room {

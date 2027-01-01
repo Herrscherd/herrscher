@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
@@ -53,9 +53,9 @@ func TestASecretValueIsNeverReturnedOnlyItsPresence(t *testing.T) {
 }
 
 func TestAPlainValueIsReturnedWhenSet(t *testing.T) {
-	screen := &contracts.SetupScreen{Modes: []contracts.SetupMode{{Fields: []contracts.SetupField{{Key: "zone", Env: "TZ", Label: "fixture.user"}}}}}
-	plugin := fixturePlugin(catMemory, kindLedger, 0, true, nil, screen)
-	report := screenOf(clitext.NewMessages(), &plugin, fixtureEnv(map[string]string{"TZ": "Europe/Paris"}))
+	screen := &plugin.SetupScreen{Modes: []plugin.SetupMode{{Fields: []plugin.SetupField{{Key: "zone", Env: "TZ", Label: "fixture.user"}}}}}
+	declared := fixturePlugin(catMemory, kindLedger, 0, true, nil, screen)
+	report := screenOf(clitext.NewMessages(), &declared, fixtureEnv(map[string]string{"TZ": "Europe/Paris"}))
 	zone := report.Modes[0].Fields[0]
 	if zone.Secret || !zone.Set || zone.Value != "Europe/Paris" {
 		t.Fatalf("zone field = %+v, want the plain value Europe/Paris", zone)

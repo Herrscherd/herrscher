@@ -145,7 +145,7 @@ func (l *Link) read(ctx context.Context) {
 				from = nil
 				continue
 			}
-			if !isAnswer(frame.T) {
+			if !IsAnswer(frame.Body) {
 				waiting = append(waiting, frame)
 			} else if !l.calls.route(ctx, frame) {
 				return

@@ -11,6 +11,7 @@ import (
 	"testing/fstest"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
@@ -48,7 +49,7 @@ func TestPluginCatalogIsNotReopenedPerRow(t *testing.T) {
 func measurePluginCatalogOpens(t *testing.T) {
 	t.Helper()
 	var opens int
-	contracts.Register(contracts.Plugin{
+	plugin.Register(plugin.Plugin{
 		Manifest: contracts.Manifest{Kind: "manage-catalog-probe"},
 		Catalog: countingFS{
 			fsys: fstest.MapFS{

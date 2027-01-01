@@ -3,19 +3,23 @@ package main
 import (
 	"context"
 	"os"
+	"path/filepath"
 
+	"github.com/Herrscherd/herrscher/core/agenttools"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/condensecmd"
+	"github.com/Herrscherd/herrscher/core/errortext"
 	"github.com/Herrscherd/herrscher/core/host"
+	"github.com/Herrscherd/herrscher/core/statedir"
 	"github.com/Herrscherd/herrscher/core/vault/vaultcmd"
 )
 
 const hookBlockingExit = 2
 
-const condenseVerb = "condense"
-
 func runCondense(ctx context.Context, messages *clitext.Messages, args []string) error {
-	if code := host.RunCondense(ctx, messages, os.Stdout, os.Stderr, args); code != 0 {
+	needs := condensecmd.Needs{Messages: messages, StateDir: filepath.Dir(statedir.DefaultStatePath()), Stdout: os.Stdout, Stderr: os.Stderr}
+	if code := condensecmd.Run(ctx, needs, args); code != 0 {
 		return exitStatusError{code: code}
 	}
 	return nil
@@ -23,7 +27,7 @@ func runCondense(ctx context.Context, messages *clitext.Messages, args []string)
 
 func runApprove(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, args []string) error {
 	if len(args) > 0 && args[0] == "hook" {
-		if err := host.RunApprovalHook(ctx, layout, messages, os.Stdin, os.Stdout, os.Stderr, host.ParseHookOptions(args[1:])); err != nil {
+		if err := agenttools.RunApprovalHook(ctx, layout, messages, os.Stdin, os.Stdout, os.Stderr, agenttools.ParseHookOptions(args[1:])); err != nil {
 			return exitStatusError{code: hookBlockingExit}
 		}
 		return nil
@@ -51,7 +55,7 @@ func runVault(ctx context.Context, layout host.RuntimeLayout, messages *clitext.
 		return runForwarded(ctx, layout, messages, vaultcmd.FamilyName, args)
 	}
 	if err != nil {
-		return host.LocalizeError(messages, lang, err)
+		return errortext.Localize(messages, lang, err)
 	}
 	return writeCLIText(os.Stdout, reply)
 }

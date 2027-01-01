@@ -7,16 +7,18 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 )
 
-func linkSpec(family string) contracts.OperationSpec {
-	return contracts.OperationSpec{
+func linkSpec(family string) connector.OperationSpec {
+	return connector.OperationSpec{
 		Name:   "link",
 		Effect: contracts.EffectAdmin,
-		Params: []contracts.OperationParam{
-			{Name: family, Role: contracts.ParamTarget, Required: true},
-			{Name: "meeting", Role: contracts.ParamValue, Required: true},
-			{Name: "session", Role: contracts.ParamValue, Required: true},
+		Params: []connector.OperationParam{
+			{Name: family, Role: connector.ParamTarget, Required: true},
+			{Name: "meeting", Role: connector.ParamValue, Required: true},
+			{Name: "session", Role: connector.ParamValue, Required: true},
 		},
 	}
 }
@@ -26,7 +28,7 @@ func TestAValueParamIsAFlagAndOnlyTheTargetTakesAWord(t *testing.T) {
 	commands := &Commands{}
 	spec := linkSpec(family)
 
-	request, err := commands.request(spec, contracts.Input{
+	request, err := commands.request(spec, command.Input{
 		Rest: []string{"acct"},
 		Args: map[string]string{"meeting": "m1", "session": "s1"},
 	})
@@ -45,7 +47,7 @@ func TestThePositionalLinkFormIsRefusedAsMixedForms(t *testing.T) {
 	commands := &Commands{}
 	spec := linkSpec("alpha")
 
-	_, err := commands.request(spec, contracts.Input{Rest: []string{"acct", "m1", "s1"}})
+	_, err := commands.request(spec, command.Input{Rest: []string{"acct", "m1", "s1"}})
 	if !errors.Is(err, errMixedForms) {
 		t.Fatalf("link <account> <meeting> <session>: err = %v, want errMixedForms", err)
 	}

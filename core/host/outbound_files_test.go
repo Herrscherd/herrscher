@@ -8,8 +8,10 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/internal/session/outfiles"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"github.com/Herrscherd/herrscher/core/outbox"
 )
 
@@ -30,17 +32,17 @@ func (g *fileTakingGateway) SendFiles(_ context.Context, _ contracts.Conversatio
 
 func TestATurnSendsItsFilesToAGatewayThatTakesThem(t *testing.T) {
 	root := t.TempDir()
-	gateway := &fileTakingGateway{}
-	d, capture := newCapturedDriver([]contracts.Gateway{gateway}, root)
+	chatGateway := &fileTakingGateway{}
+	d, capture := newCapturedDriver([]gateway.Gateway{chatGateway}, root)
 
-	tapped, _ := capture.complete(t, d, contracts.Conversation{}, contracts.Event{T: eventwire.EventReply, Text: "hello", Done: true}, turnFrame(t, root))
+	tapped, _ := capture.complete(t, d, contracts.Conversation{}, contracts.Event{Body: contracts.ReplyEvent{Text: "hello"}}, turnFrame(t, root))
 
-	if !slices.Equal(gateway.names, []string{"a.png"}) || tapped.Text != "hello" {
-		t.Fatalf("the gateway took %q under the reply %q, want a.png under the bare reply", gateway.names, tapped.Text)
+	if !slices.Equal(chatGateway.names, []string{"a.png"}) || eventview.Of(tapped).Text != "hello" {
+		t.Fatalf("the gateway took %q under the reply %q, want a.png under the bare reply", chatGateway.names, eventview.Of(tapped).Text)
 	}
 }
 
-func turnFrame(t *testing.T, root string) outbox.Frame {
+func turnFrame(t *testing.T, root string) contracts.TurnFilesEvent {
 	t.Helper()
 	dir, err := outbox.NewTurnDir(root, "chan")
 	if err != nil {
@@ -50,16 +52,16 @@ func turnFrame(t *testing.T, root string) outbox.Frame {
 	if err := os.WriteFile(path, []byte("png"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	return outbox.Frame{
+	return contracts.TurnFilesEvent{
 		Dir:   dir,
 		Files: []contracts.OutboundFile{{Path: path, Name: "a.png", ContentType: "image/png"}},
 	}
 }
 
-func outboundNeeds(gateways []contracts.Gateway, root string) driverNeeds {
-	gws := make([]contracts.GatewaySet, 0, len(gateways))
-	for _, gateway := range gateways {
-		gws = append(gws, contracts.GatewaySet{Gateway: contracts.Degrade(gateway)})
+func outboundNeeds(gateways []gateway.Gateway, root string) driverNeeds {
+	gws := make([]plugin.GatewaySet, 0, len(gateways))
+	for _, chatGateway := range gateways {
+		gws = append(gws, plugin.GatewaySet{Gateway: gateway.Degrade(chatGateway)})
 	}
 	return driverNeeds{
 		name:        "s1",

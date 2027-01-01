@@ -5,7 +5,7 @@ import (
 	"log/slog"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	contractsforge "github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 )
 
@@ -14,7 +14,7 @@ import (
 type Reviewers struct {
 	Number int
 	Known  bool
-	Items  []contracts.PullRequestReviewer
+	Items  []contractsforge.PullRequestReviewer
 }
 
 // Reviewers reads the reviewers of the pull request of the session name.
@@ -25,7 +25,7 @@ func (d *Desk) Reviewers(ctx context.Context, name string) (Reviewers, error) {
 	if err != nil {
 		return Reviewers{}, err
 	}
-	lister, ok := subject.forge.(contracts.PullRequestReviewerLister)
+	lister, ok := subject.forge.(contractsforge.PullRequestReviewerLister)
 	if !ok {
 		return Reviewers{Number: subject.ref.Number()}, nil
 	}
@@ -36,7 +36,7 @@ func (d *Desk) Reviewers(ctx context.Context, name string) (Reviewers, error) {
 	return Reviewers{Number: subject.ref.Number(), Known: true, Items: reviewers}, nil
 }
 
-func (d *Desk) observeReviewers(ctx context.Context, remote contracts.Forge, pull contracts.PullRequest, names ...string) {
+func (d *Desk) observeReviewers(ctx context.Context, remote contractsforge.Forge, pull contractsforge.PullRequest, names ...string) {
 	stale := d.staleReviewers(names, pull.Revision)
 	if len(stale) == 0 {
 		return
@@ -49,7 +49,7 @@ func (d *Desk) observeReviewers(ctx context.Context, remote contracts.Forge, pul
 	}
 }
 
-func (d *Desk) staleReviewers(names []string, revision contracts.Revision) []string {
+func (d *Desk) staleReviewers(names []string, revision contractsforge.Revision) []string {
 	stale := make([]string, 0, len(names))
 	for _, name := range names {
 		if sess, ok := d.needs.Store.ForgeSession(name); ok && sess.Reviewers.CurrentFor(revision) {
@@ -60,9 +60,9 @@ func (d *Desk) staleReviewers(names []string, revision contracts.Revision) []str
 	return stale
 }
 
-func (d *Desk) readReviewers(ctx context.Context, remote contracts.Forge, pull contracts.PullRequest) forge.PullRequestReviewers {
+func (d *Desk) readReviewers(ctx context.Context, remote contractsforge.Forge, pull contractsforge.PullRequest) forge.PullRequestReviewers {
 	unknown := forge.PullRequestReviewers{Revision: pull.Revision}
-	lister, ok := remote.(contracts.PullRequestReviewerLister)
+	lister, ok := remote.(contractsforge.PullRequestReviewerLister)
 	if !ok {
 		return unknown
 	}
@@ -78,7 +78,7 @@ func (d *Desk) readReviewers(ctx context.Context, remote contracts.Forge, pull c
 	return forge.PullRequestReviewers{Revision: pull.Revision, Known: true, Reviewers: recordedReviewers(reviewers)}
 }
 
-func recordedReviewers(reviewers []contracts.PullRequestReviewer) []forge.PullRequestReviewer {
+func recordedReviewers(reviewers []contractsforge.PullRequestReviewer) []forge.PullRequestReviewer {
 	out := make([]forge.PullRequestReviewer, 0, len(reviewers))
 	for _, reviewer := range reviewers {
 		out = append(out, forge.PullRequestReviewer{Account: reviewer.Account(), State: reviewer.State(), Stale: reviewer.Stale()})

@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"encoding/json"
-	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -11,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/memory"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
@@ -21,6 +20,9 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/skillview"
+	"github.com/Herrscherd/herrscher/core/memorylink"
+	"github.com/Herrscherd/herrscher/core/statedir"
 )
 
 const (
@@ -50,7 +52,7 @@ func skillTestSessionStore(t *testing.T) *state.State {
 
 func skillTestHub(t *testing.T, st *state.State) *hub {
 	t.Helper()
-	node, err := skillFamily(clitext.NewMessages(), func() i18n.Language { return i18n.English }, st, localMemory{messages: clitext.NewMessages()})
+	node, err := skillFamily(clitext.NewMessages(), func() i18n.Language { return i18n.English }, st, memorylink.NewLocal(clitext.NewMessages()))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,12 +60,12 @@ func skillTestHub(t *testing.T, st *state.State) *hub {
 	if err := reg.MountNative(node); err != nil {
 		t.Fatal(err)
 	}
-	return testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
+	return testHub(t, hubNeeds{store: st, reg: reg})
 }
 
 func skillTestRunCtx(ctx context.Context, t *testing.T, h *hub, args ...string) (string, error) {
 	t.Helper()
-	if _, err := h.authorize(ctx, args); err != nil {
+	if _, err := h.door.authorize(ctx, args); err != nil {
 		return "", err
 	}
 	return dispatchText(ctx, h.reg, args)
@@ -118,16 +120,16 @@ func skillTestLocal() authz.Actor {
 
 func skillTestCorruptRecord(t *testing.T, st *state.State, name string) {
 	t.Helper()
-	if err := os.WriteFile(filepath.Join(skillLibraryRoot(st.Path()), name, "skill.json"), []byte("{"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(skillview.LibraryRoot(st.Path()), name, "skill.json"), []byte("{"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 }
 
 func skillTestLearned(t *testing.T) {
 	t.Helper()
-	nodes := map[string]contracts.Node{
-		"agents/ana/skills/deploy": {Key: "agents/ana/skills/deploy", Kind: contracts.KindSkill, Title: "Deploy the branch", Body: "step one", Meta: map[string]string{contracts.MetaState: contracts.StateActive}},
-		"skills/common":            {Key: "skills/common", Kind: contracts.KindSkill, Title: "Common", Body: "common body"},
+	nodes := map[string]memory.Node{
+		"agents/ana/skills/deploy": {Key: "agents/ana/skills/deploy", Kind: memory.KindSkill, Title: "Deploy the branch", Body: "step one", Meta: map[string]string{memory.MetaState: memory.StateActive}},
+		"skills/common":            {Key: "skills/common", Kind: memory.KindSkill, Title: "Common", Body: "common body"},
 	}
 	useFakeMemory(t, &fakeMemory{nodes: nodes})
 }
@@ -193,16 +195,16 @@ func TestASessionNeverWritesAndReadsOnlyWhatItsPersonSees(t *testing.T) {
 	h := skillTestHub(t, st)
 	skillTestMustRun(t, h, skillTestAlice, "skill", "create", "notes", "--body="+skillTestBody("notes", "one"))
 	ctx := authz.WithPrincipal(context.Background(), authz.SessionPrincipal("s1"))
-	if _, err := h.authorize(ctx, []string{"skill", "create", "other", "--body=" + skillTestBody("other", "x")}); err == nil {
+	if _, err := h.door.authorize(ctx, []string{"skill", "create", "other", "--body=" + skillTestBody("other", "x")}); err == nil {
 		t.Fatal("a session may create a skill")
 	}
-	if _, err := h.authorize(ctx, []string{"skill", "edit", "notes", "--body=x"}); err == nil {
+	if _, err := h.door.authorize(ctx, []string{"skill", "edit", "notes", "--body=x"}); err == nil {
 		t.Fatal("a session may edit a skill")
 	}
-	if _, err := h.authorize(ctx, []string{"skill", "revert", "notes", "--to", "1"}); err == nil {
+	if _, err := h.door.authorize(ctx, []string{"skill", "revert", "notes", "--to", "1"}); err == nil {
 		t.Fatal("a session may revert a skill")
 	}
-	if _, err := h.authorize(ctx, []string{"skill", "share", "notes", "--owner", "me"}); err == nil {
+	if _, err := h.door.authorize(ctx, []string{"skill", "share", "notes", "--owner", "me"}); err == nil {
 		t.Fatal("a session may share a skill")
 	}
 }
@@ -217,14 +219,14 @@ func TestAStewardNeverWritesTheLibrary(t *testing.T) {
 		{"skill", "revert", "notes", "--to", "1"},
 		{"skill", "share", "notes", "--owner", "me"},
 	} {
-		if _, err := h.authorize(ctx, args); err == nil {
+		if _, err := h.door.authorize(ctx, args); err == nil {
 			t.Fatalf("a steward session may run %v", args)
 		}
 	}
 }
 
 func TestASessionReadsOnlyWhatItsPersonSees(t *testing.T) {
-	useFakeMemory(t, &fakeMemory{nodes: make(map[string]contracts.Node)})
+	useFakeMemory(t, &fakeMemory{nodes: make(map[string]memory.Node)})
 	st := authzState(t, []state.Session{{Name: "s1", Person: skillTestAliceOwner}}, map[string]string{skillTestAlice: "member", skillTestBob: "member"})
 	h := skillTestHub(t, st)
 	skillTestMustRun(t, h, skillTestAlice, "skill", "create", "mine", "--body="+skillTestBody("mine", "one"))
@@ -236,7 +238,7 @@ func TestASessionReadsOnlyWhatItsPersonSees(t *testing.T) {
 }
 
 func TestASessionWithNoPersonSeesNoLibrarySkill(t *testing.T) {
-	useFakeMemory(t, &fakeMemory{nodes: make(map[string]contracts.Node)})
+	useFakeMemory(t, &fakeMemory{nodes: make(map[string]memory.Node)})
 	st := authzState(t, []state.Session{{Name: "guest"}}, map[string]string{skillTestAlice: "member"})
 	h := skillTestHub(t, st)
 	skillTestMustRun(t, h, skillTestAlice, "skill", "create", "mine", "--body="+skillTestBody("mine", "one"))
@@ -265,7 +267,7 @@ func TestPromoteIsRefusedToASessionAndToAPrincipalWithoutAPerson(t *testing.T) {
 			t.Fatalf("%s promoted a skill", principal)
 		}
 	}
-	if _, err := skillLibraryOf(st).Get("common"); err == nil {
+	if _, err := skillview.LibraryOf(st).Get("common"); err == nil {
 		t.Fatal("a refused promote left a skill behind")
 	}
 }
@@ -326,7 +328,7 @@ func TestSkillSettingsFollowTheConfigFile(t *testing.T) {
 
 func TestActivatingForAnAgentReachesItsHomeAndTheState(t *testing.T) {
 	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
-	if _, err := agent.NewStore(DefaultAgentsRoot()).Create(agent.CreateSpec{Name: "writer"}); err != nil {
+	if _, err := agent.NewStore(statedir.DefaultAgents()).Create(agent.CreateSpec{Name: "writer"}); err != nil {
 		t.Fatal(err)
 	}
 	st := skillTestStore(t)

@@ -6,13 +6,14 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
 
 func TestTheKindComesFromTheSessionThenTheCommandThenTheOperator(t *testing.T) {
-	chooser := Chooser{Installed: []contracts.Plugin{withCommand("banyan", "banyan"), withCommand("cedar", "cedar")}}
+	chooser := Chooser{Installed: []plugin.Plugin{withCommand("banyan", "banyan"), withCommand("cedar", "cedar")}}
 	cases := []struct {
 		name, env, want string
 		wish            Wish
@@ -43,7 +44,7 @@ func TestTheKindComesFromTheSessionThenTheCommandThenTheOperator(t *testing.T) {
 func TestSeveralBackendsWithoutAChoiceAreRefusedWhateverTheImportOrder(t *testing.T) {
 	t.Setenv(envx.BackendVar, "")
 	for _, kinds := range [][]string{{"cedar", "banyan", "pine"}, {"pine", "cedar", "banyan"}} {
-		var registry contracts.Registry
+		var registry plugin.Registry
 		for _, kind := range kinds {
 			registry.Register(withoutCommand(kind))
 		}
@@ -62,7 +63,7 @@ func TestSeveralBackendsWithoutAChoiceAreRefusedWhateverTheImportOrder(t *testin
 
 func TestTheOnlyInstalledBackendNeedsNoChoice(t *testing.T) {
 	t.Setenv(envx.BackendVar, "")
-	chooser := Chooser{Installed: []contracts.Plugin{{Manifest: contracts.Manifest{Kind: "without-backend"}}, withoutCommand("cedar")}}
+	chooser := Chooser{Installed: []plugin.Plugin{{Manifest: contracts.Manifest{Kind: "without-backend"}}, withoutCommand("cedar")}}
 	kind, err := chooser.Kind(Wish{})
 	if err != nil || kind != "cedar" {
 		t.Fatalf("Kind = %q, %v; want the only backend", kind, err)
@@ -78,7 +79,7 @@ func TestTheOnlyInstalledBackendNeedsNoChoice(t *testing.T) {
 
 func TestLaunchingAnUninstalledBackendIsRefusedByName(t *testing.T) {
 	t.Setenv(envx.BackendVar, "cedar")
-	_, err := Chooser{Installed: []contracts.Plugin{withoutCommand("cedar")}}.ForLaunch(t.Context(), Wish{Vendor: "pine"})
+	_, err := Chooser{Installed: []plugin.Plugin{withoutCommand("cedar")}}.ForLaunch(t.Context(), Wish{Vendor: "pine"})
 	unknown, typed := errors.AsType[*UnknownError](err)
 	if !typed || unknown.Name != "pine" {
 		t.Fatalf("ForLaunch error = %v, want an UnknownError for pine", err)
@@ -134,7 +135,7 @@ func TestAModelNoListHoldsYetIsListedBeforeTheChoice(t *testing.T) {
 
 func TestALaunchWithoutAModelIsRefusedUnderGatewayOnly(t *testing.T) {
 	t.Setenv(modelcatalog.EnvRoutePolicy, string(contracts.PolicyGatewayOnly))
-	if _, err := (Chooser{Installed: []contracts.Plugin{withoutCommand("cedar")}}).ForLaunch(t.Context(), Wish{Vendor: "cedar"}); !errors.Is(err, ErrModelRequired) {
+	if _, err := (Chooser{Installed: []plugin.Plugin{withoutCommand("cedar")}}).ForLaunch(t.Context(), Wish{Vendor: "cedar"}); !errors.Is(err, ErrModelRequired) {
 		t.Fatalf("ForLaunch with no model under gateway-only: err = %v, want ErrModelRequired", err)
 	}
 }
@@ -159,7 +160,7 @@ func TestAModelHiddenByTheOperatorResolvesWithAWarningAndNeverSwitches(t *testin
 	t.Setenv("HERRSCHER_MODELS_HIDDEN", "a-visible")
 	retired := native("a-retired")
 	retired.Hidden = true
-	chosen, err := listed(t, []contracts.Plugin{serving("alpha", native("a-visible"), retired)}).ForLaunch(t.Context(), Wish{Model: "a-visible"})
+	chosen, err := listed(t, []plugin.Plugin{serving("alpha", native("a-visible"), retired)}).ForLaunch(t.Context(), Wish{Model: "a-visible"})
 	if err != nil {
 		t.Fatalf("ForLaunch on an env-hidden model: %v", err)
 	}

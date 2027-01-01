@@ -9,14 +9,14 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
 
 type nativeBackend struct{}
 
-func (nativeBackend) Respond(context.Context, contracts.Prompt, func(contracts.BackendEvent)) (string, error) {
+func (nativeBackend) Respond(context.Context, contracts.Prompt, func(backend.Event)) (string, error) {
 	return "", nil
 }
 func (nativeBackend) Close() error       { return nil }
@@ -24,7 +24,7 @@ func (nativeBackend) NativeSkills() bool { return true }
 
 type plainBackend struct{}
 
-func (plainBackend) Respond(context.Context, contracts.Prompt, func(contracts.BackendEvent)) (string, error) {
+func (plainBackend) Respond(context.Context, contracts.Prompt, func(backend.Event)) (string, error) {
 	return "", nil
 }
 func (plainBackend) Close() error { return nil }
@@ -36,7 +36,7 @@ type captureBackend struct {
 	languages []i18n.Language
 }
 
-func (b *captureBackend) Respond(_ context.Context, p contracts.Prompt, _ func(contracts.BackendEvent)) (string, error) {
+func (b *captureBackend) Respond(_ context.Context, p contracts.Prompt, _ func(backend.Event)) (string, error) {
 	b.contexts = append(b.contexts, p.Context)
 	b.texts = append(b.texts, p.Content)
 	b.languages = append(b.languages, p.Language)
@@ -79,11 +79,11 @@ func TestHubInjectsSkillMenuAndExpandsOnMarker(t *testing.T) {
 	resp := &captureBackend{reply: "ok <use-skill>demo</use-skill>"}
 
 	sink := &recordSink{}
-	if err := runOneTurn(context.Background(), sink, resp, nil, contracts.Event{T: eventwire.EventInput, Text: "hi"}, nil, eng, affordances{log: testLogger(), messages: testMessages()}, nil, 0); err != nil {
+	if err := runOneTurn(context.Background(), sink, resp, nil, contracts.Event{Body: contracts.InputEvent{Text: "hi"}}, contracts.InputEvent{Text: "hi"}, nil, eng, affordances{log: testLogger(), messages: testMessages()}, nil, 0); err != nil {
 		t.Fatalf("turn failed: %v", err)
 	}
 	last := sink.events[len(sink.events)-1]
-	if last.T != eventwire.EventReply || last.Text != "ok" {
+	if last.Body.Type() != contracts.EventReply || textOf(last) != "ok" {
 		t.Fatalf("marker must be stripped from the delivered reply, got %+v", last)
 	}
 	if !strings.Contains(resp.contexts[0], "demo: a demo") {
@@ -93,7 +93,7 @@ func TestHubInjectsSkillMenuAndExpandsOnMarker(t *testing.T) {
 		t.Fatalf("turn 1 must not carry body yet:\n%s", resp.contexts[0])
 	}
 
-	if err := runOneTurn(context.Background(), &recordSink{}, resp, nil, contracts.Event{T: eventwire.EventInput, Text: "again"}, nil, eng, affordances{log: testLogger(), messages: testMessages()}, nil, 0); err != nil {
+	if err := runOneTurn(context.Background(), &recordSink{}, resp, nil, contracts.Event{Body: contracts.InputEvent{Text: "again"}}, contracts.InputEvent{Text: "again"}, nil, eng, affordances{log: testLogger(), messages: testMessages()}, nil, 0); err != nil {
 		t.Fatalf("turn 2 failed: %v", err)
 	}
 	if !strings.Contains(resp.contexts[1], "DEMO BODY") {
@@ -103,7 +103,7 @@ func TestHubInjectsSkillMenuAndExpandsOnMarker(t *testing.T) {
 
 func TestHubSkipsInjectionWhenEngineNil(t *testing.T) {
 	resp := &captureBackend{reply: "ok"}
-	if err := runOneTurn(context.Background(), &recordSink{}, resp, nil, contracts.Event{T: eventwire.EventInput, Text: "hi"}, nil, nil, affordances{log: testLogger(), messages: testMessages()}, nil, 0); err != nil {
+	if err := runOneTurn(context.Background(), &recordSink{}, resp, nil, contracts.Event{Body: contracts.InputEvent{Text: "hi"}}, contracts.InputEvent{Text: "hi"}, nil, nil, affordances{log: testLogger(), messages: testMessages()}, nil, 0); err != nil {
 		t.Fatalf("turn failed: %v", err)
 	}
 	if resp.contexts[0] != "" {

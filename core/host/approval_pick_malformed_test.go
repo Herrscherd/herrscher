@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
@@ -15,13 +15,13 @@ import (
 )
 
 func TestSessionPickRefusesAMalformedApprovalAnswer(t *testing.T) {
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessionTab := idleTable()
 	approvalTab := testApprovals(t, servedTo(sessionTab))
 	p := askAndWait(t, approvalTab, "alpha", approval.Request{Tool: "Bash"})
 
 	for _, value := range malformedPicks(p.id) {
 		cmd := sessionLeafFor(verbPick, sessionPickLeaf(testSessionLeafNames(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, approvalTab, sessionTab))
-		_, err := cmd.Run(context.Background(), contracts.Input{Args: map[string]string{paramName: "alpha", "value": value}})
+		_, err := cmd.Run(context.Background(), command.Input{Args: map[string]string{paramName: "alpha", "value": value}})
 		if !errors.Is(err, approvalview.ErrPickMalformed) {
 			t.Fatalf("value %q: err = %v, want approvalview.ErrPickMalformed", value, err)
 		}

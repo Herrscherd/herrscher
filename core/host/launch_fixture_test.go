@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/launch"
 	"github.com/Herrscherd/herrscher/core/internal/session/sessioncmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/hostview"
 	"github.com/Herrscherd/herrscher/core/internal/state/provisionview"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
@@ -23,7 +24,7 @@ func testChooser(options Options, st *state.State, agents *agent.Store) *launch.
 		messages:       clitext.NewMessages(),
 		store:          st,
 		agents:         agents,
-		placer:         placerOver(st, newPlacement(st, fleet.Dialer{}, unknownVersion)),
+		placer:         placerOver(st, hostview.NewPlacement(st, fleet.Dialer{}, unknownVersion)),
 		backendEnabled: options.backendEnabled(),
 		defaultCmd:     options.DefaultCmd,
 	})
@@ -31,7 +32,7 @@ func testChooser(options Options, st *state.State, agents *agent.Store) *launch.
 
 func livingOver(t *testing.T, options Options, partDir string, st *state.State, sup *supervisor.Supervisor, agents *agent.Store) sessioncmd.LifecycleNeeds {
 	t.Helper()
-	return livingWith(t, newSessionTable(clitext.NewMessages(), nil, nil), options, partDir, st, sup, agents)
+	return livingWith(t, idleTable(), options, partDir, st, sup, agents)
 }
 
 func livingWith(t *testing.T, sessions *sessionTable, options Options, partDir string, st *state.State, sup *supervisor.Supervisor, agents *agent.Store) sessioncmd.LifecycleNeeds {
@@ -45,7 +46,7 @@ func livingWith(t *testing.T, sessions *sessionTable, options Options, partDir s
 		Messages: clitext.NewMessages(),
 		Log:      discardLogger(),
 	})
-	placer := placerOver(st, newPlacement(st, fleet.Dialer{}, unknownVersion))
+	placer := placerOver(st, hostview.NewPlacement(st, fleet.Dialer{}, unknownVersion))
 	places := newWorkplaces(workplaceAssembly{
 		store:    st,
 		hosts:    stoppingHosts{placer},
@@ -61,11 +62,11 @@ func livingWith(t *testing.T, sessions *sessionTable, options Options, partDir s
 		agents:     agents,
 		folders:    folders,
 		folds:      transcripts.NewCache(discardLogger()),
-		forge:      newForgeDesk(sessions, options, st, &coordinatorSlot{}),
+		forge:      newForgeDesk(sessions, options, st),
 		homes:      channelAdmins{}.desk(clitext.NewMessages()),
 		places:     places,
 		launches:   chooser,
-		notices:    newGatewayNotices(nil, sessions.notices),
+		notices:    newHomeNotices(sessions),
 	})
 	return newLifecycleNeeds(clitext.NewMessages(), options.live.Get, desk)
 }

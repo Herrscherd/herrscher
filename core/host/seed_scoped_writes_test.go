@@ -1,7 +1,6 @@
 package host
 
 import (
-	"io"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -9,31 +8,15 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
-func TestOneShotDoesNotWaitForAnUnrelatedDaemonWrite(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		shared := newPersistWrites()
-		end := shared.Begin()
-		t.Cleanup(end)
-
-		oneShot := shared.Child()
-		messages := clitext.NewMessages()
-		started := time.Now()
-		awaitOneShotWrites(messages, oneShot, io.Discard, testLanguage())
-		if elapsed := time.Since(started); elapsed != 0 {
-			t.Fatalf("the one-shot waited %v for a daemon write it did not start, want none", elapsed)
-		}
-	})
-}
-
 func TestProductionOneShotRouteDoesNotWaitForAnUnrelatedDaemonWrite(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+		sessions := idleTable()
 		end := sessions.persists.Begin()
 		t.Cleanup(end)
 
 		oneShot := sessions.oneShotPersists()
 		started := time.Now()
-		awaitOneShotWrites(sessions.messages, oneShot, io.Discard, testLanguage())
+		oneShot.Await(func(time.Duration) { t.Error("the handoff brief gave up on a daemon write") })
 		if elapsed := time.Since(started); elapsed != 0 {
 			t.Fatalf("the handoff brief waited %v for a daemon write it did not start, want none", elapsed)
 		}
@@ -41,7 +24,7 @@ func TestProductionOneShotRouteDoesNotWaitForAnUnrelatedDaemonWrite(t *testing.T
 }
 
 func TestOneShotPersistsIsAChildOfTheDaemonTracker(t *testing.T) {
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessions := idleTable()
 	oneShot := sessions.oneShotPersists()
 	t.Cleanup(oneShot.Begin())
 	if sessions.persists.Pending() != 1 || oneShot == sessions.persists {
@@ -49,14 +32,13 @@ func TestOneShotPersistsIsAChildOfTheDaemonTracker(t *testing.T) {
 	}
 }
 
-func TestContextRuntimeNeverCreatesAOneShotChild(t *testing.T) {
+func TestAServedOneShotKeepsTheTrackerItIsGiven(t *testing.T) {
 	daemon := newPersistWrites()
-	fromContext := daemon.Child()
-	ctx := withOneShotSeedRuntime(t.Context(), func() oneShotSeedRuntime {
-		return oneShotSeedRuntime{asked: seedDesk(t), persists: fromContext, messages: clitext.NewMessages()}
-	})
-	runtime := oneShotSeedRuntimeFrom(ctx, nil)
-	if runtime.persists != fromContext {
-		t.Fatal("a call carrying a runtime in its context must keep the runtime's own tracker")
+	given := daemon.Child()
+	desk := oneShotDesk{sessions: idleTable(), served: func() oneShotSeedRuntime {
+		return oneShotSeedRuntime{asked: seedDesk(t), persists: given, messages: clitext.NewMessages()}
+	}}
+	if desk.runtime().persists != given {
+		t.Fatal("a one-shot served by the daemon must keep the daemon's own tracker")
 	}
 }

@@ -6,15 +6,15 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/internal/connection/relay"
-	"github.com/Herrscherd/herrscher/core/internal/organisation/organisationcmd"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/connection/relay"
+	"github.com/Herrscherd/herrscher/core/internal/organisation/organisationcmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -47,7 +47,7 @@ func TestAnOperatorRunsEveryPersonLeafWhileAMemberAndAViewerRunNone(t *testing.T
 func TestEveryPersonLeafRunsWhereItIsCalledAndOnlyItsChangesAreWrites(t *testing.T) {
 	reg := productionRegistry(t)
 	for _, args := range personLeaves() {
-		want := leafRoute{daemon: contracts.DaemonNone, writes: slices.Contains(personChanges(), args[1])}
+		want := leafRoute{daemon: command.DaemonNone, writes: slices.Contains(personChanges(), args[1])}
 		if routing := mountedRoute(t, reg, args[:2]); routing != want {
 			t.Fatalf("%v routed as %+v, want %+v", args[:2], routing, want)
 		}
@@ -78,10 +78,10 @@ func TestACallerWithoutARoleGetsTheRefusalThePersonFamilyDeclares(t *testing.T) 
 	h := authzHubOver(t, roleLessInstallWithLinkedHuman(t), productionRegistry(t))
 	for _, args := range personLeaves() {
 		assertRefusedBeforeRunning(t, h, args, organisationcmd.ErrPersonNeedsOperator)
-		if _, err := h.authorize(context.Background(), args); !errors.Is(err, organisationcmd.ErrPersonNeedsOperator) {
+		if _, err := h.door.authorize(context.Background(), args); !errors.Is(err, organisationcmd.ErrPersonNeedsOperator) {
 			t.Fatalf("%v with no identity: err = %v, want organisationcmd.ErrPersonNeedsOperator", args[:2], err)
 		}
-		if _, err := h.authorize(WithLocalOperator(context.Background()), args); err != nil {
+		if _, err := h.door.authorize(WithLocalOperator(context.Background()), args); err != nil {
 			t.Fatalf("the local owner was refused %v on a role-less install: %v", args[:2], err)
 		}
 	}
@@ -90,7 +90,7 @@ func TestACallerWithoutARoleGetsTheRefusalThePersonFamilyDeclares(t *testing.T) 
 func TestAChatIdentityWithoutRoleIsToldItsRoleDoesNotAllowAPersonLeaf(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue", Person: "sam"}}, nil)
 	unroledGateway(t, st)
-	h := withPersonFamily(t, chatHub(t, st))
+	h := withPersonFamily(t, authzHub(t, st))
 	_, err := h.Dispatch(contracts.WithPrincipal(context.Background(), linkedChatIdentity), []string{nsPerson, "list"})
 	if !errors.Is(err, contracts.ErrAccessRefused) {
 		t.Fatalf("the refusal gave %v, want ErrAccessRefused", err)
@@ -106,7 +106,7 @@ func TestARoleLessInstallAdmitsALinkedHumanOnAMountedLeafThatDeclaresNoRoleRefus
 	if facts, mounted := h.reg.Index().Mounted(args[:2]); !mounted || facts.RoleRefusal != "" {
 		t.Fatalf("env set is not a mounted leaf without a role refusal, the test proves nothing: %+v", facts)
 	}
-	if _, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:1"), args); err != nil {
+	if _, err := h.door.authorize(contracts.WithPrincipal(context.Background(), "chat:1"), args); err != nil {
 		t.Fatalf("a linked human on a role-less install was refused a mounted leaf that declares no role refusal: %v", err)
 	}
 }
@@ -114,9 +114,9 @@ func TestARoleLessInstallAdmitsALinkedHumanOnAMountedLeafThatDeclaresNoRoleRefus
 func TestTheHostRefusesToStartWhenAMountedLeafDeclaresAnUnknownRoleRefusal(t *testing.T) {
 	reg := cli.NewRegistry(clitext.NewMessages())
 	var failures []error
-	node := contracts.Family(
+	node := command.Family(
 		cli.TreeName("acme", &failures), contracts.RoleOperator,
-		contracts.Leaf(cli.TreeName("list", &failures), contracts.EffectRead, func(context.Context, contracts.Input) (contracts.Result, error) {
+		command.Leaf(cli.TreeName("list", &failures), contracts.EffectRead, func(context.Context, command.Input) (contracts.Result, error) {
 			return contracts.Result{}, nil
 		}),
 	).RoleRefusal("cli.host.fault.acme_needs_nobody")
@@ -126,10 +126,10 @@ func TestTheHostRefusesToStartWhenAMountedLeafDeclaresAnUnknownRoleRefusal(t *te
 	if err := reg.MountNative(node); err != nil {
 		t.Fatal(err)
 	}
-	if _, refused := errors.AsType[*unknownRoleRefusalError](checkRoleRefusals(reg)); !refused {
+	if _, refused := errors.AsType[*admission.UnknownRefusalError](roleRefusals().Check(reg.Index())); !refused {
 		t.Fatal("a mounted leaf with an unknown role refusal did not refuse the startup")
 	}
-	if err := checkRoleRefusals(productionRegistry(t)); err != nil {
+	if err := roleRefusals().Check(productionRegistry(t).Index()); err != nil {
 		t.Fatalf("the production registry declares an unknown role refusal: %v", err)
 	}
 }

@@ -5,8 +5,7 @@ import (
 	"errors"
 	"strings"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher/core/forgeport"
 	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/internal/checkout"
@@ -41,20 +40,20 @@ type workTree struct {
 	dir string
 }
 
-func (w workTree) origin(ctx context.Context) (contracts.ForgeRepoRef, error) {
+func (w workTree) origin(ctx context.Context) (forge.RepoRef, error) {
 	raw, err := w.git(ctx, w.dir, nil, "config", "--get", "remote."+checkout.OriginRemote+".url")
 	if err != nil {
-		return contracts.ForgeRepoRef{}, &OriginError{Dir: w.dir, Cause: missingOriginCause(err)}
+		return forge.RepoRef{}, &OriginError{Dir: w.dir, Cause: missingOriginCause(err)}
 	}
 	if raw == "" {
-		return contracts.ForgeRepoRef{}, &OriginError{Dir: w.dir, Cause: ErrNoOrigin}
+		return forge.RepoRef{}, &OriginError{Dir: w.dir, Cause: ErrNoOrigin}
 	}
-	repo, err := contracts.ParseRepoRef(raw)
+	repo, err := forge.ParseRepoRef(raw)
 	if err != nil {
-		return contracts.ForgeRepoRef{}, &OriginError{Dir: w.dir, Cause: err}
+		return forge.RepoRef{}, &OriginError{Dir: w.dir, Cause: err}
 	}
 	if repo.Host().String() != forgeport.DefaultHost() {
-		return contracts.ForgeRepoRef{}, contracts.ErrForgeWrongHost
+		return forge.RepoRef{}, forge.ErrWrongHost
 	}
 	return repo, nil
 }
@@ -66,13 +65,13 @@ func missingOriginCause(err error) error {
 	return err
 }
 
-func (w workTree) verifiedOrigin(ctx context.Context) (contracts.ForgeRepoRef, error) {
+func (w workTree) verifiedOrigin(ctx context.Context) (forge.RepoRef, error) {
 	repo, err := w.origin(ctx)
 	if err != nil {
-		return contracts.ForgeRepoRef{}, err
+		return forge.RepoRef{}, err
 	}
 	if err := gitenv.RefuseRemoteRedirection(ctx, w.dir, checkout.OriginRemote); err != nil {
-		return contracts.ForgeRepoRef{}, err
+		return forge.RepoRef{}, err
 	}
 	return repo, nil
 }

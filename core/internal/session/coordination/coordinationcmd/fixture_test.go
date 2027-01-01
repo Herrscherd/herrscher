@@ -10,13 +10,14 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/gitenv/gitenvtest"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 )
 
 const (
@@ -50,38 +51,38 @@ func (c *askedCoordinator) note(ctx context.Context, request any) {
 	}
 }
 
-func (c *askedCoordinator) DelegateWithPosture(ctx context.Context, req contracts.DelegateRequest, approvals string) (string, error) {
+func (c *askedCoordinator) DelegateWithPosture(ctx context.Context, req gateway.DelegateRequest, approvals string) (string, error) {
 	c.note(ctx, req)
 	c.approvals = approvals
 	return "lead-scripter", c.refusal
 }
 
-func (c *askedCoordinator) FanOut(ctx context.Context, req contracts.FanOutRequest) ([]string, error) {
+func (c *askedCoordinator) FanOut(ctx context.Context, req gateway.FanOutRequest) ([]string, error) {
 	c.note(ctx, req)
 	return c.launched, c.refusal
 }
 
-func (c *askedCoordinator) Route(ctx context.Context, req contracts.RouteRequest) (string, string, error) {
+func (c *askedCoordinator) Route(ctx context.Context, req gateway.RouteRequest) (string, string, error) {
 	c.note(ctx, req)
 	return "netter", "lead-netter", c.refusal
 }
 
-func (c *askedCoordinator) Seal(ctx context.Context, req contracts.SealRequest) (string, error) {
+func (c *askedCoordinator) Seal(ctx context.Context, req gateway.SealRequest) (string, error) {
 	c.note(ctx, req)
 	return req.FromSession, c.refusal
 }
 
-func (c *askedCoordinator) Merge(ctx context.Context, req contracts.MergeRequest) (string, error) {
+func (c *askedCoordinator) Merge(ctx context.Context, req gateway.MergeRequest) (string, error) {
 	c.note(ctx, req)
 	return "lead", c.refusal
 }
 
-func (c *askedCoordinator) Report(ctx context.Context, req contracts.ReportRequest) (string, error) {
+func (c *askedCoordinator) Report(ctx context.Context, req gateway.ReportRequest) (string, error) {
 	c.note(ctx, req)
 	return "lead", c.refusal
 }
 
-func (c *askedCoordinator) Handoff(ctx context.Context, req contracts.HandoffRequest) (string, error) {
+func (c *askedCoordinator) Handoff(ctx context.Context, req gateway.HandoffRequest) (string, error) {
 	c.note(ctx, req)
 	return "lead-scripter", c.refusal
 }
@@ -117,8 +118,8 @@ func newDesk(t *testing.T, lang i18n.Language, change func(*Needs)) *desk {
 	}
 	change(&needs)
 	var failures []error
-	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
-	mounted := contracts.Family(name(family), contracts.RoleOperator, Commands(name, needs)...)
+	name := func(text string) command.Name { return cli.TreeName(text, &failures) }
+	mounted := command.Family(name(family), contracts.RoleOperator, Commands(name, needs)...)
 	if err := errors.Join(append(failures, d.reg.MountNative(mounted))...); err != nil {
 		t.Fatal(err)
 	}
@@ -142,8 +143,8 @@ func (d *desk) run(ctx context.Context, asked verbCall) (string, error) {
 
 func (d *desk) firstStatus() string {
 	for index := range d.published {
-		if d.published[index].Text != "" {
-			return d.published[index].Text
+		if eventview.Of(d.published[index]).Text != "" {
+			return eventview.Of(d.published[index]).Text
 		}
 	}
 	return ""
@@ -156,11 +157,11 @@ func fromLead(t *testing.T) context.Context {
 
 type verbCall struct {
 	verb  string
-	input contracts.Input
+	input command.Input
 }
 
 func ask(verb string, args map[string]string, rest ...string) verbCall {
-	return verbCall{verb: verb, input: contracts.Input{Args: args, Rest: rest}}
+	return verbCall{verb: verb, input: command.Input{Args: args, Rest: rest}}
 }
 
 func delegation() verbCall {
@@ -196,11 +197,11 @@ func everyVerb() []verbCall {
 }
 
 func status(text string) contracts.Event {
-	return contracts.Event{T: eventwire.EventStatus, Text: text}
+	return contracts.Event{Body: contracts.StatusTextEvent{Text: text}}
 }
 
 func outcome(event contracts.CoordinationEvent) contracts.Event {
-	return contracts.Event{T: eventwire.EventStatus, Coordination: &event}
+	return contracts.Event{Body: contracts.StatusCoordinationEvent{Coordination: event}}
 }
 
 func eventsJSON(t *testing.T, events []contracts.Event) string {

@@ -4,27 +4,28 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"maps"
 	"os"
 	"runtime/debug"
-	"slices"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/accounts"
+	"github.com/Herrscherd/herrscher/core/agenttools"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/health"
-	"github.com/Herrscherd/herrscher/core/keyproxy"
-	"github.com/Herrscherd/herrscher/core/localized"
-
+	"github.com/Herrscherd/herrscher/core/internal/connection/hosted"
 	"github.com/Herrscherd/herrscher/core/internal/healthcheck"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
 	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
+	"github.com/Herrscherd/herrscher/core/internal/session/signinwait"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/accountview"
+	"github.com/Herrscherd/herrscher/core/keyproxy"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 var errHealthNotReady = localized.NewSentinel(clitext.HostFaultHealthNotReady, "health probes not ready")
@@ -38,9 +39,9 @@ type healthSources struct {
 	forges     []connectors.ForgeConnection
 	selfTools  func() health.SelfTools
 	interfaces func() []healthcheck.RejectedInterface
-	connectors *connectorHost
+	connectors *hosted.Families
 	compaction *compaction.Policy
-	turnWaits  *signInWaits
+	turnWaits  *signinwait.Failures
 	store      *state.State
 }
 
@@ -48,7 +49,7 @@ func (s healthSources) waitingSession(vendor string, account contracts.ProfileNa
 	if s.store == nil {
 		return nil
 	}
-	return s.turnWaits.waiting(s.store.SnapshotSessions(), vendor, account, isDefault)
+	return accountview.Waiting(s.turnWaits, s.store.SnapshotSessions(), vendor, string(account), isDefault)
 }
 
 func (options Options) healthNeeds(src healthSources) healthcheck.Needs {
@@ -62,36 +63,21 @@ func (options Options) healthNeeds(src healthSources) healthcheck.Needs {
 		BackendEnabled: options.backendEnabled(),
 		Language:       options.configuredLanguage(),
 		Models: func(vendor string, access contracts.ProbeAccess) contracts.ProbeAccess {
-			return options.Models.ProbeAccess(contracts.Default.Backends(), vendor, access)
+			return options.Models.ProbeAccess(plugin.Default.Backends(), vendor, access)
 		},
 		Forges:    checkedForges(src.forges),
 		SelfTools: src.selfTools,
 		AskSelfTools: func(ctx context.Context) (int, error) {
-			return askSelfToolsServer(ctx, daemonlink.CommandPath(options.Runtime, src.instanceID))
+			return agenttools.CountServed(ctx, daemonlink.CommandPath(options.Runtime, src.instanceID))
 		},
 		Interfaces:     src.interfaces,
 		RTK:            measuredRTK,
-		Connectors:     src.connectors.checked(),
+		Connectors:     checkedConnectors(src.connectors),
 		RemoteMemory:   options.askedRemoteMemory(),
 		Compactors:     src.compaction.Stack(),
 		Compactions:    func() healthcheck.CompactionHistory { return lastCompactions(options.ledger) },
 		WaitingSession: src.waitingSession,
 	}
-}
-
-type healthSource struct {
-	suite *healthcheck.Suite
-}
-
-func (s *healthSource) bind(suite *healthcheck.Suite) {
-	s.suite = suite
-}
-
-func (s *healthSource) check(ctx context.Context, request healthcheck.Request) (health.Snapshot, error) {
-	if s == nil || s.suite == nil {
-		return health.Snapshot{}, errHealthNotReady
-	}
-	return s.suite.Run(ctx, request), nil
 }
 
 func servedDaemon(layout runtimedir.Layout, instanceID string) health.Daemon {
@@ -132,13 +118,11 @@ func checkedForges(connections []connectors.ForgeConnection) []healthcheck.Forge
 	return forges
 }
 
-func (c *connectorHost) checked() []healthcheck.Connector {
-	if c == nil {
-		return nil
-	}
-	checked := make([]healthcheck.Connector, 0, len(c.families))
-	for _, family := range slices.Sorted(maps.Keys(c.families)) {
-		checked = append(checked, checkedConnector(c.families[family].service))
+func checkedConnectors(families *hosted.Families) []healthcheck.Connector {
+	services := families.Services()
+	checked := make([]healthcheck.Connector, 0, len(services))
+	for index := range services {
+		checked = append(checked, checkedConnector(services[index]))
 	}
 	return checked
 }
@@ -160,7 +144,7 @@ type checkedAccounts struct {
 }
 
 func accountsToCheck(messages *clitext.Messages) checkedAccounts {
-	store, err := accountStore(messages, "")
+	store, err := accounts.Open(messages, "")
 	if err != nil {
 		slog.Warn("health: account store unavailable", "err", err)
 	}

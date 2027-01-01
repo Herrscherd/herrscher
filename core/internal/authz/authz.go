@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -248,8 +249,8 @@ type Request struct {
 // a command the tree does not hold: it reaches no holder, the owner included, and no approval runs it.
 type Rule struct {
 	Role           contracts.Role
-	Sessions       contracts.SessionAccess
-	Stewards       contracts.SessionAccess
+	Sessions       command.SessionAccess
+	Stewards       command.SessionAccess
 	Level          contracts.Level
 	Self           bool
 	Identified     bool
@@ -262,9 +263,9 @@ type Rule struct {
 func (rule Rule) reaches(holder Holder) bool {
 	switch holder {
 	case Agent():
-		return rule.Sessions == contracts.SessionAll || rule.Sessions == contracts.SessionOwn || rule.Sessions == contracts.SessionReads && rule.reads()
+		return rule.Sessions == command.SessionAll || rule.Sessions == command.SessionOwn || rule.Sessions == command.SessionReads && rule.reads()
 	case Steward():
-		return rule.Stewards == contracts.SessionAll || rule.Stewards == contracts.SessionOwn
+		return rule.Stewards == command.SessionAll || rule.Stewards == command.SessionOwn
 	}
 	return holder.kind == holdsHuman && contractRole(holder.role).Covers(rule.Role)
 }
@@ -290,10 +291,10 @@ func (rule Rule) reads() bool {
 
 func (rule Rule) neverForSessions(holder Holder) bool {
 	access := rule.sessionAccess(holder)
-	return access == contracts.SessionNever || access == 0
+	return access == command.SessionNever || access == 0
 }
 
-func (rule Rule) sessionAccess(holder Holder) contracts.SessionAccess {
+func (rule Rule) sessionAccess(holder Holder) command.SessionAccess {
 	if holder == Steward() {
 		return rule.Stewards
 	}
@@ -392,7 +393,7 @@ func Decide(req Request, holder Holder) (bool, Refusal) {
 	if !req.Rule.Self && !slices.Contains(holder.Levels(), req.Rule.Level) {
 		return false, Refusal{Kind: RefusalNoLevel, Verb: verb, Principal: req.Principal.ID, Held: holder, Level: req.Rule.Level}
 	}
-	if req.Principal.Session != "" && req.Rule.sessionAccess(holder) == contracts.SessionOwn && req.Subject.Session != req.Principal.Session {
+	if req.Principal.Session != "" && req.Rule.sessionAccess(holder) == command.SessionOwn && req.Subject.Session != req.Principal.Session {
 		return false, Refusal{Kind: RefusalAttachOther, Verb: verb, Session: req.Subject.Session, OwnSession: req.Principal.Session}
 	}
 	if req.Principal.Session != "" && req.Subject.Session != "" && !req.Subject.InSubtree {

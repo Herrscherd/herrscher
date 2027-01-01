@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
@@ -37,7 +37,7 @@ func assertEveryStateWord(t *testing.T, c commands, language i18n.Language) {
 
 func assertEveryMergeWord(t *testing.T, c commands, language i18n.Language) {
 	t.Helper()
-	for _, value := range []contracts.MergeState{contracts.MergeStateUnknown, contracts.MergeStateClean, contracts.MergeStateConflicting, contracts.MergeStateBlocked, contracts.MergeStateBehind, contracts.MergeStateDraft} {
+	for _, value := range []forge.MergeState{forge.MergeStateUnknown, forge.MergeStateClean, forge.MergeStateConflicting, forge.MergeStateBlocked, forge.MergeStateBehind, forge.MergeStateDraft} {
 		if word, err := c.mergeWord(language, value); err != nil || word == "" {
 			t.Fatalf("mergeWord(%v, %v) = %q, %v", language, value, word, err)
 		}
@@ -46,7 +46,7 @@ func assertEveryMergeWord(t *testing.T, c commands, language i18n.Language) {
 
 func assertEveryConclusionWord(t *testing.T, c commands, language i18n.Language) {
 	t.Helper()
-	for _, value := range []contracts.CheckConclusion{contracts.ConclusionNone, contracts.ConclusionSuccess, contracts.ConclusionFailure, contracts.ConclusionNeutral, contracts.ConclusionCancelled, contracts.ConclusionSkipped, contracts.ConclusionTimedOut, contracts.ConclusionActionRequired, contracts.ConclusionOther} {
+	for _, value := range []forge.CheckConclusion{forge.ConclusionNone, forge.ConclusionSuccess, forge.ConclusionFailure, forge.ConclusionNeutral, forge.ConclusionCancelled, forge.ConclusionSkipped, forge.ConclusionTimedOut, forge.ConclusionActionRequired, forge.ConclusionOther} {
 		if word, err := c.conclusionWord(language, value); err != nil || word == "" {
 			t.Fatalf("conclusionWord(%v, %v) = %q, %v", language, value, word, err)
 		}

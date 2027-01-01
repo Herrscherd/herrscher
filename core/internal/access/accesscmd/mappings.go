@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -14,7 +15,7 @@ import (
 
 type mappingTable map[string]string
 
-func (c commands) addMapping(_ context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) addMapping(_ context.Context, input command.Input) (contracts.Result, error) {
 	named := operandsOf(input, paramGroup)
 	if err := c.Mappings.Add(named.holder, named.role); err != nil {
 		return contracts.Result{}, err
@@ -22,7 +23,7 @@ func (c commands) addMapping(_ context.Context, input contracts.Input) (contract
 	return contracts.DataResult(c.text(clitext.HostRoleMapAdded, clitext.Params{clitext.ParamGroup: named.holder, clitext.ParamRole: named.role})), nil
 }
 
-func (c commands) removeMapping(_ context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) removeMapping(_ context.Context, input command.Input) (contracts.Result, error) {
 	group := cli.FirstOperand(input.Get(paramGroup), input.Rest)
 	if err := c.Mappings.Remove(group); err != nil {
 		return contracts.Result{}, err
@@ -30,7 +31,7 @@ func (c commands) removeMapping(_ context.Context, input contracts.Input) (contr
 	return contracts.DataResult(c.text(clitext.HostRoleMapRemoved, clitext.Params{clitext.ParamGroup: group})), nil
 }
 
-func (c commands) listMappings(_ context.Context, _ contracts.Input) (contracts.Result, error) {
+func (c commands) listMappings(_ context.Context, _ command.Input) (contracts.Result, error) {
 	return contracts.DataResult(mappingTable(c.Mappings.Table())), nil
 }
 

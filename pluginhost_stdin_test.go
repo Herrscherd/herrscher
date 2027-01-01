@@ -9,13 +9,13 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	transport "github.com/Herrscherd/herrscher-transport"
 	"github.com/Herrscherd/herrscher/core/host"
 )
 
 func runPluginHostChild() int {
-	contracts.Default = hostedMemoryRegistry()
+	plugin.Default = hostedMemoryRegistry()
 	if err := runPluginHost(context.Background(), testMessages(), os.Args[1:]); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1

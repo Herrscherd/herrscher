@@ -9,12 +9,11 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
 
 const sessionDecisionBaseline = "testdata/session_access_matrix.tsv"
@@ -133,7 +132,7 @@ func TestSessionVerbsDeclareTheLevelTheyUse(t *testing.T) {
 	checkSessionTables(t, found, levels, reads)
 }
 
-func checkSessionDeclaration(t *testing.T, verb string, declared contracts.Facts, levels map[string]contracts.Level, reads []string) {
+func checkSessionDeclaration(t *testing.T, verb string, declared command.Facts, levels map[string]contracts.Level, reads []string) {
 	t.Helper()
 	if slices.Contains(reads, verb) {
 		if declared.Effect != contracts.EffectRead || declared.Resource != "" {
@@ -221,8 +220,7 @@ func sessionVerbRegistry(t *testing.T) *cli.Registry {
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	st := state.NewState(t.TempDir() + "/s.json")
-	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
-	reg, _, err := buildTestRegistry(ctx, Options{Runtime: testRuntime(t), StatePath: t.TempDir() + "/s.json", DefaultCmd: "banyan", Language: i18n.English}, st, sup, nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil))
+	reg, _, err := buildTestRegistry(ctx, Options{Runtime: testRuntime(t), StatePath: t.TempDir() + "/s.json", DefaultCmd: "banyan", Language: i18n.English}, st, testApprovals(t), idleTable())
 	if err != nil {
 		t.Fatal(err)
 	}

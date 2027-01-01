@@ -5,13 +5,14 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 )
 
-func (c commands) mode(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) mode(ctx context.Context, input command.Input) (contracts.Result, error) {
 	session, mode := modeOperands(input)
 	lang := c.Sessions.Language(session)
 	if session == "" || mode == "" {
@@ -38,7 +39,7 @@ func (c commands) unknownMode(lang i18n.Language, mode string) error {
 	return cli.Phrase(c.Messages.Line(lang, clitext.HostFaultApproveModeUnknown, params), &unknownModeError{mode: mode})
 }
 
-func modeOperands(input contracts.Input) (string, string) {
+func modeOperands(input command.Input) (string, string) {
 	rest := input.Rest
 	session := strings.TrimSpace(input.Get(paramSession))
 	if session == "" && len(rest) > 0 {

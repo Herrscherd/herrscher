@@ -15,9 +15,9 @@ import (
 	"github.com/Herrscherd/herrscher/core/timeline"
 )
 
-func turnRecords(t *testing.T, when time.Time, model string, event contracts.Event) []Record {
+func turnRecords(t *testing.T, when time.Time, model string, event contracts.ReplyEvent) []Record {
 	t.Helper()
-	records, err := OfTurn("s1", when, model, event, nil)
+	records, err := OfTurn("s1", when, model, event.Spend, event.Injected, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -26,14 +26,14 @@ func turnRecords(t *testing.T, when time.Time, model string, event contracts.Eve
 
 func TestATurnGivesOneRecordPerModel(t *testing.T) {
 	at := time.Date(2026, time.November, 8, 9, 0, 0, 0, time.UTC)
-	event := contracts.Event{
+	event := contracts.ReplyEvent{Spend: contracts.Spend{
 		Models: []contracts.ModelUsage{
 			{Model: "opal", In: 10, Out: 20, CacheRead: 30, CacheCreate: 40, Cost: 0.25},
 			{Model: "hazel", In: 1, Out: 2},
 		},
 		TokensIn: 11,
 		Cost:     0.25,
-	}
+	}}
 	got := turnRecords(t, at, "fallback", event)
 	if len(got) != 2 {
 		t.Fatalf("records = %d, want 2", len(got))
@@ -48,7 +48,7 @@ func TestATurnGivesOneRecordPerModel(t *testing.T) {
 }
 
 func TestATurnWithoutModelsIsSpentOnTheSessionModel(t *testing.T) {
-	event := contracts.Event{TokensIn: 5, Tokens: 6, CacheRead: 7, CacheCreate: 8, Cost: 0.1}
+	event := contracts.ReplyEvent{Spend: contracts.Spend{TokensIn: 5, Tokens: 6, CacheRead: 7, CacheCreate: 8, Cost: 0.1}}
 	got := turnRecords(t, time.Now(), "opal", event)
 	if len(got) != 1 {
 		t.Fatalf("records = %d, want 1", len(got))
@@ -59,7 +59,7 @@ func TestATurnWithoutModelsIsSpentOnTheSessionModel(t *testing.T) {
 }
 
 func TestAnEmptyTurnGivesNoRecord(t *testing.T) {
-	if got := turnRecords(t, time.Now(), "opal", contracts.Event{}); got != nil {
+	if got := turnRecords(t, time.Now(), "opal", contracts.ReplyEvent{}); got != nil {
 		t.Fatalf("records = %+v, want none", got)
 	}
 }
@@ -73,13 +73,12 @@ func sizedParts(tokens ...int) []contracts.InjectedPart {
 }
 
 func TestTheInjectedTotalGoesOnTheFirstModelOnly(t *testing.T) {
-	event := contracts.Event{
+	event := contracts.ReplyEvent{Spend: contracts.Spend{
 		Models: []contracts.ModelUsage{
 			{Model: "opal", In: 10, Cost: 0.25},
 			{Model: "hazel", In: 1},
 		},
-		Injected: sizedParts(100, 0, 50, 25, 25),
-	}
+	}, Injected: sizedParts(100, 0, 50, 25, 25)}
 	got := turnRecords(t, time.Now(), "fallback", event)
 	if len(got) != 2 {
 		t.Fatalf("records = %d, want 2", len(got))
@@ -93,7 +92,7 @@ func TestTheInjectedTotalGoesOnTheFirstModelOnly(t *testing.T) {
 }
 
 func TestATurnOfFiveZeroBlocksIsMeasured(t *testing.T) {
-	event := contracts.Event{TokensIn: 5, Injected: sizedParts(0, 0, 0, 0, 0)}
+	event := contracts.ReplyEvent{Spend: contracts.Spend{TokensIn: 5}, Injected: sizedParts(0, 0, 0, 0, 0)}
 	got := turnRecords(t, time.Now(), "opal", event)
 	if len(got) != 1 {
 		t.Fatalf("records = %d, want 1", len(got))
@@ -104,7 +103,7 @@ func TestATurnOfFiveZeroBlocksIsMeasured(t *testing.T) {
 }
 
 func TestATurnWithoutSizesIsUnmeasured(t *testing.T) {
-	event := contracts.Event{TokensIn: 5, Tokens: 6}
+	event := contracts.ReplyEvent{Spend: contracts.Spend{TokensIn: 5, Tokens: 6}}
 	got := turnRecords(t, time.Now(), "opal", event)
 	if len(got) != 1 {
 		t.Fatalf("records = %d, want 1", len(got))

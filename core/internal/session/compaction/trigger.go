@@ -5,9 +5,8 @@ import (
 	"slices"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
 const percentScale = 100
@@ -105,12 +104,12 @@ func (r *Runner) runAutomatic(ctx context.Context, run pass) bool {
 		return false
 	}
 	if percent := r.needs.Percent(); run.full && crossed(result.TokensAfter, r.limit(), percent) {
-		r.needs.Voice.Say(ctx, contracts.Event{T: eventwire.EventStatus, Text: r.needs.Text(clitext.CompactionNoEffect, map[string]any{"Percent": percent})})
+		r.needs.Voice.Say(ctx, contracts.Event{Body: contracts.StatusTextEvent{Text: r.needs.Text(clitext.CompactionNoEffect, map[string]any{"Percent": percent})}})
 	}
 	return true
 }
 
-func (r *Runner) settle(result contracts.CompactResult, limit int, run pass) {
+func (r *Runner) settle(result backend.CompactResult, limit int, run pass) {
 	if !result.TokensMeasured {
 		return
 	}

@@ -5,8 +5,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
-	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/exchange"
@@ -16,26 +15,18 @@ import (
 const interruptPatience = 2 * time.Second
 
 // Submit puts a message a person or another session sent in the backlog. read, when the message was read in a salon, settles once a turn takes it.
-func (e *Engine) Submit(ctx context.Context, inbound contracts.Inbound, sent exchange.Exchange, read *readledger.Entry) error {
+func (e *Engine) Submit(ctx context.Context, inbound gateway.Inbound, sent exchange.Exchange, read *readledger.Entry) error {
 	e.needs.Book.Heard(inbound.AuthorID)
 	return e.needs.Backlog.Submit(ctx, backlog.Item{
-		Event: contracts.Event{
-			T:           eventwire.EventInput,
-			Who:         inbound.Author,
-			Origin:      inbound.Conversation.Gateway,
-			Text:        inbound.Text,
-			Attachments: e.attachmentsOf(ctx, inbound),
-			Turn:        e.turnOf(ctx, inbound, sent),
-			AuthorID:    gatewayAuthor(inbound, sent),
-			From:        sent.From,
-		},
-		Origin:   inbound.Conversation,
-		Exchange: sent,
-		Read:     read,
+		Event:     contracts.Event{Body: contracts.InputEvent{Who: inbound.Author, Origin: inbound.Conversation.Gateway, Text: inbound.Text, Attachments: e.attachmentsOf(ctx, inbound), Turn: e.turnOf(ctx, inbound, sent), AuthorID: gatewayAuthor(inbound, sent), From: sent.From}},
+		MessageID: string(inbound.MessageID),
+		Origin:    inbound.Conversation,
+		Exchange:  sent,
+		Read:      read,
 	})
 }
 
-func (e *Engine) turnOf(ctx context.Context, inbound contracts.Inbound, sent exchange.Exchange) *contracts.TurnContext {
+func (e *Engine) turnOf(ctx context.Context, inbound gateway.Inbound, sent exchange.Exchange) *contracts.TurnContext {
 	mentions := e.mentionsOf(ctx, inbound, sent)
 	if inbound.Context == nil && len(mentions) == 0 {
 		return nil
@@ -48,25 +39,25 @@ func (e *Engine) turnOf(ctx context.Context, inbound contracts.Inbound, sent exc
 	return &turn
 }
 
-func (e *Engine) mentionsOf(ctx context.Context, inbound contracts.Inbound, sent exchange.Exchange) []contracts.TurnMention {
+func (e *Engine) mentionsOf(ctx context.Context, inbound gateway.Inbound, sent exchange.Exchange) []contracts.TurnMention {
 	if e.needs.Mentions == nil || sent.FromSession() {
 		return nil
 	}
 	return e.needs.Mentions(ctx, inbound)
 }
 
-func gatewayAuthor(inbound contracts.Inbound, sent exchange.Exchange) string {
+func gatewayAuthor(inbound gateway.Inbound, sent exchange.Exchange) string {
 	if sent.FromSession() || inbound.AuthorID == authz.LocalPersonID {
 		return ""
 	}
 	return inbound.AuthorID
 }
 
-func (e *Engine) attachmentsOf(ctx context.Context, inbound contracts.Inbound) []string {
+func (e *Engine) attachmentsOf(ctx context.Context, inbound gateway.Inbound) []string {
 	if len(inbound.Attachments) == 0 {
 		return nil
 	}
-	return e.needs.Attachments(ctx, contracts.Message{
+	return e.needs.Attachments(ctx, gateway.Message{
 		ID:          string(inbound.MessageID),
 		Content:     inbound.Text,
 		AuthorID:    inbound.AuthorID,
@@ -77,7 +68,7 @@ func (e *Engine) attachmentsOf(ctx context.Context, inbound contracts.Inbound) [
 
 // Pick sends the choice of a menu.
 func (e *Engine) Pick(value string) error {
-	return e.needs.Backlog.Send(backlog.Item{Event: contracts.Event{T: eventwire.EventPick, Value: value}})
+	return e.needs.Backlog.Send(backlog.Item{Event: contracts.Event{Body: contracts.PickEvent{Choice: value}}})
 }
 
 // Seed sends a task handed over by the host or by another session.
@@ -102,5 +93,5 @@ func (e *Engine) Interrupt() {
 	}
 	e.needs.Backlog.Interrupt()
 	e.needs.SignIns.Interrupt()
-	go e.needs.Link.Offer(contracts.Event{T: eventwire.EventInterrupt}, interruptPatience)
+	go e.needs.Link.Offer(contracts.Event{Body: contracts.InterruptEvent{}}, interruptPatience)
 }

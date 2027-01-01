@@ -10,32 +10,38 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/memory"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/instance"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/projects"
+	"github.com/Herrscherd/herrscher/core/internal/session/turn"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/daemontest"
+	"github.com/Herrscherd/herrscher/core/memorylink"
+	"github.com/Herrscherd/herrscher/core/plugincmd"
 )
 
 const sharedProjectKey = "projects/shop/api"
 
 func sharedProjectVault() *fakeMemory {
-	return &fakeMemory{nodes: map[string]contracts.Node{
-		sharedProjectKey: {Key: sharedProjectKey, Kind: contracts.KindProject, Title: "api"},
+	return &fakeMemory{nodes: map[string]memory.Node{
+		sharedProjectKey: {Key: sharedProjectKey, Kind: memory.KindProject, Title: "api"},
 	}}
 }
 
-func memoryCommandRegistry(t *testing.T, st *state.State, source memorySource) *cli.Registry {
+func memoryCommandRegistry(t *testing.T, st *state.State, source memorylink.Source) *cli.Registry {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
 	if err := mountMemoryFamily(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, source); err != nil {
@@ -48,17 +54,15 @@ func memoryCommandRegistry(t *testing.T, st *state.State, source memorySource) *
 	if err := reg.MountNative(skills); err != nil {
 		t.Fatal(err)
 	}
-	memory := contracts.Family(mustName(t, "memory"), contracts.RoleOperator,
-		contracts.Leaf(mustName(t, "probe"), contracts.EffectRead, noopRun).Access(contracts.ResourceConnection))
-	if err := mountPluginMemoryCommands(reg, clitext.NewMessages(), []contracts.Plugin{memoryPluginOf(memory)}, source); err != nil {
-		t.Fatal(err)
-	}
+	memoryFamily := command.Family(mustName(t, "memory"), contracts.RoleOperator,
+		command.Leaf(mustName(t, "probe"), contracts.EffectRead, noopRun).Access(contracts.ResourceConnection))
+	mountPlugins(t, reg, plugincmd.Needs{Plugins: []plugin.Plugin{memoryPluginOf(memoryFamily)}, Lend: memorylink.Lend(source)})
 	return reg
 }
 
 func TestTheCommandsThatBorrowTheMemoryRunInTheDaemon(t *testing.T) {
 	opened := registerLocalMemoryTrap(t)
-	reg := memoryCommandRegistry(t, nil, localMemory{messages: clitext.NewMessages()})
+	reg := memoryCommandRegistry(t, nil, memorylink.NewLocal(clitext.NewMessages()))
 	var forwarded [][]string
 	forwardDaemonOwnedCommands(reg, testRuntime(t), "inst", func(_ context.Context, _ string, argv []string) (string, bool, error) {
 		forwarded = append(forwarded, argv)
@@ -100,7 +104,7 @@ func TestAMemoryCommandCutInTheDaemonIsNotRunAgainInItsProcess(t *testing.T) {
 	})
 	t.Setenv(envx.CommandSocketVar, socket)
 	layout := testRuntime(t)
-	reg := memoryCommandRegistry(t, nil, localMemory{messages: clitext.NewMessages()})
+	reg := memoryCommandRegistry(t, nil, memorylink.NewLocal(clitext.NewMessages()))
 	forwardDaemonOwnedCommands(reg, layout, "inst", forwarderFor(layout), true)
 	argv := []string{"memory", "forget", "--key", sharedProjectKey}
 	if out, err := dispatchText(WithLocalOperator(t.Context()), reg, argv); err == nil {
@@ -116,7 +120,7 @@ func TestAMemoryCommandCutInTheDaemonIsNotRunAgainInItsProcess(t *testing.T) {
 
 func TestASkillCommandThatNeedsNoMemoryStaysInItsProcess(t *testing.T) {
 	registerLocalMemoryTrap(t)
-	reg := memoryCommandRegistry(t, nil, localMemory{messages: clitext.NewMessages()})
+	reg := memoryCommandRegistry(t, nil, memorylink.NewLocal(clitext.NewMessages()))
 	forwardDaemonOwnedCommands(reg, testRuntime(t), "inst", func(_ context.Context, _ string, argv []string) (string, bool, error) {
 		t.Errorf("%v was handed to the daemon", argv)
 		return "", true, nil
@@ -153,7 +157,7 @@ func runInsideSession(t *testing.T, socket string, argv []string) (string, error
 	t.Helper()
 	t.Setenv(envx.CommandSocketVar, socket)
 	layout := isolatedRuntimeDir(t)
-	reg := memoryCommandRegistry(t, nil, daemonOnlyMemory{socket: daemonlink.NamedSocket()})
+	reg := memoryCommandRegistry(t, nil, memorylink.Refuse(&daemonlink.NotRunningError{Socket: daemonlink.NamedSocket()}))
 	forwardDaemonOwnedCommands(reg, layout, "inst", forwarderFor(layout), false)
 	return dispatchText(WithLocalOperator(t.Context()), reg, argv)
 }
@@ -172,11 +176,11 @@ func eachWayToASession(t *testing.T, h *hub, name string, check func(t *testing.
 	t.Run(name+" through an ssh relay", func(t *testing.T) { check(t, relayedSocket(t, local)) })
 }
 
-func projectHub(t *testing.T, st *state.State, source memorySource) *hub {
+func projectHub(t *testing.T, st *state.State, source memorylink.Source) *hub {
 	t.Helper()
-	h := authzHubOver(t, st, memoryCommandRegistry(t, st, source))
-	h.lang = i18n.English
-	return h
+	return authzHubOver(t, st, memoryCommandRegistry(t, st, source), func(needs *hubNeeds) {
+		needs.languages.fallback = fixedLanguageSource(i18n.English)
+	})
 }
 
 func TestAMemberSessionReadsTheMemoryOfTheDaemon(t *testing.T) {
@@ -197,7 +201,7 @@ func TestAMemberSessionReadsTheMemoryOfTheDaemon(t *testing.T) {
 func TestAStraySessionIsRefusedTheMemoryOfTheDaemon(t *testing.T) {
 	registerLocalMemoryTrap(t)
 	h := projectHub(t, governedProjectWithStrayViewer(t), heldMemory{sharedProjectVault()})
-	refusal := cli.Localize(clitext.NewMessages(), errProjectRoleTooLow, i18n.English).Error()
+	refusal := cli.Localize(clitext.NewMessages(), projects.ErrSessionRole, i18n.English).Error()
 	eachWayToASession(t, h, "stray", func(t *testing.T, socket string) {
 		t.Helper()
 		out, err := runInsideSession(t, socket, []string{"memory", "search", "--text", "api"})
@@ -230,7 +234,7 @@ func TestTheDaemonAnswersAMemoryCommandInTheLanguageOfItsSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	h := projectHub(t, st, heldMemory{sharedProjectVault()})
-	want := cli.Localize(clitext.NewMessages(), errProjectRoleTooLow, i18n.French).Error()
+	want := cli.Localize(clitext.NewMessages(), projects.ErrSessionRole, i18n.French).Error()
 	eachWayToASession(t, h, "stray", func(t *testing.T, socket string) {
 		t.Helper()
 		if _, err := runInsideSession(t, socket, []string{"memory", "list"}); err == nil || !strings.Contains(err.Error(), want) {
@@ -241,11 +245,11 @@ func TestTheDaemonAnswersAMemoryCommandInTheLanguageOfItsSession(t *testing.T) {
 
 func TestADaemonWhoseRemoteMemoryIsUnreachableSaysSo(t *testing.T) {
 	opened := registerLocalMemoryTrap(t)
-	h := projectHub(t, governedProjectWithStrayViewer(t), unreachableRemoteMemory(errors.New("nobody announced a memory")))
+	h := projectHub(t, governedProjectWithStrayViewer(t), unreachableRemoteMemory())
 	eachWayToASession(t, h, "lead", func(t *testing.T, socket string) {
 		t.Helper()
 		out, err := runInsideSession(t, socket, []string{"memory", "search", "--text", "api"})
-		if err == nil || !strings.Contains(err.Error(), "remote memory unavailable") {
+		if err == nil || !strings.Contains(err.Error(), "a NATS server off this machine needs") {
 			t.Fatalf("search answered (%q, %v), want an error that names the remote memory", out, err)
 		}
 	})
@@ -258,11 +262,11 @@ func TestAOneShotTurnOfTheDaemonFailsWithoutItsRemoteMemory(t *testing.T) {
 	opened := registerLocalMemoryTrap(t)
 	st := governedProjectWithStrayViewer(t)
 	h := projectHub(t, st, heldMemory{sharedProjectVault()})
-	h.sessions.memories = unreachableRemoteMemory(errors.New("nobody announced a memory"))
-	runtime := h.daemonSeedRuntime()
+	h.sessions.memories = unreachableRemoteMemory()
+	runtime := h.seeds.runtime()
 	runtime.asked = seedDesk(t)
-	_, err := runOneShotSeedIDWithRuntime(t.Context(), st, "lead", "recall", newTurnID(), runtime)
-	if err == nil || !strings.Contains(err.Error(), "remote memory unavailable") {
+	_, err := runOneShotSeedIDWithRuntime(t.Context(), st, "lead", "recall", turn.NewID(), runtime)
+	if err == nil || !strings.Contains(err.Error(), "a NATS server off this machine needs") {
 		t.Fatalf("err = %v, want an error that names the remote memory", err)
 	}
 	if n := opened.Load(); n != 0 {
@@ -275,8 +279,10 @@ func TestTheSkillWatchOfTheDaemonAsksItsRemoteMemory(t *testing.T) {
 	opened := registerLocalMemoryTrap(t)
 	t.Setenv(connectStandInEnv, "1")
 	asked := make(chan struct{})
-	remote := unreachableRemoteMemory(errors.New("unused"))
-	remote.link = newMemoryLink(&askedMemory{fakeMemory: remoteVault(), asked: sync.OnceFunc(func() { close(asked) })})
+	remote := memorylink.NewRemote(clitext.NewMessages(), func() (*memorylink.Resolver, error) {
+		close(asked)
+		return nil, memorylink.ErrNATSNeedsTLSURL
+	})
 	ctx, cancel := context.WithCancel(t.Context())
 	ended := make(chan error, 1)
 	go func() {
@@ -299,18 +305,7 @@ func TestTheSkillWatchOfTheDaemonAsksItsRemoteMemory(t *testing.T) {
 	}
 }
 
-type askedMemory struct {
-	*fakeMemory
-
-	asked func()
-}
-
-func (m *askedMemory) Search(ctx context.Context, query contracts.Query) ([]contracts.Node, error) {
-	m.asked()
-	return m.fakeMemory.Search(ctx, query)
-}
-
-func registryWithoutDaemon(t *testing.T, sessionSocket string, remote *RemoteMemory) *cli.Registry {
+func registryWithoutDaemon(t *testing.T, sessionSocket string, remote *memorylink.Remote) *cli.Registry {
 	t.Helper()
 	stateDir := t.TempDir()
 	t.Setenv("HERRSCHER_STATE_DIR", stateDir)
@@ -337,8 +332,8 @@ func registryWithoutDaemon(t *testing.T, sessionSocket string, remote *RemoteMem
 
 func TestACommandWithoutADaemonOpensTheRemoteMemoryOfItsOptions(t *testing.T) {
 	opened := registerLocalMemoryTrap(t)
-	contracts.Default.Register(probingPlugin(t))
-	reg := registryWithoutDaemon(t, "", unreachableRemoteMemory(errors.New("nobody announced a memory")))
+	plugin.Default.Register(probingPlugin(t))
+	reg := registryWithoutDaemon(t, "", unreachableRemoteMemory())
 	for _, argv := range [][]string{
 		{"memory", "search", "--text", "vault"},
 		{"memory", "probe"},
@@ -346,7 +341,7 @@ func TestACommandWithoutADaemonOpensTheRemoteMemoryOfItsOptions(t *testing.T) {
 		{"session", "seed", "--name", "solo", "--task", "recall"},
 	} {
 		_, err := dispatchText(WithLocalOperator(t.Context()), reg, argv)
-		if _, typed := errors.AsType[*RemoteResolveError](err); !typed {
+		if !errors.Is(err, memorylink.ErrNATSNeedsTLSURL) {
 			t.Errorf("%v answered %v, want the failure of the remote memory", argv, err)
 		}
 	}

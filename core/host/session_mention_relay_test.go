@@ -7,18 +7,22 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/session/live"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/errortext"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
+	"github.com/Herrscherd/herrscher/core/internal/session/live"
+	"github.com/Herrscherd/herrscher/core/internal/session/mention"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 )
 
 type relayFixture struct {
 	table  *sessionTable
+	routed mention.Resolver
 	lead   *live.Session
 	worker *live.Session
 	sent   []recordedSend
@@ -39,10 +43,10 @@ func newConfiguredRelayFixture(t *testing.T, st *state.State, configure func(lea
 	t.Helper()
 	fx := &relayFixture{}
 	h := mentionHub(t, st, &fx.sent)
-	fx.table = newSessionTable(clitext.NewMessages(), fixedLanguageSource(i18n.English), nil)
-	fx.table.routes = h.routeMention
-	lead := driverNeeds{name: "lead", publish: func(event contracts.Event) { fx.events = append(fx.events, event) }, relay: fx.table.relayFrom("lead"), cursors: st}
-	worker := driverNeeds{name: "worker", relay: fx.table.relayFrom("worker")}
+	fx.table = newSessionTable(tableNeeds{messages: clitext.NewMessages(), language: fixedLanguageSource(i18n.English)})
+	fx.routed = h.mentions.route
+	lead := driverNeeds{name: "lead", publish: func(event contracts.Event) { fx.events = append(fx.events, event) }, relay: fx.table.relayFrom("lead", fx.routed), cursors: st}
+	worker := driverNeeds{name: "worker", relay: fx.table.relayFrom("worker", fx.routed)}
 	configure(&lead, &worker)
 	fx.lead, fx.worker = testDriver(lead), testDriver(worker)
 	fx.table.register(fx.lead)
@@ -50,18 +54,18 @@ func newConfiguredRelayFixture(t *testing.T, st *state.State, configure func(lea
 	return fx
 }
 
-func (fx *relayFixture) fromLead(t *testing.T, inbound contracts.Inbound) (string, bool, error) {
+func (fx *relayFixture) fromLead(t *testing.T, inbound gateway.Inbound) (string, bool, error) {
 	t.Helper()
-	return fx.table.relayFrom("lead")(t.Context(), inbound)
+	return fx.table.relayFrom("lead", fx.routed)(t.Context(), inbound)
 }
 
 func (fx *relayFixture) editQueued(t *testing.T, id, text string) error {
 	t.Helper()
-	_, err := runQueue(contracts.WithPrincipal(t.Context(), "chat:1"), t, fx.table, "edit", "--name", "lead", "--id", id, "--text", text)
+	_, err := runRoutedQueue(contracts.WithPrincipal(t.Context(), "chat:1"), t, fx.table, fx.routed, "edit", "--name", "lead", "--id", id, "--text", text)
 	return err
 }
 
-func (fx *relayFixture) staysWithLead(t *testing.T, inbound contracts.Inbound) {
+func (fx *relayFixture) staysWithLead(t *testing.T, inbound gateway.Inbound) {
 	t.Helper()
 	child, relayed, err := fx.fromLead(t, inbound)
 	if err != nil || relayed {
@@ -72,8 +76,8 @@ func (fx *relayFixture) staysWithLead(t *testing.T, inbound contracts.Inbound) {
 	}
 }
 
-func polledMessage(kind, author, content string) contracts.Inbound {
-	return contracts.Inbound{MessageID: "m1", AuthorID: author, Author: "shan", Text: content, Conversation: contracts.Conversation{Gateway: kind}}
+func polledMessage(kind, author, content string) gateway.Inbound {
+	return gateway.Inbound{MessageID: "m1", AuthorID: author, Author: "shan", Text: content, Conversation: contracts.Conversation{Gateway: kind}}
 }
 
 func queuedTexts(d *live.Session) []string {
@@ -101,7 +105,7 @@ func TestTheChannelOfAPolledMessageLearnsWhichChildTookIt(t *testing.T) {
 		room := &sinkRecorder{}
 		st := authzState(t, []state.Session{{Name: "lead"}, {Name: "worker", Parent: "lead", Agent: "reviewer"}}, map[string]string{"rec:1": "operator"})
 		fx := newConfiguredRelayFixture(t, st, func(lead, _ *driverNeeds) {
-			lead.channel, lead.following = "room", followedBy(contracts.GatewaySet{Gateway: room, Reader: room})
+			lead.channel, lead.following = "room", followedBy(plugin.GatewaySet{Gateway: room, Reader: room})
 			lead.link = newStandInAgent().link()
 		})
 		startDriver(t.Context(), t, fx.lead)
@@ -119,7 +123,7 @@ func TestAnAmbiguousPolledAtNameIsRefusedWithoutFallback(t *testing.T) {
 	if err == nil || relayed {
 		t.Fatalf("relayed %t, err %v, want the ambiguous name refused", relayed, err)
 	}
-	if said := LocalizeError(clitext.NewMessages(), i18n.English, err).Error(); !strings.Contains(said, "worker") || !strings.Contains(said, "other") {
+	if said := errortext.Localize(clitext.NewMessages(), i18n.English, err).Error(); !strings.Contains(said, "worker") || !strings.Contains(said, "other") {
 		t.Fatalf("the refusal must name both children: %s", said)
 	}
 	if len(queuedTexts(fx.worker)) != 0 || len(fx.sent) != 0 {
@@ -154,7 +158,7 @@ func TestAnAgentMessageOnAPolledChannelIsNeverRoutedByAnAtName(t *testing.T) {
 
 func TestAQueuedMessageEditedWithAnAtNameMovesToThatChild(t *testing.T) {
 	fx := newRelayFixture(t)
-	if err := fx.lead.Backlog.Send(backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Text: "brouillon"}}); err != nil {
+	if err := fx.lead.Backlog.Send(backlog.Item{Event: contracts.Event{Body: contracts.InputEvent{Text: "brouillon"}}}); err != nil {
 		t.Fatal(err)
 	}
 	id := fx.lead.Backlog.Waiting()[0].ID
@@ -168,7 +172,8 @@ func TestAQueuedMessageEditedWithAnAtNameMovesToThatChild(t *testing.T) {
 		t.Fatalf("the parent still holds the moved message: %v", got)
 	}
 	if !slices.ContainsFunc(fx.events, func(event contracts.Event) bool {
-		return event.Value == id && event.Queue != nil && event.Queue.Op == contracts.QueueDropped
+		queued, ok := event.Body.(contracts.QueueEvent)
+		return ok && queued.MessageID == id && queued.Op == contracts.QueueDropped
 	}) {
 		t.Fatalf("the parent never announced that %s left its queue: %+v", id, fx.events)
 	}
@@ -176,7 +181,7 @@ func TestAQueuedMessageEditedWithAnAtNameMovesToThatChild(t *testing.T) {
 
 func TestAQueuedMessageWithAFileMovesToTheChildNamedAlone(t *testing.T) {
 	fx := newRelayFixture(t)
-	if err := fx.lead.Backlog.Send(backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Text: "brouillon", Attachments: []string{"plan.png"}}}); err != nil {
+	if err := fx.lead.Backlog.Send(backlog.Item{Event: contracts.Event{Body: contracts.InputEvent{Text: "brouillon", Attachments: []string{"plan.png"}}}}); err != nil {
 		t.Fatal(err)
 	}
 	id := fx.lead.Backlog.Waiting()[0].ID
@@ -194,11 +199,11 @@ func TestAQueuedMessageRefusedByItsChildStaysAtItsPlaceInTheParent(t *testing.T)
 		worker.queueCapacity, worker.enqueueTimeout = 1, time.Millisecond
 	})
 	for _, text := range []string{"premier", "second", "troisième"} {
-		if err := fx.lead.Backlog.Send(backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Text: text}}); err != nil {
+		if err := fx.lead.Backlog.Send(backlog.Item{Event: contracts.Event{Body: contracts.InputEvent{Text: text}}}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := fx.worker.Backlog.Send(backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Text: "occupé"}}); err != nil {
+	if err := fx.worker.Backlog.Send(backlog.Item{Event: contracts.Event{Body: contracts.InputEvent{Text: "occupé"}}}); err != nil {
 		t.Fatal(err)
 	}
 	before := fx.lead.Backlog.Waiting()
@@ -220,6 +225,6 @@ func (s *sinkRecorder) toldAbout(word string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return slices.ContainsFunc(s.emitted, func(event contracts.Event) bool {
-		return event.T == eventwire.EventStatus && strings.Contains(event.Text, word)
+		return event.Body.Type() == contracts.EventStatus && strings.Contains(eventview.Of(event).Text, word)
 	})
 }

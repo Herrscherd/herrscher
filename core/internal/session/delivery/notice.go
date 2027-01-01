@@ -5,14 +5,14 @@ import (
 	"errors"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 )
 
 type noticeDelivery struct {
-	sink      contracts.NoticeSink
+	sink      gateway.NoticeSink
 	conv      contracts.Conversation
 	lang      func() i18n.Language
 	notice    contracts.Notice
@@ -68,7 +68,7 @@ func (d *Delivery) tellRooms(ctx context.Context, rooms []audience.Room, notice 
 }
 
 func (d *Delivery) tellRoom(ctx context.Context, room audience.Room, notice contracts.Notice, agreement bool) {
-	sink, ok := contracts.Degrade(room.Gateway).(contracts.NoticeSink)
+	sink, ok := gateway.Degrade(room.Gateway).(gateway.NoticeSink)
 	if !ok {
 		return
 	}
@@ -78,7 +78,7 @@ func (d *Delivery) tellRoom(ctx context.Context, room audience.Room, notice cont
 }
 
 func (d *Delivery) queueNative(ctx context.Context, room audience.Room, notice contracts.Notice, fallback func() contracts.Event) outcome {
-	sink, ok := room.Gateway.(contracts.NoticeSink)
+	sink, ok := room.Gateway.(gateway.NoticeSink)
 	if !ok {
 		return outcomeDropped
 	}
@@ -150,7 +150,7 @@ func (d *Delivery) deliverNotice(parent context.Context, delivery noticeDelivery
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(parent), NoticeWait)
 	defer cancel()
 	_, err := delivery.sink.Notify(ctx, delivery.conv, delivery.lang(), delivery.notice)
-	if err == nil || errors.Is(err, contracts.ErrNoticeFallbackPosted) {
+	if err == nil || errors.Is(err, gateway.ErrNoticeFallbackPosted) {
 		return
 	}
 	if delivery.fallback == nil {

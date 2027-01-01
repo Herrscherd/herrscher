@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 )
 
@@ -26,7 +26,7 @@ func TestSyncingInstancesNamesASyncInFlight(t *testing.T) {
 	entered := make(chan struct{}, 1)
 	release := make(chan struct{})
 	syncDone := make(chan error, 1)
-	_, service := stopService(t, func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) error {
+	_, service := stopService(t, func(context.Context, connector.Config, connector.Secrets) error {
 		entered <- struct{}{}
 		<-release
 		return nil
@@ -45,7 +45,7 @@ func TestSyncingInstancesNamesASyncInFlight(t *testing.T) {
 }
 
 func TestSyncingInstancesIgnoresARemoveHoldingTheGate(t *testing.T) {
-	fake, service := stopService(t, func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) error {
+	fake, service := stopService(t, func(context.Context, connector.Config, connector.Secrets) error {
 		return nil
 	})
 	started, release := fake.HoldForget()
@@ -65,7 +65,7 @@ func TestSyncingInstancesIgnoresARemoveHoldingTheGate(t *testing.T) {
 const removeReturnGuard = 5 * time.Second
 
 func stuckSync(entered chan<- struct{}, release <-chan struct{}) syncFunc {
-	return func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) error {
+	return func(context.Context, connector.Config, connector.Secrets) error {
 		entered <- struct{}{}
 		<-release
 		return nil

@@ -5,16 +5,15 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/approval/consent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
+	"github.com/Herrscherd/herrscher/core/internal/session/shell"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -36,45 +35,13 @@ func shellFixture(t *testing.T, mode string) (*state.State, *consent.Broker, str
 	return st, consentOver(st, testApprovals(t)), dir
 }
 
-func TestSessionShellRunsInTheSessionDirAndReturnsOutput(t *testing.T) {
-	st, asked, dir := shellFixture(t, "bypass")
-	out, err := runSessionShell(context.Background(), st, asked, "s1", "pwd; echo bonjour")
-	if err != nil {
-		t.Fatalf("runSessionShell: %v", err)
-	}
-	if !strings.Contains(out, dir) || !strings.Contains(out, "bonjour") {
-		t.Fatalf("output %q must show the session dir and the echo", out)
-	}
-}
-
-func TestSessionShellReportsExitCode(t *testing.T) {
-	st, asked, _ := shellFixture(t, "bypass")
-	out, err := runSessionShell(context.Background(), st, asked, "s1", "echo oops; exit 3")
-	if err != nil {
-		t.Fatalf("runSessionShell: %v", err)
-	}
-	if !strings.Contains(out, "oops") || !strings.Contains(out, "[sortie 3]") {
-		t.Fatalf("output %q must keep the text and the exit code", out)
-	}
-}
-
 func TestSessionShellGoesThroughTheApprovalPolicy(t *testing.T) {
 	st, asked, dir := shellFixture(t, "strict")
 	unanswered, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
 	defer cancel()
-	_, err := runSessionShell(unanswered, st, asked, "s1", "touch "+filepath.Join(dir, "x"))
-	if !errors.Is(err, errShellRefused) {
+	_, err := sessionShell(st, asked).Run(unanswered, "s1", "touch "+filepath.Join(dir, "x"))
+	if !errors.Is(err, shell.ErrRefused) {
 		t.Fatalf("a strict session must refuse an unapproved command, got %v", err)
-	}
-}
-
-func TestSessionShellRefusesEmptyAndUnknown(t *testing.T) {
-	st, asked, _ := shellFixture(t, "bypass")
-	if _, err := runSessionShell(context.Background(), st, asked, "s1", "   "); err == nil {
-		t.Fatal("an empty command must be refused")
-	}
-	if _, err := runSessionShell(context.Background(), st, asked, "nope", "ls"); err == nil {
-		t.Fatal("an unknown session must be refused")
 	}
 }
 
@@ -84,27 +51,12 @@ func TestSessionShellRefusesARemoteSessionBeforeAnyApproval(t *testing.T) {
 		t.Fatalf("AddSession: %v", err)
 	}
 	marker := filepath.Join(dir, "touched")
-	_, err := runSessionShell(t.Context(), st, asked, "distante", "touch "+marker)
-	if !errors.Is(err, errRemoteShellSession) {
+	_, err := sessionShell(st, asked).Run(t.Context(), "distante", "touch "+marker)
+	if !errors.Is(err, shell.ErrRemote) {
 		t.Fatalf("a remote session must be refused, got %v", err)
 	}
 	if _, statErr := os.Stat(marker); !os.IsNotExist(statErr) {
 		t.Fatal("a refused remote command must not run")
-	}
-}
-
-func TestSessionShellReturnsWhenABackgroundChildHoldsOutput(t *testing.T) {
-	st, asked, _ := shellFixture(t, "bypass")
-	started := time.Now()
-	out, err := runSessionShell(t.Context(), st, asked, "s1", "sleep 6 & echo lance")
-	if err != nil {
-		t.Fatalf("runSessionShell: %v", err)
-	}
-	if elapsed := time.Since(started); elapsed > 5*time.Second {
-		t.Fatalf("the call waited %v for a background child that kept the output pipe", elapsed)
-	}
-	if !strings.Contains(out, "lance") {
-		t.Fatalf("output %q must keep the text of the command", out)
 	}
 }
 
@@ -137,7 +89,7 @@ func TestAnOperatorOfAnotherPersonCannotAnswerASessionShellApproval(t *testing.T
 	if _, err := st.SetRole("chat:2", "operator", ""); err != nil {
 		t.Fatal(err)
 	}
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessions := idleTable()
 	approvals := testApprovals(t, servedTo(sessions))
 	h := authzHubWithApprovals(t, st, approvals)
 
@@ -145,24 +97,24 @@ func TestAnOperatorOfAnotherPersonCannotAnswerASessionShellApproval(t *testing.T
 	defer cancel()
 	done := make(chan error, 1)
 	go func() {
-		_, runErr := runSessionShell(ctx, st, consentOver(st, approvals), "s1", "touch "+filepath.Join(dir, "x"))
+		_, runErr := sessionShell(st, consentOver(st, approvals)).Run(ctx, "s1", "touch "+filepath.Join(dir, "x"))
 		done <- runErr
 	}()
 	pending := onlyPending(t, approvals)
 
 	alex := contracts.WithPrincipal(ctx, "chat:1")
-	if _, err := h.authorize(alex, []string{"approve", "allow", pending.ID}); err == nil {
+	if _, err := h.door.authorize(alex, []string{"approve", "allow", pending.ID}); err == nil {
 		t.Fatal("an operator linked to alex answered a shell approval of the session of sam")
 	}
 	sam := contracts.WithPrincipal(ctx, "chat:2")
-	if _, err := h.authorize(sam, []string{"approve", "allow", pending.ID}); err != nil {
+	if _, err := h.door.authorize(sam, []string{"approve", "allow", pending.ID}); err != nil {
 		t.Fatalf("an operator linked to sam was refused the shell approval of her session: %v", err)
 	}
 	if !approvals.Settle(pending.ID, approvaldesk.Answer{Scope: approvaldesk.Once}) {
 		t.Fatal("the approval of sam's session was no longer waiting")
 	}
 	if err := <-done; err != nil {
-		t.Fatalf("runSessionShell after the approval: %v", err)
+		t.Fatalf("shell after the approval: %v", err)
 	}
 	if _, statErr := os.Stat(filepath.Join(dir, "x")); statErr != nil {
 		t.Fatalf("the approved command did not run: %v", statErr)

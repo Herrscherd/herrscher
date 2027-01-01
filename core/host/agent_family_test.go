@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -16,7 +16,7 @@ import (
 type agentLeafFacts struct {
 	verb     string
 	role     contracts.Role
-	sessions contracts.SessionAccess
+	sessions command.SessionAccess
 	effect   contracts.Effect
 	resource string
 	params   string
@@ -29,25 +29,25 @@ func TestAgentFamilyLeavesAreDeclaredInTheTree(t *testing.T) {
 		value = "value*"
 	)
 	want := []agentLeafFacts{
-		{verb: "create", role: contracts.RoleOperator, sessions: contracts.SessionAsks, effect: contracts.EffectWrite, resource: "agent", params: name + ",soul,mcp,backend,cmd,host,tags"},
-		{verb: "list", role: contracts.RoleViewer, sessions: contracts.SessionAll, effect: contracts.EffectRead, params: ""},
-		{verb: "show", role: contracts.RoleViewer, sessions: contracts.SessionAll, effect: contracts.EffectRead, params: name},
-		{verb: "set-soul", role: contracts.RoleOperator, sessions: contracts.SessionAsks, effect: contracts.EffectWrite, resource: "agent", params: name + ",soul*"},
-		{verb: "set-reply", role: contracts.RoleOperator, sessions: contracts.SessionAsks, effect: contracts.EffectWrite, resource: "agent", params: "name,rule"},
-		{verb: "rename", role: contracts.RoleOperator, sessions: contracts.SessionAsks, effect: contracts.EffectWrite, resource: "agent", params: name + ",new-name*"},
-		{verb: "delete", role: contracts.RoleOperator, sessions: contracts.SessionAsks, effect: contracts.EffectWrite, resource: "agent", params: name},
-		{verb: "set-description", role: contracts.RoleOperator, sessions: contracts.SessionAsks, effect: contracts.EffectWrite, resource: "agent", params: name + "," + value},
-		{verb: "set-color", role: contracts.RoleOperator, sessions: contracts.SessionAsks, effect: contracts.EffectWrite, resource: "agent", params: name + "," + value},
-		{verb: "set-avatar", role: contracts.RoleOperator, sessions: contracts.SessionAsks, effect: contracts.EffectWrite, resource: "agent", params: name + "," + value},
-		{verb: "set-language", role: contracts.RoleOperator, sessions: contracts.SessionAsks, effect: contracts.EffectWrite, resource: "agent", params: name + "," + value},
-		{verb: "set-tags", role: contracts.RoleOperator, sessions: contracts.SessionAsks, effect: contracts.EffectWrite, resource: "agent", params: name + "," + value},
-		{verb: "set-model", role: contracts.RoleOperator, sessions: contracts.SessionAsks, effect: contracts.EffectWrite, resource: "agent", params: name + "," + value},
-		{verb: "set-host", role: contracts.RoleOperator, sessions: contracts.SessionAsks, effect: contracts.EffectWrite, resource: "agent", params: name + "," + value},
-		{verb: "set-account", role: contracts.RoleOperator, sessions: contracts.SessionAsks, effect: contracts.EffectWrite, resource: "agent", params: name + "," + value},
-		{verb: "set-fallback", role: contracts.RoleOperator, sessions: contracts.SessionAsks, effect: contracts.EffectWrite, resource: "agent", params: name + "," + value},
-		{verb: "set-budget", role: contracts.RoleOperator, sessions: contracts.SessionAsks, effect: contracts.EffectWrite, resource: "agent", params: name + ",session-cost"},
-		{verb: "set-memory-budget", role: contracts.RoleOperator, sessions: contracts.SessionAsks, effect: contracts.EffectWrite, resource: "agent", params: name + ",memory-recall,skills-menu,skills-expansion"},
-		{verb: "set-default", role: contracts.RoleOperator, sessions: contracts.SessionAsks, effect: contracts.EffectWrite, resource: "agent", params: "name"},
+		{verb: "create", role: contracts.RoleOperator, sessions: command.SessionAsks, effect: contracts.EffectWrite, resource: "agent", params: name + ",soul,mcp,backend,cmd,host,tags"},
+		{verb: "list", role: contracts.RoleViewer, sessions: command.SessionAll, effect: contracts.EffectRead, params: ""},
+		{verb: "show", role: contracts.RoleViewer, sessions: command.SessionAll, effect: contracts.EffectRead, params: name},
+		{verb: "set-soul", role: contracts.RoleOperator, sessions: command.SessionAsks, effect: contracts.EffectWrite, resource: "agent", params: name + ",soul*"},
+		{verb: "set-reply", role: contracts.RoleOperator, sessions: command.SessionAsks, effect: contracts.EffectWrite, resource: "agent", params: "name,rule"},
+		{verb: "rename", role: contracts.RoleOperator, sessions: command.SessionAsks, effect: contracts.EffectWrite, resource: "agent", params: name + ",new-name*"},
+		{verb: "delete", role: contracts.RoleOperator, sessions: command.SessionAsks, effect: contracts.EffectWrite, resource: "agent", params: name},
+		{verb: "set-description", role: contracts.RoleOperator, sessions: command.SessionAsks, effect: contracts.EffectWrite, resource: "agent", params: name + "," + value},
+		{verb: "set-color", role: contracts.RoleOperator, sessions: command.SessionAsks, effect: contracts.EffectWrite, resource: "agent", params: name + "," + value},
+		{verb: "set-avatar", role: contracts.RoleOperator, sessions: command.SessionAsks, effect: contracts.EffectWrite, resource: "agent", params: name + "," + value},
+		{verb: "set-language", role: contracts.RoleOperator, sessions: command.SessionAsks, effect: contracts.EffectWrite, resource: "agent", params: name + "," + value},
+		{verb: "set-tags", role: contracts.RoleOperator, sessions: command.SessionAsks, effect: contracts.EffectWrite, resource: "agent", params: name + "," + value},
+		{verb: "set-model", role: contracts.RoleOperator, sessions: command.SessionAsks, effect: contracts.EffectWrite, resource: "agent", params: name + "," + value},
+		{verb: "set-host", role: contracts.RoleOperator, sessions: command.SessionAsks, effect: contracts.EffectWrite, resource: "agent", params: name + "," + value},
+		{verb: "set-account", role: contracts.RoleOperator, sessions: command.SessionAsks, effect: contracts.EffectWrite, resource: "agent", params: name + "," + value},
+		{verb: "set-fallback", role: contracts.RoleOperator, sessions: command.SessionAsks, effect: contracts.EffectWrite, resource: "agent", params: name + "," + value},
+		{verb: "set-budget", role: contracts.RoleOperator, sessions: command.SessionAsks, effect: contracts.EffectWrite, resource: "agent", params: name + ",session-cost"},
+		{verb: "set-memory-budget", role: contracts.RoleOperator, sessions: command.SessionAsks, effect: contracts.EffectWrite, resource: "agent", params: name + ",memory-recall,skills-menu,skills-expansion"},
+		{verb: "set-default", role: contracts.RoleOperator, sessions: command.SessionAsks, effect: contracts.EffectWrite, resource: "agent", params: "name"},
 	}
 	for _, leaf := range want {
 		checkAgentLeafFacts(t, reg, leaf)
@@ -61,24 +61,24 @@ func checkAgentLeafFacts(t *testing.T, reg *cli.Registry, leaf agentLeafFacts) {
 	if !ok {
 		t.Fatalf("agent %s is not mounted in the tree", leaf.verb)
 	}
-	if facts.Role != leaf.role || facts.Sessions != leaf.sessions || facts.Stewards != contracts.SessionAll {
+	if facts.Role != leaf.role || facts.Sessions != leaf.sessions || facts.Stewards != command.SessionAll {
 		t.Errorf("agent %s: role %v, sessions %v, stewards %v; want %v, %v, all", leaf.verb, facts.Role, facts.Sessions, facts.Stewards, leaf.role, leaf.sessions)
 	}
 	if facts.Effect != leaf.effect || fmt.Sprint(facts.Resource) != leaf.resource {
 		t.Errorf("agent %s: effect %v, resource %q; want %v, %q", leaf.verb, facts.Effect, facts.Resource, leaf.effect, leaf.resource)
 	}
-	if !facts.Announced || facts.Plugins || facts.StateLocked || facts.Daemon != contracts.DaemonNone || facts.Self {
+	if !facts.Announced || facts.Plugins || facts.StateLocked || facts.Daemon != command.DaemonNone || facts.Self {
 		t.Errorf("agent %s: announced %v, plugins %v, state locked %v, daemon %v, self %v; want announced, none of the others", leaf.verb, facts.Announced, facts.Plugins, facts.StateLocked, facts.Daemon, facts.Self)
 	}
-	if bound := reg.DeclaredBound(path); bound != contracts.DefaultBound {
-		t.Errorf("agent %s: bound %v, want the default %v", leaf.verb, bound, contracts.DefaultBound)
+	if bound := reg.DeclaredBound(path); bound != command.DefaultBound {
+		t.Errorf("agent %s: bound %v, want the default %v", leaf.verb, bound, command.DefaultBound)
 	}
 	if got := agentParamSpec(facts.Params); got != leaf.params {
 		t.Errorf("agent %s: params %q, want %q", leaf.verb, got, leaf.params)
 	}
 }
 
-func agentParamSpec(params []contracts.Param) string {
+func agentParamSpec(params []command.Param) string {
 	parts := make([]string, 0, len(params))
 	for _, param := range params {
 		name := param.Name
@@ -126,7 +126,7 @@ func TestASessionAndAStewardReadAgentsAndPutACreateToTheOperator(t *testing.T) {
 	}{{"revue", authz.Agent()}, {"autre", authz.Agent()}, {"lead", authz.Steward()}}
 	for _, session := range sessions {
 		ctx := authz.WithPrincipal(context.Background(), authz.SessionPrincipal(session.name))
-		if _, err := h.authorize(ctx, []string{nsAgent, "list"}); err != nil {
+		if _, err := h.door.authorize(ctx, []string{nsAgent, "list"}); err != nil {
 			t.Fatalf("session %q was refused agent list through the hub: %v", session.name, err)
 		}
 	}
@@ -135,7 +135,7 @@ func TestASessionAndAStewardReadAgentsAndPutACreateToTheOperator(t *testing.T) {
 		ctx := authz.WithPrincipal(context.Background(), authz.SessionPrincipal(session.name))
 		kind, typed := hubRefusal(ctx, h, create)
 		if session.holder == authz.Steward() {
-			if _, err := h.authorize(ctx, create); err != nil {
+			if _, err := h.door.authorize(ctx, create); err != nil {
 				t.Fatalf("steward %q was refused agent create through the hub: %v", session.name, err)
 			}
 			continue

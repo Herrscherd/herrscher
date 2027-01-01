@@ -6,8 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/gitenv/gitenvtest"
@@ -31,7 +30,7 @@ func TestMain(m *testing.M) {
 
 func ensureFixtureDeclared() {
 	if _, declared := declaration.Of(backendfixture.Kind); !declared {
-		backendfixture.Declare(&contracts.Default)
+		backendfixture.Declare(&plugin.Default)
 	}
 }
 

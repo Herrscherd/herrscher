@@ -4,9 +4,8 @@ import (
 	"context"
 	"errors"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	contractsforge "github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/forgeport"
 	"github.com/Herrscherd/herrscher/core/gitenv"
@@ -135,30 +134,30 @@ func forgePhrases() []phrase {
 	return []phrase{
 		{matches: is(sessionforge.ErrReplyRefused), key: clitext.SessionPRReplyNotRecorded},
 		{matches: is(context.DeadlineExceeded), key: clitext.SessionPRTimedOut},
-		{matches: is(contracts.ErrForgeNotConnected), key: clitext.SessionPRNotConnected, params: forgeName},
-		{matches: is(contracts.ErrForgeUnauthorized), key: clitext.SessionPRUnauthorized, params: forgeName},
-		{matches: is(contracts.ErrForgeForbidden), key: clitext.SessionPRForbidden},
-		{matches: is(contracts.ErrForgeNotFound), key: clitext.SessionPRForgeNotFound},
-		{matches: as[*contracts.ForgeRateLimitedError](), key: clitext.SessionPRRateLimited, params: rateReset},
-		{matches: is(contracts.ErrForgeWrongHost), key: clitext.SessionPRWrongHost, params: forgeHost},
+		{matches: is(contractsforge.ErrNotConnected), key: clitext.SessionPRNotConnected, params: forgeName},
+		{matches: is(contractsforge.ErrUnauthorized), key: clitext.SessionPRUnauthorized, params: forgeName},
+		{matches: is(contractsforge.ErrForbidden), key: clitext.SessionPRForbidden},
+		{matches: is(contractsforge.ErrNotFound), key: clitext.SessionPRForgeNotFound},
+		{matches: as[*contractsforge.RateLimitedError](), key: clitext.SessionPRRateLimited, params: rateReset},
+		{matches: is(contractsforge.ErrWrongHost), key: clitext.SessionPRWrongHost, params: forgeHost},
 		{matches: is(forgeport.ErrNoPlugin), key: clitext.SessionPRForgeMissing},
 		{matches: is(forge.ErrTooManyPages), key: clitext.SessionPRPagesExceeded, params: pages},
 		{matches: is(sessionforge.ErrNoBase), key: clitext.SessionPRNoBase},
 		{matches: is(sessionforge.ErrNoOrigin), key: clitext.SessionPRNoOrigin, params: originPath},
-		{matches: is(contracts.ErrInvalidRepoRef), key: clitext.SessionPROriginInvalid},
+		{matches: is(contractsforge.ErrInvalidRepoRef), key: clitext.SessionPROriginInvalid},
 		{matches: as[*sessionforge.OriginError](), key: clitext.SessionPROriginRead, params: originPath, cause: originReason},
 		{matches: is(sessionforge.ErrRepositoryRefused), key: clitext.SessionPRRepositoryRefused},
 		{matches: as[gitenv.RemoteRedirectionError](), key: clitext.SessionPRRedirected},
 		{matches: is(forge.ErrPullRequestMismatch), key: clitext.SessionPRRecordMismatch},
-		{matches: is(contracts.ErrEmptyComment), key: clitext.SessionPRCommentEmpty},
-		{matches: is(contracts.ErrInvalidRef), key: clitext.SessionPRRefInvalid},
-		{matches: is(contracts.ErrInvalidDiffPath), key: clitext.SessionPRDiffPathInvalid, params: value},
-		{matches: is(contracts.ErrInvalidDiffLine), key: clitext.SessionPRDiffLineInvalid, params: value},
-		{matches: is(contracts.ErrInvalidDiffSide), key: clitext.SessionPRDiffSideInvalid, params: value},
-		{matches: numbered(is(contracts.ErrHeadMoved)), key: clitext.SessionPRHeadMoved, params: numberAndHead},
-		{matches: numbered(is(contracts.ErrReviewBodyRequired)), key: clitext.SessionPRReviewBodyRequired, params: number},
-		{matches: numbered(as[*contracts.ForgeMergeRefusedError]()), key: clitext.SessionPRMergeRefused, params: refusedMerge},
-		{matches: numbered(is(contracts.ErrForgeWriteRefused)), key: clitext.SessionPRWriteRefused, params: number},
+		{matches: is(contractsforge.ErrEmptyComment), key: clitext.SessionPRCommentEmpty},
+		{matches: is(contractsforge.ErrInvalidRef), key: clitext.SessionPRRefInvalid},
+		{matches: is(contractsforge.ErrInvalidDiffPath), key: clitext.SessionPRDiffPathInvalid, params: value},
+		{matches: is(contractsforge.ErrInvalidDiffLine), key: clitext.SessionPRDiffLineInvalid, params: value},
+		{matches: is(contractsforge.ErrInvalidDiffSide), key: clitext.SessionPRDiffSideInvalid, params: value},
+		{matches: numbered(is(contractsforge.ErrHeadMoved)), key: clitext.SessionPRHeadMoved, params: numberAndHead},
+		{matches: numbered(is(contractsforge.ErrReviewBodyRequired)), key: clitext.SessionPRReviewBodyRequired, params: number},
+		{matches: numbered(as[*contractsforge.MergeRefusedError]()), key: clitext.SessionPRMergeRefused, params: refusedMerge},
+		{matches: numbered(is(contractsforge.ErrWriteRefused)), key: clitext.SessionPRWriteRefused, params: number},
 		{matches: as[checkout.HostKeyUnconfirmedError](), key: clitext.SessionPRFailed, cause: gitReason},
 		{matches: gitSpoke, key: clitext.SessionPRGitFailed, cause: gitReason},
 		{matches: as[checkout.FailedError](), key: clitext.SessionPRGitExited, params: gitCode},

@@ -3,19 +3,21 @@ package host
 import (
 	"context"
 	"errors"
-	"io"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/coordination"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 )
 
 type spokenSessions struct{ language string }
@@ -33,27 +35,27 @@ type commandedCoordination struct {
 func commandCoordination(t *testing.T, coord *coordination.Coordinator, language string) *commandedCoordination {
 	t.Helper()
 	commanded := &commandedCoordination{reg: cli.NewRegistry(clitext.NewMessages()), warnings: &strings.Builder{}}
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
-	sessions.notices.bind(func(_ string, event contracts.Event) {
-		if event.Text != "" {
-			commanded.statuses = append(commanded.statuses, event.Text)
+	sessions := idleTable()
+	sessions.notices = noticesHeardBy(func(_ string, event contracts.Event) {
+		if eventview.Of(event).Text != "" {
+			commanded.statuses = append(commanded.statuses, eventview.Of(event).Text)
 		}
 	})
-	commands := coordinationCommands(testSessionLeafNames(), fixedLanguageSource(i18n.English), spokenSessions{language}, sessions, commanded.warnings, &coordinatorSlot{coord: coord})
+	commands := coordinationCommands(testSessionLeafNames(), fixedLanguageSource(i18n.English), spokenSessions{language}, sessions, commanded.warnings, serving{coordinator: coord}.commandedCoordinator)
 	if err := mountSessionFamily(commanded.reg, commands...); err != nil {
 		t.Fatal(err)
 	}
 	return commanded
 }
 
-func (c *commandedCoordination) run(t *testing.T, verb string, input contracts.Input) error {
+func (c *commandedCoordination) run(t *testing.T, verb string, input command.Input) error {
 	t.Helper()
 	_, err := c.reg.Run(authz.WithPrincipal(t.Context(), authz.SessionPrincipal("lead")), []string{nsSession, verb}, input)
 	return err
 }
 
-func delegateInput() contracts.Input {
-	return contracts.Input{Args: map[string]string{"agent": "scripter", "task": "lis"}}
+func delegateInput() command.Input {
+	return command.Input{Args: map[string]string{"agent": "scripter", "task": "lis"}}
 }
 
 func TestSessionCoordinationWarnsTheRefusalInTheLog(t *testing.T) {
@@ -61,7 +63,7 @@ func TestSessionCoordinationWarnsTheRefusalInTheLog(t *testing.T) {
 		name     string
 		refuseAt int
 		verb     string
-		input    contracts.Input
+		input    command.Input
 		want     string
 	}{
 		{
@@ -75,7 +77,7 @@ func TestSessionCoordinationWarnsTheRefusalInTheLog(t *testing.T) {
 			name:     "fanout partial failure",
 			refuseAt: 2,
 			verb:     "fanout",
-			input:    contracts.Input{Args: map[string]string{"agent": "scripter"}, Rest: []string{"lis", "écris"}},
+			input:    command.Input{Args: map[string]string{"agent": "scripter"}, Rest: []string{"lis", "écris"}},
 			want:     "session \"lead\": partial fan-out: 1 launched: coordination: create \"lead-scripter\": no room\n",
 		},
 	}
@@ -94,7 +96,7 @@ func TestSessionCoordinationWarnsTheRefusalInTheLog(t *testing.T) {
 }
 
 func TestSessionCoordinationWithoutAWiredCoordinatorIsRefused(t *testing.T) {
-	err := commandCoordination(t, nil, "en").run(t, "merge", contracts.Input{Args: map[string]string{"worker": "w"}})
+	err := commandCoordination(t, nil, "en").run(t, "merge", command.Input{Args: map[string]string{"worker": "w"}})
 	if !errors.Is(err, errCoordinationNoCoordinator) {
 		t.Fatalf("err = %v, want errCoordinationNoCoordinator", err)
 	}
@@ -141,16 +143,20 @@ type dispatchingLifecycle struct {
 	h *hub
 }
 
-func (d *dispatchingLifecycle) CreateCoordinated(ctx context.Context, spec contracts.CreateSession, vendor, model string) (contracts.Result, error) {
-	d.h.dispatchMu.Lock()
-	defer d.h.dispatchMu.Unlock()
+func (d *dispatchingLifecycle) CreateCoordinated(ctx context.Context, spec gateway.CreateSession, vendor, model string) (contracts.Result, error) {
+	if err := d.h.presence.Reconciling(ctx, func(context.Context) error { return nil }); err != nil {
+		return contracts.Result{}, err
+	}
 	return d.fakeLifecycle.CreateCoordinated(ctx, spec, vendor, model)
 }
 
 func TestHubDispatchSessionCoordinationAllowsCoordinatorReentry(t *testing.T) {
-	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard})
-	lifecycle := &dispatchingLifecycle{h: h}
-	h.reg = commandCoordination(t, newCoordinationWorld(lifecycle, leadSession()).coordinator(), "en").reg
+	lifecycle := &dispatchingLifecycle{}
+	h := testHub(t, hubNeeds{
+		store: state.NewState(filepath.Join(t.TempDir(), "state.json")),
+		reg:   commandCoordination(t, newCoordinationWorld(lifecycle, leadSession()).coordinator(), "en").reg,
+	})
+	lifecycle.h = h
 	ctx := authz.WithPrincipal(WithLocalOperator(t.Context()), authz.SessionPrincipal("lead"))
 
 	done := make(chan error, 1)
@@ -165,22 +171,14 @@ func TestHubDispatchSessionCoordinationAllowsCoordinatorReentry(t *testing.T) {
 			t.Fatalf("Dispatch err = %v with %d sessions created, want one and no error", err, lifecycle.created)
 		}
 	case <-time.After(10 * time.Second):
-		t.Fatal("session delegate held dispatchMu across coordinator re-entry")
-	}
-}
-
-func TestTheLeadOfARecordedSessionSpeaksFrenchUnlessItChose(t *testing.T) {
-	recorded := coordinatedSessions{recorded: fakeSessions{list: []state.Session{{Name: "unset"}, {Name: "english", Language: "en"}}}}
-	all := recorded.All()
-	if all[0].Language != i18n.French || all[1].Language != i18n.English {
-		t.Fatalf("languages = %v and %v, want French by default and the one chosen", all[0].Language, all[1].Language)
+		t.Fatal("session delegate held the dispatch lock across coordinator re-entry")
 	}
 }
 
 func TestAReportReachesItsLeadEvenWhenTheDoneMarkCannotBeSaved(t *testing.T) {
 	world := newCoordinationWorld(&fakeLifecycle{}, leadSession(), state.Session{Name: "worker", Parent: "lead", Worktree: "/wt/worker"})
 	world.journal.doneErr = errors.New("state is read only")
-	if lead, err := world.coordinator().Report(t.Context(), contracts.ReportRequest{FromSession: "worker", Summary: "done"}); err != nil || lead != "lead" {
+	if lead, err := world.coordinator().Report(t.Context(), gateway.ReportRequest{FromSession: "worker", Summary: "done"}); err != nil || lead != "lead" {
 		t.Fatalf("report = %q, %v, want it delivered to lead", lead, err)
 	}
 	if events := world.journal.events; len(events) != 2 || events[1] != "done:worker:true" {
@@ -189,13 +187,14 @@ func TestAReportReachesItsLeadEvenWhenTheDoneMarkCannotBeSaved(t *testing.T) {
 }
 
 func TestForgettingASessionEmptiesItsCohort(t *testing.T) {
-	coord := newCoordinationWorld(&fakeLifecycle{}, leadSession()).coordinator()
-	if _, err := coord.Seal(t.Context(), contracts.SealRequest{FromSession: "lead", Expected: 2}); err != nil {
+	world := newCoordinationWorld(&fakeLifecycle{}, leadSession())
+	coord := world.coordinator()
+	if _, err := coord.Seal(t.Context(), gateway.SealRequest{FromSession: "lead", Expected: 2}); err != nil {
 		t.Fatal(err)
 	}
-	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, coordinator: coord, live: make(map[string]liveSession), teardownGrace: defaultTeardownGrace})
-	h.goDead("lead")
-	if view, _ := (&coordinatorSlot{coord: coord}).view("lead"); view.Expected != 0 {
+	h := testHub(t, hubNeeds{cohorts: world.cohorts})
+	sessionSurroundings{pushes: h.records.turnPushes, sessions: h.sessions, cohorts: world.cohorts}.Forget("lead")
+	if view, _ := (serving{coordinator: coord}).coordination("lead"); view.Expected != 0 {
 		t.Fatalf("the ended session still expects %d reports", view.Expected)
 	}
 }

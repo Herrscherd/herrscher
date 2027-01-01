@@ -11,8 +11,7 @@ import (
 	"slices"
 	"strings"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher/core/declaration"
 )
 
@@ -34,7 +33,7 @@ type Delivery struct {
 }
 
 type deliveryPlan struct {
-	owned       contracts.OwnedPaths
+	owned       backend.OwnedPaths
 	soulPath    string
 	userSent    bool
 	sharedFound bool
@@ -72,7 +71,7 @@ func (r *Roster) Delivered(ctx context.Context, name string) ([]Delivery, error)
 	return rows, nil
 }
 
-func planOf(current Agent, decl *contracts.BackendDeclaration, sharedFound bool) (deliveryPlan, error) {
+func planOf(current Agent, decl *backend.Declaration, sharedFound bool) (deliveryPlan, error) {
 	plan := deliveryPlan{
 		owned:       decl.Owned,
 		soulPath:    soulPathOf(decl.Owned),
@@ -121,7 +120,7 @@ func (p deliveryPlan) rowOf(rel string) Delivery {
 	return row
 }
 
-func soulPathOf(owned contracts.OwnedPaths) string {
+func soulPathOf(owned backend.OwnedPaths) string {
 	for _, rel := range owned.Worktree {
 		if slices.Contains(owned.Overwritten, rel) && filepath.Ext(rel) == markdownExtension && !isUserFile(rel) {
 			return rel
@@ -139,7 +138,7 @@ func pathWithExtension(paths []string, extension string) string {
 	return ""
 }
 
-func permissionFileOf(owned contracts.OwnedPaths) string {
+func permissionFileOf(owned backend.OwnedPaths) string {
 	for _, file := range owned.Merged {
 		if filepath.Base(file.Path) == settingsFile && slices.ContainsFunc(file.Lists, isPermissionList) {
 			return file.Path
@@ -157,7 +156,7 @@ func isUserFile(rel string) bool {
 }
 
 func readersOf(rel string) []string {
-	readers := declaration.Kinds(func(decl *contracts.BackendDeclaration) bool {
+	readers := declaration.Kinds(func(decl *backend.Declaration) bool {
 		return slices.Contains(decl.Owned.Worktree, rel)
 	})
 	slices.Sort(readers)

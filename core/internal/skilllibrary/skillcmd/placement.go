@@ -1,7 +1,7 @@
 package skillcmd
 
 import (
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -174,7 +174,7 @@ func (c commands) keptText(lang i18n.Language, path string) string {
 	return c.Messages.For(lang).Text(clitext.HostSkillLibCopyKept, clitext.Printable(clitext.Params{clitext.ParamPath: path}))
 }
 
-func (c commands) sessionFrom(actor authz.Actor, input contracts.Input) (skilllibrary.SessionSkills, error) {
+func (c commands) sessionFrom(actor authz.Actor, input command.Input) (skilllibrary.SessionSkills, error) {
 	session := input.Get(paramSession)
 	if session == "" {
 		return skilllibrary.SessionSkills{}, nil

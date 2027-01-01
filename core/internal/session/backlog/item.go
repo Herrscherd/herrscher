@@ -2,8 +2,6 @@ package backlog
 
 import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/exchange"
 	"github.com/Herrscherd/herrscher/core/internal/session/parkedturns"
 	"github.com/Herrscherd/herrscher/core/internal/session/readledger"
@@ -16,11 +14,12 @@ const (
 
 // Item is one thing the session has to do: a message to answer, a pick to pass on, a compaction to run.
 type Item struct {
-	Event    contracts.Event
-	Origin   contracts.Conversation
-	Exchange exchange.Exchange
-	Read     *readledger.Entry
-	MustRun  bool
+	Event     contracts.Event
+	MessageID string
+	Origin    contracts.Conversation
+	Exchange  exchange.Exchange
+	Read      *readledger.Entry
+	MustRun   bool
 
 	interrupts uint64
 	resumed    bool
@@ -37,7 +36,7 @@ type Handoff struct {
 // HandedOver is a task another session, or the host, gives to the session.
 func HandedOver(task, turnID string, handoff Handoff) Item {
 	return Item{
-		Event:    contracts.Event{T: eventwire.EventInput, Who: authorHandoff, Text: task, TurnID: turnID, Delegated: handoff.Delegated, From: handoff.Exchange.From},
+		Event:    contracts.Event{TurnID: turnID, Body: contracts.InputEvent{Who: authorHandoff, Text: task, Delegated: handoff.Delegated, From: handoff.Exchange.From}},
 		Exchange: handoff.Exchange,
 		MustRun:  true,
 	}
@@ -51,12 +50,13 @@ type Seed struct {
 }
 
 func (s Seed) item() Item {
-	return Item{Event: contracts.Event{T: eventwire.EventInput, Who: authorSeed, Text: s.Task, TurnID: s.TurnID, From: s.From}, MustRun: true}
+	return Item{Event: contracts.Event{TurnID: s.TurnID, Body: contracts.InputEvent{Who: authorSeed, Text: s.Task, From: s.From}}, MustRun: true}
 }
 
 // Listed reports whether the item is shown among the waiting messages.
 func (i Item) Listed() bool {
-	return i.Event.T == eventwire.EventInput
+	_, isInput := i.Event.Body.(contracts.InputEvent)
+	return isInput
 }
 
 // Guaranteed reports whether nobody may withdraw or edit the item.
@@ -69,8 +69,24 @@ func (i Item) Resumed() bool {
 	return i.resumed
 }
 
+func (i Item) input() contracts.InputEvent {
+	input, isInput := i.Event.Body.(contracts.InputEvent)
+	if !isInput {
+		return contracts.InputEvent{}
+	}
+	return input
+}
+
+func (i Item) withText(text string) Item {
+	input := i.input()
+	input.Text = text
+	i.Event.Body = input
+	return i
+}
+
 func (i Item) orchestrated() bool {
-	return i.Event.Who == authorSeed || i.Event.Who == authorHandoff
+	who := i.input().Who
+	return who == authorSeed || who == authorHandoff
 }
 
 func (i Item) kept() bool {
@@ -85,13 +101,15 @@ func (i Item) released() Item {
 }
 
 func (i Item) abandoned() contracts.Event {
-	return contracts.Event{T: eventwire.EventAbandoned, Who: i.Event.Who, Text: i.Event.Text, TurnID: i.Event.TurnID}
+	input := i.input()
+	return contracts.Event{TurnID: i.Event.TurnID, Body: contracts.AbandonedEvent{Who: input.Who, Text: input.Text, MessageID: i.MessageID}}
 }
 
 func keptItem(turn *parkedturns.Turn) Item {
 	return Item{
-		Event:  turn.Event,
-		Origin: contracts.Conversation{Gateway: turn.OriginGateway, ID: turn.OriginID},
-		keptID: turn.ID,
+		Event:     turn.Event,
+		MessageID: turn.MessageID,
+		Origin:    contracts.Conversation{Gateway: turn.OriginGateway, ID: turn.OriginID},
+		keptID:    turn.ID,
 	}
 }

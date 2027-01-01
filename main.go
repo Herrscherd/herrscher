@@ -23,20 +23,24 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Herrscherd/herrscher/internal/errwriter"
-
 	"golang.org/x/term"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
+	"github.com/Herrscherd/herrscher/core/agenttools"
 	"github.com/Herrscherd/herrscher/core/backends"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/condensecmd"
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/envx"
+	"github.com/Herrscherd/herrscher/core/errortext"
 	"github.com/Herrscherd/herrscher/core/health/healthcmd"
 	"github.com/Herrscherd/herrscher/core/host"
+	"github.com/Herrscherd/herrscher/core/operatorterminal"
 	"github.com/Herrscherd/herrscher/core/startupsecret"
+	"github.com/Herrscherd/herrscher/internal/errwriter"
 	"github.com/Herrscherd/herrscher/manage"
 )
 
@@ -76,7 +80,7 @@ func runWith(layout host.RuntimeLayout) int {
 	}
 	startupsecret.CaptureAll()
 	hideGatewayKeys()
-	contracts.Default.PreferBackend(backends.Preferred())
+	plugin.Default.PreferBackend(backends.Preferred())
 
 	ctx, stop := notifyStop(context.Background())
 	defer stop()
@@ -127,7 +131,7 @@ func refuseBrokenCatalogs(messages *clitext.Messages, stderr io.Writer) bool {
 
 func refuseBrokenPlugins(messages *clitext.Messages, lang i18n.Language, stderr io.Writer) bool {
 	refused := refuseRefusedPlugins(messages, lang, stderr)
-	if err := cmp.Or(declaration.ValidateDeclarations(), declaration.ValidatePlugins(contracts.Default.Plugins()), manage.ValidateSetups(contracts.Default.Plugins())); err != nil {
+	if err := cmp.Or(declaration.ValidateDeclarations(), declaration.ValidatePlugins(plugin.Default.Plugins()), manage.ValidateSetups(plugin.Default.Plugins())); err != nil {
 		errwriter.New(stderr).Println(localizeDeclarationError(messages, lang, err))
 		return true
 	}
@@ -149,19 +153,19 @@ func localizeDeclarationError(messages *clitext.Messages, lang i18n.Language, er
 }
 
 func refuseRefusedPlugins(messages *clitext.Messages, lang i18n.Language, stderr io.Writer) bool {
-	refusals := contracts.Default.Refusals()
+	refusals := plugin.Default.Refusals()
 	for _, refusal := range refusals {
 		errwriter.New(stderr).Println(refusedPluginLine(messages, lang, refusal))
 	}
 	return len(refusals) > 0
 }
 
-func refusedPluginLine(messages *clitext.Messages, lang i18n.Language, refusal contracts.PluginRefusal) string {
+func refusedPluginLine(messages *clitext.Messages, lang i18n.Language, refusal plugin.Refusal) string {
 	reason := render(messages, lang, envPrefixReasonKey(refusal.Rule), nil)
 	return render(messages, lang, clitext.PluginEnvPrefixRefused, refusedPluginParams(refusal, reason))
 }
 
-func refusedPluginParams(refusal contracts.PluginRefusal, reason string) clitext.Params {
+func refusedPluginParams(refusal plugin.Refusal, reason string) clitext.Params {
 	return clitext.Params{
 		clitext.ParamKind:   refusal.Kind,
 		clitext.ParamPrefix: refusal.Prefix,
@@ -169,16 +173,16 @@ func refusedPluginParams(refusal contracts.PluginRefusal, reason string) clitext
 	}
 }
 
-func envPrefixReasonKey(rule contracts.EnvPrefixRule) clitext.Key {
+func envPrefixReasonKey(rule plugin.EnvPrefixRule) clitext.Key {
 	return envPrefixReasonKeys()[rule]
 }
 
-func envPrefixReasonKeys() map[contracts.EnvPrefixRule]clitext.Key {
-	return map[contracts.EnvPrefixRule]clitext.Key{
-		contracts.EnvPrefixEmpty:    clitext.PluginEnvPrefixEmpty,
-		contracts.EnvPrefixTooShort: clitext.PluginEnvPrefixTooShort,
-		contracts.EnvPrefixShape:    clitext.PluginEnvPrefixShape,
-		contracts.EnvPrefixReserved: clitext.PluginEnvPrefixReserved,
+func envPrefixReasonKeys() map[plugin.EnvPrefixRule]clitext.Key {
+	return map[plugin.EnvPrefixRule]clitext.Key{
+		plugin.EnvPrefixEmpty:    clitext.PluginEnvPrefixEmpty,
+		plugin.EnvPrefixTooShort: clitext.PluginEnvPrefixTooShort,
+		plugin.EnvPrefixShape:    clitext.PluginEnvPrefixShape,
+		plugin.EnvPrefixReserved: clitext.PluginEnvPrefixReserved,
 	}
 }
 
@@ -220,7 +224,7 @@ func runWithoutCommand(ctx context.Context, messages *clitext.Messages) error {
 	onTerminal := term.IsTerminal(int(os.Stdout.Fd()))
 	firstRun := manage.FirstRun()
 	if firstRun && onTerminal && term.IsTerminal(int(os.Stdin.Fd())) {
-		return exitCodeError(manage.SetupRun(ctx, messages, contracts.Input{}))
+		return exitCodeError(manage.SetupRun(ctx, messages, command.Input{}))
 	}
 	if firstRun {
 		fmt.Fprintln(os.Stderr, render(messages, clitext.ClientLanguage(), clitext.FirstRunHint, clitext.Params{clitext.ParamCommand: setupCommand()}))
@@ -253,7 +257,7 @@ func verbHandlers() map[string]verbHandler {
 		"session":      runSession,
 		attachVerbName: runAttach,
 		"approve":      runApprove,
-		condenseVerb: func(ctx context.Context, _ host.RuntimeLayout, messages *clitext.Messages, args []string) error {
+		condensecmd.Name: func(ctx context.Context, _ host.RuntimeLayout, messages *clitext.Messages, args []string) error {
 			return runCondense(ctx, messages, args)
 		},
 		"service": func(ctx context.Context, _ host.RuntimeLayout, messages *clitext.Messages, args []string) error {
@@ -269,9 +273,9 @@ func verbHandlers() map[string]verbHandler {
 	}
 }
 
-func runManage(command func(ctx context.Context, messages *clitext.Messages, args []string) int) verbHandler {
+func runManage(execute func(ctx context.Context, messages *clitext.Messages, args []string) int) verbHandler {
 	return func(ctx context.Context, _ host.RuntimeLayout, messages *clitext.Messages, args []string) error {
-		return exitCodeError(command(ctx, messages, args))
+		return exitCodeError(execute(ctx, messages, args))
 	}
 }
 
@@ -282,8 +286,8 @@ func runOnClient(family string) verbHandler {
 }
 
 func runWorktree(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, args []string) error {
-	if host.IsWorktreeFacade(args) {
-		return host.RunWorktree(ctx, messages, args)
+	if agenttools.IsWorktreeFacade(args) {
+		return agenttools.RunWorktree(ctx, messages, args)
 	}
 	return runRegistryVerb(ctx, layout, messages, "worktree", args)
 }
@@ -314,7 +318,7 @@ func familyUsage(lang i18n.Language, reg *cli.Registry, args []string) (bool, er
 
 func runRootTerminal(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, args []string) (bool, error) {
 	lang := clitext.ClientLanguage()
-	reg, err := host.NewTerminalRegistry(messages, rootTerminalRuns(layout, messages), lang)
+	reg, err := operatorterminal.NewRegistry(messages, rootTerminalRuns(layout, messages), lang)
 	if err != nil {
 		return true, err
 	}
@@ -337,7 +341,7 @@ func runForwarded(ctx context.Context, layout host.RuntimeLayout, messages *clit
 		return exitStatusError{code: code}
 	}
 	if derr != nil {
-		return host.LocalizeError(messages, lang, derr)
+		return errortext.Localize(messages, lang, derr)
 	}
 	if out == "" {
 		return nil
@@ -346,7 +350,7 @@ func runForwarded(ctx context.Context, layout host.RuntimeLayout, messages *clit
 }
 
 func forwardedFailureLine(messages *clitext.Messages, lang i18n.Language, derr error) string {
-	return cliErrorLine(render(messages, lang, clitext.ErrorLine, nil) + messages.CauseDetail(lang, host.LocalizeError(messages, lang, derr)))
+	return cliErrorLine(render(messages, lang, clitext.ErrorLine, nil) + messages.CauseDetail(lang, errortext.Localize(messages, lang, derr)))
 }
 
 func exitCodeError(code int) error {
@@ -403,14 +407,14 @@ func channelFlag(messages *clitext.Messages, flags *flag.FlagSet) *string {
 
 func runWhoami(ctx context.Context, messages *clitext.Messages, args []string) error {
 	lang := clitext.ClientLanguage()
-	input, err := host.ParseWhoami(messages, args)
+	input, err := operatorterminal.ParseWhoami(messages, args)
 	if err != nil {
 		return cli.Localize(messages, err, lang)
 	}
 	if len(input.Rest) > 0 {
 		return renderError(messages, lang, errUnknownArgument, clitext.WhoamiUnknownArgument, clitext.Params{clitext.ParamArg: strconv.Quote(input.Rest[0])})
 	}
-	out, err := host.WhoamiOut(ctx, messages, lang, input.JSON)
+	out, err := operatorterminal.Whoami(ctx, messages, lang, input.JSON)
 	if err != nil {
 		return err
 	}

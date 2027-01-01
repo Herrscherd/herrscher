@@ -5,52 +5,50 @@ import (
 	"strings"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher/core/connectors"
 )
 
 type listingForge struct {
-	contracts.Forge
+	forge.Forge
 
-	repos []contracts.ForgeRepo
+	repos []forge.Repo
 }
 
-func (f listingForge) Repositories(context.Context, contracts.PageRequest) (contracts.Page[contracts.ForgeRepo], error) {
-	return contracts.Page[contracts.ForgeRepo]{Items: f.repos}, nil
+func (f listingForge) Repositories(context.Context, forge.PageRequest) (forge.Page[forge.Repo], error) {
+	return forge.Page[forge.Repo]{Items: f.repos}, nil
 }
 
-func listedForgeRepo(t *testing.T, repoText string) contracts.ForgeRepo {
+func listedForgeRepo(t *testing.T, repoText string) forge.Repo {
 	t.Helper()
-	ref, err := contracts.ParseRepoRef("forge.example.test/" + repoText)
+	ref, err := forge.ParseRepoRef("forge.example.test/" + repoText)
 	if err != nil {
 		t.Fatal(err)
 	}
-	repo, err := contracts.NewForgeRepo(ref.Host(), contracts.ForgeRepoFields{Repo: ref, CloneURL: "https://forge.example.test/" + repoText + ".git", Description: repoText})
+	repo, err := forge.NewRepo(ref.Host(), forge.RepoFields{Repo: ref, CloneURL: "https://forge.example.test/" + repoText + ".git", Description: repoText})
 	if err != nil {
 		t.Fatal(err)
 	}
 	return repo
 }
 
-func connectedHubWithForge(t *testing.T, listed []contracts.ForgeRepo, folders ...string) *hub {
+func connectedHubWithForge(t *testing.T, listed []forge.Repo, folders ...string) *hub {
 	t.Helper()
 	t.Setenv("PATH", t.TempDir())
 	registerOnlyForgePlugin(t, testForgePlugin(listingForge{repos: listed}))
-	h := newTestHub(t)
-	if err := h.st.SetWorkspace(t.TempDir()); err != nil {
-		t.Fatal(err)
-	}
 	service, ok := coveringGate(t, folders...).(connectors.Service)
 	if !ok {
 		t.Fatal("the covering gate is not a connectors.Service")
 	}
-	h.forges = hostOfService(service)
+	h := newTestHub(t, func(needs *hubNeeds) { needs.forges = hostOfService(service) })
+	if err := h.st.SetWorkspace(t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
 	return h
 }
 
 func TestReposListsOnlyTheForgeRepositoriesTheConnectionCovers(t *testing.T) {
-	listed := []contracts.ForgeRepo{
+	listed := []forge.Repo{
 		listedForgeRepo(t, "herrscherd/herrscher"),
 		listedForgeRepo(t, "Herrscherd/Docs"),
 		listedForgeRepo(t, "herrscherd/secret"),
@@ -72,7 +70,7 @@ func TestReposListsOnlyTheForgeRepositoriesTheConnectionCovers(t *testing.T) {
 }
 
 func TestReposOfAConnectionWithNoFolderListsNoForgeRepository(t *testing.T) {
-	listed := []contracts.ForgeRepo{listedForgeRepo(t, "herrscherd/herrscher")}
+	listed := []forge.Repo{listedForgeRepo(t, "herrscherd/herrscher")}
 	h := connectedHubWithForge(t, listed)
 
 	repos, err := h.Repos(t.Context())

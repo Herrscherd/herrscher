@@ -6,7 +6,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/sessiongit"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -126,20 +126,20 @@ func infoPullRequest(session state.Session) contracts.SessionPullRequest {
 }
 
 // Scrollback returns the last lines of the conversation of name, or nil when nothing was said.
-func (i *Infos) Scrollback(name string) []contracts.ScrollbackLine {
+func (i *Infos) Scrollback(name string) []gateway.ScrollbackLine {
 	entries := transcripts.Last(i.needs.Log, transcripts.Path(i.needs.Journals, name), scrollbackLimit)
 	if len(entries) == 0 {
 		return nil
 	}
-	lines := make([]contracts.ScrollbackLine, 0, len(entries))
+	lines := make([]gateway.ScrollbackLine, 0, len(entries))
 	for idx := range entries {
 		lines = append(lines, scrollbackLine(entries[idx]))
 	}
 	return lines
 }
 
-func scrollbackLine(entry transcripts.Entry) contracts.ScrollbackLine {
-	line := contracts.ScrollbackLine{Role: entry.Role, Text: entry.ShownText(), TurnID: entry.TurnID}
+func scrollbackLine(entry transcripts.Entry) gateway.ScrollbackLine {
+	line := gateway.ScrollbackLine{Role: entry.Role, Text: entry.ShownText(), TurnID: entry.TurnID}
 	if entry.Kind == transcripts.KindTurnInterrupted {
 		line.Notice = &contracts.Notice{Code: contracts.CodeTurnInterrupted}
 	}

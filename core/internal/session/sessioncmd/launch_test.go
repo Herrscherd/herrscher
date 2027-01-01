@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -55,7 +56,7 @@ func renderedNotice(t *testing.T, notice contracts.Notice) string {
 	return text
 }
 
-func createdSession(t *testing.T, h *stage, st *state.State, input contracts.Input) state.Session {
+func createdSession(t *testing.T, h *stage, st *state.State, input command.Input) state.Session {
 	t.Helper()
 	if _, err := h.needs().create(localCtx(), input); err != nil {
 		t.Fatal(err)

@@ -10,6 +10,7 @@ import (
 	"github.com/zalando/go-keyring"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
@@ -74,7 +75,7 @@ func connectionTestRegistry(t *testing.T, store *state.State, catalog connection
 		relay:     leases,
 		access:    access,
 		secrets:   vaultcmd.StandardConsole(),
-		tokens:    storedTokens(),
+		tokens:    connection.StoredTokens(),
 	}
 	if err := mountConnectionFamily(reg, family); err != nil {
 		t.Fatal(err)
@@ -83,7 +84,7 @@ func connectionTestRegistry(t *testing.T, store *state.State, catalog connection
 }
 
 func runConnection(ctx context.Context, reg *cli.Registry, verb string, args map[string]string, rest ...string) error {
-	_, err := reg.Run(ctx, []string{nsConnection, verb}, contracts.Input{Args: args, Rest: rest})
+	_, err := reg.Run(ctx, []string{nsConnection, verb}, command.Input{Args: args, Rest: rest})
 	return err
 }
 
@@ -113,8 +114,7 @@ func shareTestRelay(t *testing.T) (*relay.Hub, *keyproxy.Proxy) {
 	t.Helper()
 	proxy := relayTestProxy(t)
 	grantRelayed(t, proxy, shareTestConnection)
-	leases := &relay.Hub{}
-	leases.Attach(proxy, nil)
+	leases := relay.New(proxy, nil)
 	return leases, proxy
 }
 
@@ -143,7 +143,7 @@ func isolateTokenTest(t *testing.T) tokenFixture {
 	return tokenFixture{
 		catalog:  catalog,
 		store:    connectionTestState(t),
-		tokens:   storedTokens(),
+		tokens:   connection.StoredTokens(),
 		accounts: catalog.accounts,
 	}
 }

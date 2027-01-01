@@ -8,8 +8,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -45,12 +45,12 @@ type Needs struct {
 }
 
 // Leaf returns the command that hands a session over, under the name that name gives it.
-func Leaf(name func(verb string) contracts.Name, needs Needs) contracts.LeafNode {
-	return contracts.Leaf(name(verb), contracts.EffectSend, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func Leaf(name func(verb string) command.Name, needs Needs) command.LeafNode {
+	return command.Leaf(name(verb), contracts.EffectSend, func(ctx context.Context, input command.Input) (contracts.Result, error) {
 		ctx, cancel := context.WithTimeout(ctx, needs.Limit)
 		defer cancel()
 		return cli.Data(needs.handOver(ctx, input))
-	}).Bound(needs.Limit).Reconciled(false).Sessions(contracts.SessionAll).Access(authz.SessionResource).SessionParam(paramName).
+	}).Bound(needs.Limit).Reconciled(false).Sessions(command.SessionAll).Access(authz.SessionResource).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionHandoffName, false).
 		Param(paramTo, clitext.CmdParamSessionHandoffTo, false).
 		Param(paramProject, clitext.CmdParamSessionHandoffProject, false).
@@ -62,7 +62,7 @@ func Leaf(name func(verb string) contracts.Name, needs Needs) contracts.LeafNode
 		Param(paramChannel, clitext.CmdParamSessionHandoffChannelID, false)
 }
 
-func (n Needs) handOver(ctx context.Context, input contracts.Input) (string, error) {
+func (n Needs) handOver(ctx context.Context, input command.Input) (string, error) {
 	order := orderOf(authz.PrincipalFrom(ctx).Session, input)
 	if order.Target == "" {
 		return n.pointer(order.Source), nil
@@ -74,7 +74,7 @@ func (n Needs) handOver(ctx context.Context, input contracts.Input) (string, err
 	return n.report(order, done), nil
 }
 
-func orderOf(caller string, input contracts.Input) handover.Order {
+func orderOf(caller string, input command.Input) handover.Order {
 	source := strings.TrimSpace(input.Get(paramName))
 	if source == "" {
 		source = caller

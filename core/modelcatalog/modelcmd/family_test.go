@@ -7,6 +7,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
@@ -143,7 +144,7 @@ func TestModelsListJSONNamesTheSignedOutVendors(t *testing.T) {
 }
 
 func TestASignedOutVendorIsToldHowToSignIn(t *testing.T) {
-	alone := modelcatalog.Outcome{Vendor: "alpha", SignedOut: true, Err: contracts.ErrSignedOut}
+	alone := modelcatalog.Outcome{Vendor: "alpha", SignedOut: true, Err: plugin.ErrSignedOut}
 	guided := alone
 	guided.Login = "alpha login"
 	cases := map[string]struct {

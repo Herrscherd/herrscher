@@ -1,14 +1,17 @@
 package forgeport
 
-import contracts "github.com/Herrscherd/herrscher-contracts"
+import (
+	"github.com/Herrscherd/herrscher-contracts/forge"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
+)
 
 // Declaration returns the declaration of the only forge plugin, or nil when there is none or several.
-func Declaration() *contracts.ForgeDeclaration {
-	plugin, ok := soleForge()
+func Declaration() *forge.Declaration {
+	declared, ok := soleForge()
 	if !ok {
 		return nil
 	}
-	return plugin.ForgeDeclaration
+	return declared.ForgeDeclaration
 }
 
 // IdentityKey returns the identity key of the only forge plugin declaration, or the empty string.
@@ -26,7 +29,7 @@ func DefaultHost() string {
 	if family == "" {
 		return ""
 	}
-	plugins := contracts.Default.Connectors()
+	plugins := plugin.Default.Connectors()
 	for index := range plugins {
 		connector := plugins[index].Connector
 		if connector.Family() != family {

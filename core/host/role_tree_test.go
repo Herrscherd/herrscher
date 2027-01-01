@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/access/accesscmd"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -73,7 +73,7 @@ func TestAnOperatorRunsTheRoleMapLeavesWhileAMemberAndAViewerRunNone(t *testing.
 func TestEveryRoleLeafGoesToTheRunningDaemonAndOnlyItsChangesAreWrites(t *testing.T) {
 	reg := productionRegistry(t)
 	for _, leaf := range roleLeaves() {
-		want := leafRoute{daemon: contracts.DaemonIfRunning, writes: leaf.writes}
+		want := leafRoute{daemon: command.DaemonIfRunning, writes: leaf.writes}
 		if routing := mountedRoute(t, reg, leaf.path); routing != want {
 			t.Fatalf("%v routed as %+v, want %+v", leaf.path, routing, want)
 		}
@@ -116,10 +116,10 @@ func TestUntilARoleTableExistsOnlyTheLocalOperatorRunsARoleLeaf(t *testing.T) {
 			ctx = contracts.WithPrincipal(ctx, caller.principal)
 		}
 		for _, leaf := range roleLeaves() {
-			if _, err := h.authorize(ctx, leaf.args); !errors.Is(err, accesscmd.ErrNeedsLocal) {
+			if _, err := h.door.authorize(ctx, leaf.args); !errors.Is(err, accesscmd.ErrNeedsLocal) {
 				t.Fatalf("%s running %v without a role table: err = %v, want accesscmd.ErrNeedsLocal", caller.name, leaf.path, err)
 			}
-			if _, err := h.authorize(WithLocalOperator(context.Background()), leaf.args); err != nil {
+			if _, err := h.door.authorize(WithLocalOperator(context.Background()), leaf.args); err != nil {
 				t.Fatalf("the local operator was refused %v without a role table: %v", leaf.path, err)
 			}
 		}
@@ -129,7 +129,7 @@ func TestUntilARoleTableExistsOnlyTheLocalOperatorRunsARoleLeaf(t *testing.T) {
 func TestAChatIdentityWithoutRoleIsGivenTheGenericRefusalOnARoleLeaf(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue", Person: "sam"}}, nil)
 	unroledGateway(t, st)
-	h := withRoleFamily(t, chatHub(t, st))
+	h := withRoleFamily(t, authzHub(t, st))
 	for _, leaf := range roleLeaves() {
 		_, err := h.Dispatch(contracts.WithPrincipal(context.Background(), linkedChatIdentity), leaf.args)
 		if !errors.Is(err, contracts.ErrAccessRefused) {

@@ -6,8 +6,9 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/session/home"
 )
@@ -283,6 +284,15 @@ func TestOnlyAPlaceWithAChatGatewayIsServedByChat(t *testing.T) {
 	for _, tc := range cases {
 		if got := tc.place.ServedByChat(); got != tc.want {
 			t.Errorf("%+v served by chat = %t, want %t", tc.place, got, tc.want)
+		}
+	}
+}
+
+func TestAHomeIsServedByAGatewayOnlyWhenItIsAPlaceOfAChat(t *testing.T) {
+	running := []plugin.GatewaySet{{Gateway: struct{ gateway.Gateway }{}, Admin: struct{ gateway.ChannelAdmin }{}}}
+	for kind, want := range map[string]bool{home.Category: true, home.Forum: true, home.Terminal: false} {
+		if _, served := home.ServedBy(running, home.Ref{ID: "place", Type: kind}); served != want {
+			t.Errorf("a home of type %s is served = %v, want %v", kind, served, want)
 		}
 	}
 }

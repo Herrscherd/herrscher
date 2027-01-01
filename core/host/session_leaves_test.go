@@ -3,19 +3,20 @@ package host
 import (
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/eventjournal"
 	"github.com/Herrscherd/herrscher/core/internal/session/sessioncmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/sessionstore"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
-func testLeafNames(t *testing.T) func(string) contracts.Name {
+func testLeafNames(t *testing.T) func(string) command.Name {
 	t.Helper()
-	return func(text string) contracts.Name {
+	return func(text string) command.Name {
 		var failures []error
 		name := cli.TreeName(text, &failures)
 		if len(failures) > 0 {
@@ -25,7 +26,7 @@ func testLeafNames(t *testing.T) func(string) contracts.Name {
 	}
 }
 
-func sessionLeafRegistry(t *testing.T, leaves ...contracts.Command) *cli.Registry {
+func sessionLeafRegistry(t *testing.T, leaves ...command.Command) *cli.Registry {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
 	if err := mountSessionFamily(reg, leaves...); err != nil {
@@ -34,10 +35,14 @@ func sessionLeafRegistry(t *testing.T, leaves ...contracts.Command) *cli.Registr
 	return reg
 }
 
+func watchNeedsOf(st *state.State, journal *eventjournal.Journal) sessioncmd.WatchNeeds {
+	return sessioncmd.WatchNeeds{Messages: clitext.NewMessages(), Recorded: recordedIn(st), Events: journal}
+}
+
 func mountSessionSettingsForTest(t *testing.T, reg *cli.Registry, st *state.State, living sessioncmd.LifecycleNeeds) {
 	t.Helper()
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
-	commands, err := sessionSettingsCommands(sessions, fixedLanguage(i18n.English), st, living, nil, newSessionBudget(st, sessions, transcriptLedger{store: st, folds: transcripts.NewCache(discardLogger()), partDir: t.TempDir()}, discardLogger()))
+	sessions := idleTable()
+	commands, err := sessionSettingsCommands(sessions, fixedLanguage(i18n.English), st, living, nil, newSessionBudget(st, sessions, sessionstore.Spending{Store: st, Tallies: transcripts.NewCache(discardLogger()), Journals: t.TempDir()}, discardLogger()))
 	if err != nil {
 		t.Fatal(err)
 	}

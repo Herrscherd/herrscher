@@ -3,7 +3,7 @@ package connectors
 import (
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 )
 
 func TestAPathIsExposedOnlyInsideTheFolders(t *testing.T) {
@@ -17,7 +17,7 @@ func TestAPathIsExposedOnlyInsideTheFolders(t *testing.T) {
 		"Private/a.md":      false,
 	}
 	for raw, want := range cases {
-		path, err := contracts.ParseScopedPath(raw)
+		path, err := connector.ParseScopedPath(raw)
 		if err != nil {
 			t.Fatalf("ParseScopedPath(%q): %v", raw, err)
 		}
@@ -25,7 +25,7 @@ func TestAPathIsExposedOnlyInsideTheFolders(t *testing.T) {
 			t.Errorf("Exposes(%q) = %v, %v, want %v", raw, exposed, err, want)
 		}
 	}
-	anywhere, err := contracts.ParseScopedPath("any/where")
+	anywhere, err := connector.ParseScopedPath("any/where")
 	if err != nil {
 		t.Fatal(err)
 	}

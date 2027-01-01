@@ -1,6 +1,7 @@
 package host
 
 import (
+	"cmp"
 	"context"
 	"io"
 	"log/slog"
@@ -10,13 +11,17 @@ import (
 	"strconv"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/connector"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
+	"github.com/Herrscherd/herrscher/core/agentlaunch"
+	"github.com/Herrscherd/herrscher/core/agenttools"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/daemonlock"
-	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/instance"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
@@ -24,26 +29,28 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/daemonsocket"
 	"github.com/Herrscherd/herrscher/core/internal/devicelink"
 	"github.com/Herrscherd/herrscher/core/internal/devices/devicescmd"
-	"github.com/Herrscherd/herrscher/core/internal/eventsocket"
 	"github.com/Herrscherd/herrscher/core/internal/health"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
 	"github.com/Herrscherd/herrscher/core/internal/session/home"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/internal/supervisor"
+	"github.com/Herrscherd/herrscher/core/internal/usagefeed"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
+	"github.com/Herrscherd/herrscher/core/memorylink"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 	"github.com/Herrscherd/herrscher/core/outbox"
+	"github.com/Herrscherd/herrscher/core/plugincmd"
 	"github.com/Herrscherd/herrscher/core/startupsecret"
+	"github.com/Herrscherd/herrscher/core/statedir"
 	"github.com/Herrscherd/herrscher/core/usage"
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
-// Deps is the channel the daemon drives. It is the neutral contracts.GatewaySet
+// Deps is the channel the daemon drives. It is the neutral plugin.GatewaySet
 // the registry produces, so serve carries no platform-specific imports and works
 // with any gateway plugin.
-type Deps = contracts.GatewaySet
+type Deps = plugin.GatewaySet
 
 // Options holds the parsed flags for the serve daemon.
 type Options struct {
@@ -57,11 +64,10 @@ type Options struct {
 	deviceRoutes    devicelink.Routes
 	announcer       devicescmd.Announcer
 	sshVersion      *runner.SSHVersion
-	health          *healthSource
 	usage           *usage.Reporter
 	ledger          usage.Ledger
 	keys            *keyproxy.Proxy
-	fallback        *accountFallback
+	fallback        *usagefeed.Fallback
 	workspaces      agent.Workspaces
 	gatewayKinds    []string
 	pluginWrites    config.PluginWrites
@@ -88,7 +94,7 @@ type Options struct {
 
 	// RemoteMemory is the memory that runs in a process of its own, a plugin-host child
 	// that RunHub spawns and supervises. Nil opens the memory in this process.
-	RemoteMemory *RemoteMemory
+	RemoteMemory *memorylink.Remote
 
 	MemoryInstance string
 
@@ -97,12 +103,12 @@ type Options struct {
 	// platform kinds), so the manager package never names a gateway itself.
 	DefaultGateways []string
 
-	ContributedFamilies []ContributedFamily
-	ContributedRefusals error
+	// GatewayCommands is what plugincmd.Collect read from the gateways before the root wrapped them.
+	GatewayCommands plugincmd.Collected
 
 	// Connectors are the connectors the daemon hosts. Nil hosts every connector
 	// the build registers that passes its declaration check.
-	Connectors []*contracts.Connector
+	Connectors []*connector.Connector
 
 	// ConfigPath is the config.json the daemon was started with, the one `config set` edits. Empty means the default path.
 	ConfigPath string
@@ -124,25 +130,6 @@ func StoredOperatorLanguage(statePath string) (string, error) {
 	return persisted.OperatorLang, nil
 }
 
-// OutboxRoot returns the absolute directory of the turn outboxes, next to the state
-// file at statePath, or next to the default state file when statePath is empty.
-func OutboxRoot(statePath string) (string, error) {
-	if statePath == "" {
-		statePath = DefaultStatePath()
-	}
-	return outbox.Root(statePath)
-}
-
-// DefaultStatePath returns the default path to the daemon state file.
-func DefaultStatePath() string {
-	if d := envx.Get("STATE_DIR"); d != "" {
-		return filepath.Join(d, "state.json")
-	}
-	directory, homeErr := os.UserHomeDir()
-	obs.LogCleanup(homeErr)
-	return filepath.Join(directory, ".config", "herrscher", "state.json")
-}
-
 func (options Options) operatorLanguage() i18n.Language {
 	return options.languageSource()()
 }
@@ -159,16 +146,15 @@ func claimInstance(ctx context.Context, layout runtimedir.Layout, instID string)
 	return release, nil
 }
 
-func prepareTurnOutboxes(log *slog.Logger, sessions *sessionTable, statePath string) error {
-	outboxRoot, err := OutboxRoot(statePath)
+func prepareTurnOutboxes(messages *clitext.Messages, log *slog.Logger, statePath string) (string, error) {
+	outboxRoot, err := statedir.Outboxes(statePath)
 	if err != nil {
-		return sessions.messages.CausedFailure(i18n.English, err, clitext.ServeOutbox, nil)
+		return "", messages.CausedFailure(i18n.English, err, clitext.ServeOutbox, nil)
 	}
-	sessions.outboxRoot = outboxRoot
 	if purgeErr := outbox.Purge(outboxRoot, time.Now()); purgeErr != nil {
 		log.Warn("stale turn outboxes not purged", "err", purgeErr)
 	}
-	return nil
+	return outboxRoot, nil
 }
 
 type bridgeDrainer interface {
@@ -217,34 +203,24 @@ func applyHubDefaults(store *state.State, opts Options) {
 	store.ApplyDefaults(seed, opts.Workspace, opts.Source)
 }
 
-func newHubSupervisor(ctx context.Context, self string, layout RuntimeLayout, sshVersion *runner.SSHVersion, base *slog.Logger, host *health.Health, partDir, statePath string) *supervisor.Supervisor {
-	sup := supervisor.NewSupervisor(ctx, self, layout, sshVersion)
-	sup.SetStatePath(statePath)
-	sup.SetLogger(base)
-	sup.SetMetrics(host.Metrics())
-	sup.SetAgentsRoot(filepath.Join(partDir, agentsDirName))
-	return sup
-}
-
-func hubBridgeEnv(specs []contracts.Spec, verbOf func(path []string) authz.Verb, selfToolsBytes int, selfToolsExposure string, contextDelta, stablePrefix bool) []string {
-	bridgeEnv := append(startupsecret.Gateway.EnvPairs(), startupsecret.AnnounceKey.EnvPairs()...)
-	if pair := CapabilityEnvPair(specs, verbOf); pair != "" {
+func hubBridgeEnv(specs []command.Spec, verbOf func(path []string) authz.Verb, selfToolsBytes int, selfToolsExposure string, contextDelta, stablePrefix bool) []string {
+	bridgeEnv := startupSecretEnv()
+	if pair := agentlaunch.CapabilityEnvPair(specs, verbOf); pair != "" {
 		bridgeEnv = append(bridgeEnv, pair)
 	}
 	if selfToolsBytes > 0 {
-		bridgeEnv = append(bridgeEnv, EnvSelfToolsBytes+"="+strconv.Itoa(selfToolsBytes), EnvSelfToolsExpose+"="+selfToolsExposure)
+		bridgeEnv = append(bridgeEnv, agenttools.EnvSelfToolsBytes+"="+strconv.Itoa(selfToolsBytes), agenttools.EnvSelfToolsExpose+"="+selfToolsExposure)
 	}
 	if contextDelta {
-		bridgeEnv = append(bridgeEnv, EnvContextDelta+"=1")
+		bridgeEnv = append(bridgeEnv, agentlaunch.EnvContextDelta+"=1")
 	}
 	if stablePrefix {
-		bridgeEnv = append(bridgeEnv, EnvStablePrefix+"=1")
+		bridgeEnv = append(bridgeEnv, agentlaunch.EnvStablePrefix+"=1")
 	}
 	return bridgeEnv
 }
 
 func serveHubSockets(ctx context.Context, layout runtimedir.Layout, instID string, hubCore *hub) (<-chan struct{}, error) {
-	events := eventsocket.New(hubCore.eventJournal(), time.Now)
 	eventsListener, err := daemonsocket.Listen(ctx, layout, daemonlink.EventsPath(layout, instID))
 	if err != nil {
 		return nil, err
@@ -254,12 +230,8 @@ func serveHubSockets(ctx context.Context, layout runtimedir.Layout, instID strin
 		obs.CloseRead(eventsListener)
 		return nil, err
 	}
-	hubCore.eventSocket = events
-	hubCore.sessions.notices.bind(events.Publish)
-	hubCore.sessions.notices.withOwners(hubCore.st.PersonOfSession)
-	hubCore.eventPublisher = hubCore.sessions.notices.emit
-	eventsReleased := events.Serve(ctx, eventsListener)
-	server := daemonsocket.Server{Commands: hubCore.operatorCommands(), JoinBudget: hubCore.teardownGrace, OnOverrun: hubCore.warnCommandHandlerOverrun}
+	eventsReleased := hubCore.sessions.events.Serve(ctx, eventsListener)
+	server := daemonsocket.Server{Commands: hubCore.operatorCommands(), JoinBudget: hubCore.teardownGrace, OnOverrun: hubCore.presence.WarnCommandOverrun}
 	return allReleased(eventsReleased, server.Serve(ctx, commandsListener).Released), nil
 }
 
@@ -276,14 +248,14 @@ func allReleased(released ...<-chan struct{}) <-chan struct{} {
 
 func bindSessionControl(gws []Deps, hubCore *hub) {
 	for _, g := range gws {
-		if rcv, ok := g.Gateway.(contracts.SessionControlReceiver); ok {
+		if rcv, ok := g.Gateway.(gateway.SessionControlReceiver); ok {
 			rcv.BindSessionControl(hubCore)
 		}
 	}
 }
 
 func logCompiledPlugins(log *slog.Logger) {
-	plugins := contracts.Default.Plugins()
+	plugins := plugin.Default.Plugins()
 	for idx := range plugins {
 		p := plugins[idx]
 		log.Info("plugin compiled in", "kind", p.Manifest.Kind, "category", p.Manifest.Category, keyStatus, p.Manifest.Status)
@@ -353,7 +325,7 @@ func startRemoteMemoryHost(ctx context.Context, self string, options Options, lo
 	}()
 }
 
-func firstProber(gws []Deps) contracts.Prober {
+func firstProber(gws []Deps) gateway.Prober {
 	for _, dep := range gws {
 		if dep.Prober != nil {
 			return dep.Prober
@@ -362,7 +334,7 @@ func firstProber(gws []Deps) contracts.Prober {
 	return nil
 }
 
-func firstAdmin(gws []Deps) contracts.ChannelAdmin {
+func firstAdmin(gws []Deps) gateway.ChannelAdmin {
 	for _, dep := range gws {
 		if dep.Admin != nil {
 			return dep.Admin
@@ -371,29 +343,17 @@ func firstAdmin(gws []Deps) contracts.ChannelAdmin {
 	return nil
 }
 
-func adminForHome(gws []Deps, current home.Ref, terminal contracts.ChannelAdmin) contracts.ChannelAdmin {
+func adminForHome(gws []Deps, current home.Ref, terminal gateway.ChannelAdmin) gateway.ChannelAdmin {
 	if !home.KindOf(current.Type).HasChatGateway() {
 		return terminal
 	}
-	if gateway, ok := gatewayForHome(gws, current); ok {
-		return gateway.Admin
+	if gatewaySet, ok := home.ServedBy(gws, current); ok {
+		return gatewaySet.Admin
 	}
 	return firstAdmin(gws)
 }
 
-func gatewayForHome(gws []Deps, current home.Ref) (Deps, bool) {
-	if !home.KindOf(current.Type).HasChatGateway() {
-		return Deps{}, false
-	}
-	for _, dep := range gws {
-		if dep.Admin != nil && dep.Gateway != nil {
-			return dep, true
-		}
-	}
-	return Deps{}, false
-}
-
-func firstReader(gws []Deps) contracts.ChannelReader {
+func firstReader(gws []Deps) gateway.ChannelReader {
 	for _, dep := range gws {
 		if dep.Reader != nil {
 			return dep.Reader
@@ -433,4 +393,15 @@ func sweepStateStaging(path string) error {
 	return atomicfile.WithRoot(filepath.Dir(path), func(root *os.Root) error {
 		return atomicfile.SweepIn(root, filepath.Base(path))
 	})
+}
+
+func (options Options) withModels(messages *clitext.Messages) Options {
+	statePath := cmp.Or(options.StatePath, statedir.DefaultStatePath())
+	if options.Prices == nil {
+		options.Prices = agentlaunch.PriceSourceFor(statePath)
+	}
+	if options.Models == nil {
+		options.Models = agentlaunch.ModelDiscoveryFor(messages, statePath, options.Prices)
+	}
+	return options
 }

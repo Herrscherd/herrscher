@@ -6,7 +6,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
 func TestPublishStampsTheInstantOfPublication(t *testing.T) {
@@ -14,9 +13,9 @@ func TestPublishStampsTheInstantOfPublication(t *testing.T) {
 	es := socketFromBase()
 	defer es.Close()
 	es.now = func() time.Time { return published }
-	es.Publish("a", contracts.Event{T: eventwire.EventHuman, Text: "q"})
+	es.Publish("a", contracts.Event{Body: contracts.HumanEvent{Text: "q"}})
 	got := es.journal.CatchUp(protocol.EventCursor{Session: "a", Since: new(uint64(journalBase))}, es.journal.Current())
-	if len(got) == 0 || got[0].T != eventwire.EventHuman || got[0].AtMillis != published.UnixMilli() {
+	if len(got) == 0 || got[0].Body.Type() != contracts.EventHuman || got[0].AtMillis != published.UnixMilli() {
 		t.Fatalf("journaled event = %+v, want At %d", got, published.UnixMilli())
 	}
 }
@@ -26,10 +25,10 @@ func TestReplayKeepsTheInstantOfPublication(t *testing.T) {
 	es := socketFromBase()
 	defer es.Close()
 	es.now = func() time.Time { return published }
-	es.Publish("a", contracts.Event{T: eventwire.EventHuman, Text: "q"})
+	es.Publish("a", contracts.Event{Body: contracts.HumanEvent{Text: "q"}})
 	es.now = func() time.Time { return published.Add(time.Hour) }
 	got := es.journal.CatchUp(protocol.EventCursor{Session: "a", Since: new(uint64(journalBase))}, es.journal.Current())
-	if len(got) == 0 || got[0].T != eventwire.EventHuman || got[0].AtMillis != published.UnixMilli() {
+	if len(got) == 0 || got[0].Body.Type() != contracts.EventHuman || got[0].AtMillis != published.UnixMilli() {
 		t.Fatalf("replay = %+v, want At %d", got, published.UnixMilli())
 	}
 }

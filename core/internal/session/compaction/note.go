@@ -48,7 +48,7 @@ func (n stageNotes) noteOf(stage string) string {
 
 func failureClass(err error) string {
 	if reason, known := knownReason(err); known {
-		return failureNotePrefix + reason
+		return failureNotePrefix + string(reason)
 	}
 	return unknownFailureNote
 }

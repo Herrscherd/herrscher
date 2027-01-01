@@ -6,7 +6,8 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/vault/vaultcmd"
@@ -43,8 +44,8 @@ func TestOnlyTheOwnerRunsEveryVaultLeaf(t *testing.T) {
 
 func TestTheOperatorIsToldTheOwnerRoleForAVaultLeaf(t *testing.T) {
 	h := vaultHubFor(t)
-	_, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:2"), vaultLeaves()[0].args)
-	refusal, typed := errors.AsType[*accessDeniedError](err)
+	_, err := h.door.authorize(contracts.WithPrincipal(context.Background(), "chat:2"), vaultLeaves()[0].args)
+	refusal, typed := errors.AsType[*admission.DeniedError](err)
 	if !typed || refusal.Refusal.Needed != authz.RoleOwner {
 		t.Fatalf("the operator running vault set: refusal = %v, want the owner role named", err)
 	}
@@ -73,7 +74,7 @@ func TestNeitherASessionNorAStewardRunsAVaultLeafOrPutsItToTheOperator(t *testin
 func TestEveryVaultLeafRunsWhereItIsCalledAndOnlyItsChangesAreWrites(t *testing.T) {
 	reg := productionRegistry(t)
 	for _, leaf := range vaultLeaves() {
-		want := leafRoute{daemon: contracts.DaemonNone, writes: leaf.writes}
+		want := leafRoute{daemon: command.DaemonNone, writes: leaf.writes}
 		if routing := mountedRoute(t, reg, leaf.path); routing != want {
 			t.Fatalf("%v routed as %+v, want %+v", leaf.path, routing, want)
 		}

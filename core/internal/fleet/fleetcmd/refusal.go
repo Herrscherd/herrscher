@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -37,7 +38,7 @@ func refusedField(field, value string, cause error) error {
 	return refusedWith(cause, contracts.CodeInvalidValue, contracts.Text("Field", field), contracts.Text("Value", value))
 }
 
-func refusedInput(err error, input contracts.Input) error {
+func refusedInput(err error, input command.Input) error {
 	if _, ok := errors.AsType[*fleet.TargetMissingError](err); ok {
 		return refusedWith(err, contracts.CodeSettingMissing, contracts.Text("Settings", paramSSH))
 	}

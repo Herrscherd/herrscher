@@ -2,28 +2,29 @@ package host
 
 import (
 	"errors"
-	"io"
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/framestest"
 )
 
 func TestSessionFailureNoticeCarriesTheCodeAndTheCause(t *testing.T) {
-	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, lang: i18n.English})
+	h := testHub(t, hubNeeds{languages: spokenLanguages{fallback: fixedLanguageSource(i18n.English)}})
 	var published []contracts.Event
-	h.eventPublisher = func(_ string, event contracts.Event) {
+	h.sessions.notices = noticesHeardBy(func(_ string, event contracts.Event) {
 		published = append(published, event)
-	}
-	h.reportSessionFailure(supervisor.Session{Name: "revue"}, supervisor.StagePrepare, errors.New("boom"))
-	if len(published) != 1 || published[0].Notice == nil {
+	})
+	failuresOf(h).report(supervisor.Session{Name: "revue"}, supervisor.StagePrepare, errors.New("boom"))
+	if len(published) != 1 || eventview.Of(published[0]).Notice == nil {
 		t.Fatalf("published = %+v, want one notice", published)
 	}
-	notice := *published[0].Notice
+	notice := *eventview.Of(published[0]).Notice
 	if notice.Code != contracts.CodeSessionPrepareFailed {
 		t.Fatalf("code = %v, want the prepare failure", notice.Code.Key())
 	}
@@ -33,14 +34,13 @@ func TestSessionFailureNoticeCarriesTheCodeAndTheCause(t *testing.T) {
 	}
 }
 
-func TestSessionFailureWithoutAnEventSinkIsLogged(t *testing.T) {
-	logged := warntest.CaptureDefaultLog(t)
+func TestASessionFailureBeforeTheSocketsOpenIsKeptByTheJournal(t *testing.T) {
+	h := testHub(t, hubNeeds{languages: spokenLanguages{fallback: fixedLanguageSource(i18n.English)}})
+	failuresOf(h).report(supervisor.Session{Name: "revue"}, supervisor.StageLaunch, errors.New("boom"))
 
-	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, lang: i18n.English})
-	h.reportSessionFailure(supervisor.Session{Name: "revue"}, supervisor.StageLaunch, errors.New("boom"))
-	awaitLogged(t, logged, "session failure not published")
-
-	if !strings.Contains(logged.String(), "revue") {
-		t.Fatalf("a failure with no sink must be logged, got %q", logged.String())
+	journal := h.sessions.journal
+	kept := journal.CatchUp(protocol.EventCursor{Session: "revue"}, journal.Current())
+	if len(kept) == 0 || eventview.Of(kept[0].Event).Notice == nil || eventview.Of(kept[0].Event).Notice.Code != contracts.CodeSessionLaunchFailed {
+		t.Fatalf("kept %v, want the failure of the session", framestest.Texts(kept))
 	}
 }

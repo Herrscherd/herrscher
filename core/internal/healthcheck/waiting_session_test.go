@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/health"
 )
 
@@ -37,7 +37,7 @@ func TestWaitingSessionIsAskedOnlyWhenTheProbeRefusesTheAccount(t *testing.T) {
 }
 
 func TestTheNativeAccountIsTheDefaultOnlyWhenNoProfileIs(t *testing.T) {
-	registerOnly(t, contracts.Plugin{Manifest: contracts.Manifest{Kind: "cedar", Category: contracts.CategoryBackend}})
+	registerOnly(t, plugin.Plugin{Manifest: contracts.Manifest{Kind: "cedar", Category: contracts.CategoryBackend}})
 	cases := []struct {
 		name     string
 		profiles []Account

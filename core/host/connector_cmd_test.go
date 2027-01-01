@@ -15,11 +15,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/session/live"
-	"github.com/Herrscherd/herrscher/core/internal/session/sessioncmd"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/connector"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
@@ -28,11 +29,16 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/connection/hosted"
 	"github.com/Herrscherd/herrscher/core/internal/daemonsocket"
 	"github.com/Herrscherd/herrscher/core/internal/eventjournal"
 	"github.com/Herrscherd/herrscher/core/internal/eventsocket"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
+	"github.com/Herrscherd/herrscher/core/internal/session/live"
+	"github.com/Herrscherd/herrscher/core/internal/session/sessioncmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/connectionview"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 )
 
 type connRig struct {
@@ -47,6 +53,8 @@ type connRig struct {
 	eventSockets *eventsocket.Socket
 	gateway      *operatorGateway
 	partDir      string
+	line         operatorLine
+	families     *hosted.Families
 }
 
 func newConnRig(t *testing.T, entry connectors.Instance) connRig {
@@ -62,22 +70,22 @@ func newConnRigClassed(t *testing.T, entry connectors.Instance, policy config.Pl
 	return rig
 }
 
-func newConnectorRig(t *testing.T, connector *contracts.Connector, entry connectors.Instance) connRig {
+func newConnectorRig(t *testing.T, conn *connector.Connector, entry connectors.Instance) connRig {
 	t.Helper()
-	return newConnectorRigOwnedBy(t, connector, entry, authz.LocalPersonID)
+	return newConnectorRigOwnedBy(t, conn, entry, authz.LocalPersonID)
 }
 
-func newConnectorRigOwnedBy(t *testing.T, connector *contracts.Connector, entry connectors.Instance, person string) connRig {
+func newConnectorRigOwnedBy(t *testing.T, conn *connector.Connector, entry connectors.Instance, person string) connRig {
 	t.Helper()
-	return newConnectorRigClassed(t, connector, entry, person, config.PluginWritesAllow)
+	return newConnectorRigClassed(t, conn, entry, person, config.PluginWritesAllow)
 }
 
-func newConnectorRigClassed(t *testing.T, connector *contracts.Connector, entry connectors.Instance, person string, policy config.PluginWrites) connRig {
+func newConnectorRigClassed(t *testing.T, conn *connector.Connector, entry connectors.Instance, person string, policy config.PluginWrites) connRig {
 	t.Helper()
-	return newConnectorRigServed(t, connector, entry, person, policy, func(service connectors.Service) connectors.Service { return service })
+	return newConnectorRigServed(t, conn, entry, person, policy, func(service connectors.Service) connectors.Service { return service })
 }
 
-func newConnectorRigServed(t *testing.T, connector *contracts.Connector, entry connectors.Instance, person string, policy config.PluginWrites, serve func(connectors.Service) connectors.Service) connRig {
+func newConnectorRigServed(t *testing.T, conn *connector.Connector, entry connectors.Instance, person string, policy config.PluginWrites, serve func(connectors.Service) connectors.Service) connRig {
 	t.Helper()
 	partDir := t.TempDir()
 	st, err := state.LoadState(filepath.Join(partDir, "state.json"))
@@ -93,21 +101,20 @@ func newConnectorRigServed(t *testing.T, connector *contracts.Connector, entry c
 	if err = st.AddSessionInSlot(state.Session{Name: "s1", Agent: "agent-a", Worktree: worktree, Person: person}, nil); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
-	catalog := connectors.Open(partDir, connector.Family())
+	catalog := connectors.Open(partDir, conn.Family())
 	if err = catalog.Add(t.Context(), entry, nil, ""); err != nil {
 		t.Fatalf("Add: %v", err)
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessionTab := idleTable()
 	approvalTab := testApprovals(t, servedTo(sessionTab), ruledIn(ruleBookOf(st)))
 	if err = mountApproveFamily(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, approvalTab, consentOver(st, approvalTab), sessionTab, accessOver(t, st, sessionTab), nil); err != nil {
 		t.Fatalf("mountApproveFamily: %v", err)
 	}
-	notices := &noticeSlot{}
-	hosted := newConnectorHost(clitext.NewMessages(), testLanguage(), st, notices, []connectors.Service{serve(connectorService(partDir, st, connector).WithPeerFamilies([]*contracts.Connector{connector}))})
-	hosted.register(reg)
+	line := daemonLine{sessions: sessionTab, languages: spokenLanguages{fallback: fixedLanguageSource(i18n.English), store: st}}
+	carried := connectorWiring{messages: clitext.NewMessages(), lang: testLanguage(), store: st, line: line}.mount(reg, []connectors.Service{serve(connectionview.Service(partDir, st, conn).WithPeerFamilies([]*connector.Connector{conn}))})
 	journal := eventjournal.New(time.Now())
-	watch := sessioncmd.Watch(testSessionLeafNames(), watchNeeds(clitext.NewMessages(), st, journal))
+	watch := sessioncmd.Watch(testSessionLeafNames(), watchNeedsOf(st, journal))
 	if err = mountSessionFamily(reg, watch); err != nil {
 		t.Fatal(err)
 	}
@@ -118,11 +125,10 @@ func newConnectorRigServed(t *testing.T, connector *contracts.Connector, entry c
 		events.publish(session, event)
 		eventSockets.Publish(session, event)
 	}
-	gateway := &operatorGateway{}
-	sessionTab.register(startedSessionDriver(t, "s1", []contracts.GatewaySet{{Gateway: contracts.Degrade(gateway)}}))
-	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, asked: desk, partDir: partDir, writes: policy, live: make(map[string]liveSession), eventPublisher: journaled, sessions: sessionTab, connectors: hosted, selfRestarts: newSelfRestarts(st)})
-	notices.bind(h.announce)
-	notices.bindOperator(h.operatorChannel())
+	chatGateway := &operatorGateway{}
+	sessionTab.register(startedSessionDriver(t, "s1", []plugin.GatewaySet{{Gateway: gateway.Degrade(chatGateway)}}))
+	sessionTab.notices = noticesHeardBy(journaled)
+	h := testHub(t, hubNeeds{store: st, reg: reg, asked: desk, partDir: partDir, writes: policy, sessions: sessionTab, connectors: carried.commands, selfRestarts: newSelfRestarts(st)})
 	socket := testSocketPath(t, "s1.sock")
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
@@ -131,7 +137,7 @@ func newConnectorRigServed(t *testing.T, connector *contracts.Connector, entry c
 		t.Fatal(err)
 	}
 	server := &daemonsocket.Server{
-		Commands:   asSession{disp: h, session: "s1", lang: h.sessionLanguageSource("s1"), messages: clitext.NewMessages()},
+		Commands:   asSession{disp: h, session: "s1", lang: h.languages.session("s1"), messages: clitext.NewMessages()},
 		JoinBudget: commandGuard,
 		OnOverrun:  func(budget time.Duration) { t.Errorf("command handler overran its join budget of %v", budget) },
 	}
@@ -142,8 +148,10 @@ func newConnectorRigServed(t *testing.T, connector *contracts.Connector, entry c
 		worktree:      worktree,
 		hub:           h,
 		eventSockets:  eventSockets,
-		gateway:       gateway,
+		gateway:       chatGateway,
 		partDir:       partDir,
+		line:          line,
+		families:      carried.families,
 		stopServing:   cancel,
 		served:        served,
 	}
@@ -266,7 +274,7 @@ func (g *plainGateway) Menu(context.Context, contracts.Conversation, contracts.M
 func (g *plainGateway) EmitTo(_ contracts.Conversation, event contracts.Event) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	g.emitted = append(g.emitted, event.Text)
+	g.emitted = append(g.emitted, eventview.Of(event).Text)
 	g.signalLocked()
 }
 
@@ -345,7 +353,7 @@ func TestAMemberWhoNamesNoInstanceIsToldWhyTheVerbFails(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := authz.WithPrincipal(t.Context(), authz.Principal{ID: device})
-	_, err := rig.hub.connectors.families["alpha"].run(ctx, "read", contracts.Input{})
+	_, err := openConnectorFamily(t, testLanguage(), rig.store, rig.partDir, rig.line, rig.fake.Connector()).run(ctx, "read", command.Input{})
 	if err == nil || !strings.Contains(err.Error(), "name an instance") {
 		t.Fatalf("alpha read without an instance name = %v, want the instance reason", err)
 	}
@@ -518,8 +526,8 @@ func TestASessionRefusesARoleTableThatGrantsItAHumanOrUnknownRole(t *testing.T) 
 			if _, err := rig.store.SetRole(session.ID, role, ""); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := connectorCallerOf(rig.store, session); !errors.Is(err, authz.ErrUnknownRole) {
-				t.Fatalf("connectorCallerOf with session granted %q: err = %v, want ErrUnknownRole", role, err)
+			if _, err := (connectionview.ConnectorCallers{Store: rig.store}).Caller(session); !errors.Is(err, authz.ErrUnknownRole) {
+				t.Fatalf("Caller with session granted %q: err = %v, want ErrUnknownRole", role, err)
 			}
 		})
 	}
@@ -577,7 +585,7 @@ func TestASessionNeverReadsTheUsageNorPrunesTheJournal(t *testing.T) {
 	}
 }
 
-func operatorUsageRig(t *testing.T) (*connectorFamily, connectors.Catalog) {
+func operatorUsageRig(t *testing.T) (commandedConnector, connectors.Catalog) {
 	t.Helper()
 	partDir := t.TempDir()
 	st, err := state.LoadState(filepath.Join(partDir, "state.json"))
@@ -601,7 +609,7 @@ func operatorUsageRig(t *testing.T) (*connectorFamily, connectors.Catalog) {
 			t.Fatal(appendErr)
 		}
 	}
-	return openConnectorFamily(t, testLanguage(), st, partDir, &noticeSlot{}, connectorstest.New(t, "alpha").Connector()), catalog
+	return openConnectorFamily(t, testLanguage(), st, partDir, offlineLine{}, connectorstest.New(t, "alpha").Connector()), catalog
 }
 
 func resultText(t *testing.T, res contracts.Result, err error) string {
@@ -618,7 +626,7 @@ func resultText(t *testing.T, res contracts.Result, err error) string {
 
 func TestTheOperatorSeesTheJournalUsage(t *testing.T) {
 	family, _ := operatorUsageRig(t)
-	res, err := family.run(WithLocalOperator(t.Context()), "usage", contracts.Input{})
+	res, err := family.run(WithLocalOperator(t.Context()), "usage", command.Input{})
 	out := resultText(t, res, err)
 	for _, want := range []string{"worker  lead", "unknown", "tree lead:", "in all:"} {
 		if !strings.Contains(out, want) {
@@ -630,10 +638,10 @@ func TestTheOperatorSeesTheJournalUsage(t *testing.T) {
 func TestTheOperatorPrunesTheSessionsGone(t *testing.T) {
 	family, catalog := operatorUsageRig(t)
 	ctx := WithLocalOperator(t.Context())
-	if _, err := family.run(ctx, "prune", contracts.Input{Args: make(map[string]string)}); err == nil || !strings.Contains(err.Error(), "name what to prune") {
+	if _, err := family.run(ctx, "prune", command.Input{Args: make(map[string]string)}); err == nil || !strings.Contains(err.Error(), "name what to prune") {
 		t.Fatalf("a prune naming nothing: err = %v", err)
 	}
-	res, err := family.run(ctx, "prune", contracts.Input{Args: map[string]string{"gone": "true"}})
+	res, err := family.run(ctx, "prune", command.Input{Args: map[string]string{"gone": "true"}})
 	out := resultText(t, res, err)
 	if !strings.Contains(out, "1 journal file removed") {
 		t.Fatalf("prune = %q", out)
@@ -674,13 +682,13 @@ func TestASessionReusingANameSeesNothingOfThePreviousHolder(t *testing.T) {
 
 func TestNoVerbPrintsTheSecretOfAKeyedInstance(t *testing.T) {
 	rig := newConnRig(t, connectors.Instance{Name: "other", Kind: connectorstest.KindLinked})
-	secret, err := contracts.NewConnectorSecret("ya29.leak")
+	secret, err := connector.NewSecret("ya29.leak")
 	if err != nil {
 		t.Fatal(err)
 	}
-	service := connectorService(rig.partDir, rig.store, rig.fake.Connector())
+	service := connectionview.Service(rig.partDir, rig.store, rig.fake.Connector())
 	keyed := connectors.Instance{Name: "bravo", Kind: connectorstest.KindKeyed, Default: connectors.AccessRead, Settings: map[string]string{"region": "eu-leak"}}
-	if err := service.Add(t.Context(), keyed, map[string]contracts.ConnectorSecret{"secret": secret}); err != nil {
+	if err := service.Add(t.Context(), keyed, map[string]connector.Secret{"secret": secret}); err != nil {
 		t.Fatal(err)
 	}
 	rig.fake.Put(t, "bravo", "a.md", "x")
@@ -718,7 +726,7 @@ func TestAListingCutShortSaysSoAndItsJSONStaysTheEntries(t *testing.T) {
 	}
 }
 
-func startedSessionDriver(t *testing.T, name string, gateways []contracts.GatewaySet) *live.Session {
+func startedSessionDriver(t *testing.T, name string, gateways []plugin.GatewaySet) *live.Session {
 	t.Helper()
 	driver := testDriver(driverNeeds{name: name, following: followedBy(gateways...)})
 	driver.Delivery.Start(t.Context())

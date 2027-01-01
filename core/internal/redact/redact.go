@@ -8,7 +8,7 @@ import (
 	"strings"
 	"sync"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
 const maxOutputRunes = 4096
@@ -72,7 +72,7 @@ const gluedMinPrefixLen = 4
 
 func shapePrefixes() []string {
 	prefixes := []string{"xoxb-", "xoxp-", "sk-", "AKIA", "glpat-"}
-	for _, shape := range contracts.Default.SecretShapes() {
+	for _, shape := range plugin.Default.SecretShapes() {
 		if shape.Prefix != "" && !slices.Contains(prefixes, shape.Prefix) {
 			prefixes = append(prefixes, shape.Prefix)
 		}

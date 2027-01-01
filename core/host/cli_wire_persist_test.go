@@ -9,8 +9,7 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -86,30 +85,28 @@ func requireTheStopAwaitsTheWriteOf(t *testing.T, wired func(world wiredWrites) 
 	gate := newGatedStateWriter()
 	t.Cleanup(gate.open)
 	st := state.NewStateWith(filepath.Join(t.TempDir(), "state.json"), gate.write)
-	sup := supervisor.NewSupervisor(t.Context(), filepath.Join(t.TempDir(), "no-such-bridge"), layout, nil)
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	sup := supervisor.New(t.Context(), supervisor.Needs{Bin: filepath.Join(t.TempDir(), "no-such-bridge"), Layout: layout})
+	sessions := idleTable()
 	warnings := &warntest.Buffer{}
 	call := wired(wiredWrites{store: st, supervisor: sup, sessions: sessions, layout: layout})
-	h := newHub(st, sup, nil, t.TempDir(), nil, nil, testApprovals(t), sessions, config.PluginWritesAllow, withWarnings(warnings))
-	h.runtime = layout
-	h.teardownGrace = grace
+	h := newHub(hubNeeds{store: st, bridges: sup, partDir: t.TempDir(), approvals: testApprovals(t), sessions: sessions, writes: config.PluginWritesAllow, warnings: warnings, teardownGrace: grace, runtime: layout})
 
 	gate.armed.Store(true)
 	done := make(chan struct{})
 	var runErr error
 	go func() {
 		defer close(done)
-		_, runErr = call.command.Run(t.Context(), contracts.Input{Args: call.args})
+		_, runErr = call.command.Run(t.Context(), command.Input{Args: call.args})
 	}()
 
 	awaitSignal(t, gate.entered, "the command entered the state writer", func() bool {
-		return h.persists.Pending() > 0
+		return h.sessions.persists.Pending() > 0
 	})
 	release := time.AfterFunc(300*time.Millisecond, gate.open)
 	t.Cleanup(func() { release.Stop() })
 
 	started := time.Now()
-	h.stopLive()
+	h.presence.StopLive()
 	elapsed := time.Since(started)
 
 	if elapsed < 200*time.Millisecond {

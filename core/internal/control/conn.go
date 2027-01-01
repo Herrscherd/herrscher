@@ -38,7 +38,7 @@ func (c *Conn) Write(event contracts.Event) error {
 	return WriteEvent(c.c, event)
 }
 
-// Emit satisfies contracts.EventSink so the bridge can hand a Conn directly to
+// Emit satisfies gateway.EventSink so the bridge can hand a Conn directly to
 // its turn loop as the event sink. A write error is logged at debug level only:
 // emission is best-effort and the hub's read side detects a dead conn
 // independently.
@@ -53,6 +53,12 @@ func (c *Conn) Emit(e contracts.Event) {
 // malformed-line / read error) is returned otherwise.
 func (c *Conn) Scan(fn func(contracts.Event) error) error {
 	return ScanEvents(c.c, fn)
+}
+
+// ScanReporting is Scan that also hands refused each line the contracts refuse, so the reader can still
+// answer the peer that wrote it.
+func (c *Conn) ScanReporting(fn func(contracts.Event) error, refused func(line []byte)) error {
+	return scanEvents(c.c, fn, refused)
 }
 
 // Close closes the underlying connection.

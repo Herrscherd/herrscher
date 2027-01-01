@@ -1,152 +1,58 @@
 package host
 
 import (
-	"slices"
-	"sync"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/localreview"
-	"github.com/Herrscherd/herrscher/core/internal/turnsummary"
+	"github.com/Herrscherd/herrscher/core/internal/session/openshells"
+	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-type openShell struct {
-	id      string
-	command string
+type shellWatch struct {
+	store *state.State
+	open  openshells.Shells
 }
 
-type openShells struct {
-	mu       sync.Mutex
-	sessions map[string][]openShell
-	checks   map[string]*turnsummary.CheckRuns
+func newShellWatch(store *state.State) *shellWatch {
+	watch := &shellWatch{store: store}
+	if store != nil {
+		store.OnSessionRenamed(watch.open.Rename)
+		store.OnSessionRemoved(watch.open.Forget)
+	}
+	return watch
 }
 
-func (o *openShells) observe(session string, event contracts.Event) {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	if endsTurn(event) {
-		delete(o.sessions, session)
-		if runs, ok := o.checks[session]; ok {
-			runs.EndTurn()
-		}
-		return
-	}
-	if event.ToolCall == nil {
-		return
-	}
-	o.checkRuns(session).Observe(*event.ToolCall)
-	if event.ToolCall.State == contracts.ToolCallStarted {
-		if event.ToolCall.Command != "" {
-			o.start(session, openShell{id: event.ToolCall.ID, command: event.ToolCall.Command})
-		}
-		return
-	}
-	running, open := o.sessions[session]
-	if !open {
-		return
-	}
-	o.sessions[session] = slices.DeleteFunc(running, func(shell openShell) bool { return shell.id == event.ToolCall.ID })
-}
-
-func (o *openShells) start(session string, shell openShell) {
-	if o.sessions == nil {
-		o.sessions = make(map[string][]openShell)
-	}
-	o.sessions[session] = append(o.sessions[session], shell)
-}
-
-func (o *openShells) checkRuns(session string) *turnsummary.CheckRuns {
-	if o.checks == nil {
-		o.checks = make(map[string]*turnsummary.CheckRuns)
-	}
-	runs, ok := o.checks[session]
-	if !ok {
-		runs = &turnsummary.CheckRuns{}
-		o.checks[session] = runs
-	}
-	return runs
-}
-
-func (o *openShells) check(session string) (turnsummary.Check, bool) {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	runs, ok := o.checks[session]
-	if !ok {
-		return turnsummary.Check{}, false
-	}
-	return runs.Current()
-}
-
-func (o *openShells) forget(session string) {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	delete(o.sessions, session)
-	delete(o.checks, session)
-}
-
-func (o *openShells) rename(oldName, newName string) {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	if running, ok := o.sessions[oldName]; ok {
-		delete(o.sessions, oldName)
-		o.sessions[newName] = running
-	}
-	if runs, ok := o.checks[oldName]; ok {
-		delete(o.checks, oldName)
-		o.checks[newName] = runs
-	}
-}
-
-func (o *openShells) take(session string) string {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	running := o.sessions[session]
-	delete(o.sessions, session)
-	delete(o.checks, session)
-	if len(running) == 0 {
-		return ""
-	}
-	return running[len(running)-1].command
-}
-
-func endsTurn(event contracts.Event) bool {
-	return event.T == eventwire.EventReply && event.Done
-}
-
-func movesShells(event contracts.Event) bool {
-	return event.ToolCall != nil || endsTurn(event)
-}
-
-func (h *hub) shellTap(session, incarnation string) func(contracts.Event) {
-	publish := eventTap(h.eventPublisher, session)
-	if publish == nil {
-		return nil
-	}
+func (w *shellWatch) tap(incarnation string, publish func(contracts.Event)) func(contracts.Event) {
 	return func(event contracts.Event) {
-		if movesShells(event) {
-			h.followShells(incarnation, event)
+		if openshells.Follows(event) {
+			w.follow(incarnation, event)
 		}
 		publish(event)
 	}
 }
 
-func (h *hub) followShells(incarnation string, event contracts.Event) {
+func (w *shellWatch) follow(incarnation string, event contracts.Event) {
 	var name string
-	present := h.st.WhileSessionPresent(incarnation, func(current string) {
+	present := w.store.WhileSessionPresent(incarnation, func(current string) {
 		name = current
-		h.shells.observe(current, event)
+		w.open.Observe(current, event)
 	})
 	if present {
-		h.syncCheck(name)
+		w.syncCheck(name)
 	}
 }
 
-func (h *hub) syncCheck(session string) {
-	check, ok := h.shells.check(session)
+func (w *shellWatch) syncCheck(session string) {
+	check, ok := w.open.Check(session)
 	if !ok {
-		h.st.ClearCheckRun(session)
+		w.store.ClearCheckRun(session)
 		return
 	}
-	h.st.SetCheckRun(session, localreview.Check{Command: check.Command, State: string(check.State)})
+	w.store.SetCheckRun(session, localreview.Check{Command: check.Command, State: string(check.State)})
+}
+
+func (w *shellWatch) interrupted(session string) string {
+	command := w.open.Take(session)
+	w.store.ClearCheckRun(session)
+	return command
 }

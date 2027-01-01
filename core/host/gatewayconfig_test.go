@@ -7,19 +7,20 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/envx"
+	"github.com/Herrscherd/herrscher/core/gateways"
 )
 
-func gatewayDeclaring(env ...string) contracts.Plugin {
+func gatewayDeclaring(env ...string) plugin.Plugin {
 	var cfg []contracts.Setting
 	for _, e := range env {
 		cfg = append(cfg, contracts.Setting{Key: strings.ToLower(e), Env: e, Required: true})
 	}
-	return contracts.Plugin{
+	return plugin.Plugin{
 		Manifest: contracts.Manifest{Kind: "chat", Category: contracts.CategoryGateway, Config: cfg},
-		Gateway: func(context.Context, contracts.PluginConfig) (contracts.GatewaySet, error) {
-			return contracts.GatewaySet{Gateway: fakeGateway{}}, nil
+		Gateway: func(context.Context, contracts.PluginConfig) (plugin.GatewaySet, error) {
+			return plugin.GatewaySet{Gateway: fakeGateway{}}, nil
 		},
 	}
 }
@@ -37,7 +38,7 @@ func TestADeclaredGatewayKeyLeavesNothingInTheEnvironmentABridgeInherits(t *test
 	const key = "TEST_SCRUBBED_TOKEN"
 	t.Setenv(key, "s3cret")
 
-	CaptureGatewayConfig([]contracts.Plugin{gatewayDeclaring(key)})
+	CaptureGatewayConfig([]plugin.Plugin{gatewayDeclaring(key)})
 
 	if envHas(key) {
 		t.Fatal("the key is still in os.Environ(), which is exactly what the supervisor hands every bridge child")
@@ -51,7 +52,7 @@ func TestAKeyNoManifestDeclaresSurvivesTheCapture(t *testing.T) {
 	t.Setenv("TEST_UNDECLARED_TOKEN", "s3cret")
 	t.Setenv("ARBOR_API_KEY", "operator-key")
 
-	CaptureGatewayConfig([]contracts.Plugin{gatewayDeclaring("TEST_UNDECLARED_TOKEN")})
+	CaptureGatewayConfig([]plugin.Plugin{gatewayDeclaring("TEST_UNDECLARED_TOKEN")})
 
 	if !envHas("ARBOR_API_KEY") {
 		t.Fatal("the capture took a key no gateway manifest declares")
@@ -61,7 +62,7 @@ func TestAKeyNoManifestDeclaresSurvivesTheCapture(t *testing.T) {
 func TestARealEnvironmentValueSurvivesAnEnvFileThatDisagrees(t *testing.T) {
 	const key = "TEST_PRECEDENCE_TOKEN"
 	t.Setenv(key, "from-the-environment")
-	plugins := []contracts.Plugin{gatewayDeclaring(key)}
+	plugins := []plugin.Plugin{gatewayDeclaring(key)}
 
 	CaptureGatewayConfig(plugins)
 	t.Setenv(key, "from-the-file")
@@ -77,7 +78,7 @@ func TestARealEnvironmentValueSurvivesAnEnvFileThatDisagrees(t *testing.T) {
 
 func TestAValueTheEnvFileBringsAfterAnEmptyCaptureIsStillTaken(t *testing.T) {
 	const key = "TEST_LATE_ARRIVAL_TOKEN"
-	plugins := []contracts.Plugin{gatewayDeclaring(key)}
+	plugins := []plugin.Plugin{gatewayDeclaring(key)}
 
 	CaptureGatewayConfig(plugins)
 	t.Setenv(key, "from-the-file")
@@ -93,7 +94,7 @@ func TestAValueTheEnvFileBringsAfterAnEmptyCaptureIsStillTaken(t *testing.T) {
 
 func TestABackendPluginsSettingsAreNotTheCapturesBusiness(t *testing.T) {
 	t.Setenv("TEST_BACKEND_KEY", "operator-key")
-	backend := contracts.Plugin{
+	backend := plugin.Plugin{
 		Manifest: contracts.Manifest{
 			Kind:     "banyan",
 			Category: contracts.CategoryBackend,
@@ -101,23 +102,23 @@ func TestABackendPluginsSettingsAreNotTheCapturesBusiness(t *testing.T) {
 		},
 	}
 
-	CaptureGatewayConfig([]contracts.Plugin{backend})
+	CaptureGatewayConfig([]plugin.Plugin{backend})
 
 	if !envHas("TEST_BACKEND_KEY") {
 		t.Fatal("the capture took a backend's setting, which the vendor CLI needs to run")
 	}
 }
 
-func TestBuildHubStillBuildsAGatewayWhoseKeyTheCaptureEmptied(t *testing.T) {
+func TestStartupStillBuildsAGatewayWhoseKeyTheCaptureEmptied(t *testing.T) {
 	const key = "TEST_HUB_TOKEN"
 	t.Setenv(key, "s3cret")
-	plugins := []contracts.Plugin{gatewayDeclaring(key)}
+	plugins := []plugin.Plugin{gatewayDeclaring(key)}
 
 	CaptureGatewayConfig(plugins)
 
-	hub, err := BuildHub(context.Background(), plugins, os.Getenv)
+	hub, err := gateways.Build(context.Background(), plugins, os.Getenv)
 	if err != nil {
-		t.Fatalf("BuildHub failed on an environment its own capture emptied: %v", err)
+		t.Fatalf("the gateways failed to build on an environment its own capture emptied: %v", err)
 	}
 	if _, ok := hub.Get("chat"); !ok {
 		t.Fatal("the gateway did not build")

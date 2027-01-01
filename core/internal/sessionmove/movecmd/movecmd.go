@@ -7,8 +7,8 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove/relocation"
@@ -44,10 +44,10 @@ type Needs struct {
 }
 
 // Leaf returns the command that moves a session, under the name that name gives it.
-func Leaf(name func(verb string) contracts.Name, needs Needs) contracts.LeafNode {
-	return contracts.Leaf(name("move"), contracts.EffectAdmin, needs.move).
+func Leaf(name func(verb string) command.Name, needs Needs) command.LeafNode {
+	return command.Leaf(name("move"), contracts.EffectAdmin, needs.move).
 		Bound(relocation.WaitLimit+relocation.RunLimit).
-		Role(contracts.RoleOperator).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAll).
+		Role(contracts.RoleOperator).Sessions(command.SessionAsks).Stewards(command.SessionAll).
 		Access(authz.SessionResource).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionMoveName, true).
 		Param(paramHost, clitext.CmdParamSessionMoveHost, true).
@@ -55,7 +55,7 @@ func Leaf(name func(verb string) contracts.Name, needs Needs) contracts.LeafNode
 		Param(paramCheck, clitext.CmdParamSessionMoveCheck, false)
 }
 
-func (n Needs) move(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (n Needs) move(ctx context.Context, input command.Input) (contracts.Result, error) {
 	request, err := n.request(ctx, input)
 	if err != nil {
 		return contracts.Result{}, err
@@ -70,7 +70,7 @@ func (n Needs) move(ctx context.Context, input contracts.Input) (contracts.Resul
 	return contracts.DataResult(n.text(receipt, request.Session, n.label(request.Host))), nil
 }
 
-func (n Needs) request(ctx context.Context, input contracts.Input) (relocation.Request, error) {
+func (n Needs) request(ctx context.Context, input command.Input) (relocation.Request, error) {
 	session := strings.TrimSpace(input.Get(paramName))
 	if session == "" {
 		return relocation.Request{}, errNoName

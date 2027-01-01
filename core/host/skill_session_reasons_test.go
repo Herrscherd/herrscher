@@ -11,6 +11,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/skilllibrary"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/skillview"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/skilltest"
 )
 
 func sessionReasonsState(t *testing.T, dir string) (*state.State, string) {
@@ -36,14 +38,14 @@ func brokenSessionReasons(t *testing.T) *state.State {
 		t.Fatal(err)
 	}
 	st, statePath := sessionReasonsState(t, notAFolder)
-	library := skillLibraryRoot(statePath)
+	library := skillview.LibraryRoot(statePath)
 	for _, name := range []string{"web", "cond", "broken"} {
-		createHostLibrarySkill(t, library, name)
+		skilltest.Create(t, library, name)
 	}
 	if err := os.WriteFile(filepath.Join(library, "broken", "skill.json"), []byte("{not json"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	base := skillProjectionBase(statePath)
+	base := skillview.ProjectionBase(statePath)
 	if err := os.MkdirAll(base, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -112,7 +114,7 @@ func TestSkillShowSessionNamesTheUnreadableProjection(t *testing.T) {
 	if view.Reason != "active" {
 		t.Errorf("reason = %q, want active beside the unreadable projection", view.Reason)
 	}
-	root := filepath.Join(skillProjectionBase(statePathOf(st)), "lead")
+	root := filepath.Join(skillview.ProjectionBase(st.Path()), "lead")
 	if view.ProjectionRoot != root || view.ProjectionFault == "" {
 		t.Errorf("projection = %q %q, want %s with its fault", view.ProjectionRoot, view.ProjectionFault, root)
 	}
@@ -154,7 +156,7 @@ func TestSkillListSessionRootFaultHasAPathAndNoName(t *testing.T) {
 	if _, named := faults[0]["name"]; named {
 		t.Fatalf("root row %v carries a name, want its path only", faults[0])
 	}
-	if got, want := faults[0]["path"], filepath.Join(skillProjectionBase(statePathOf(st)), "lead"); got != want {
+	if got, want := faults[0]["path"], filepath.Join(skillview.ProjectionBase(st.Path()), "lead"); got != want {
 		t.Fatalf("root row path = %v, want %s", got, want)
 	}
 }
@@ -165,7 +167,7 @@ func TestSkillSessionReadsConditionsInTheDirectoryTheBridgeRunsIn(t *testing.T) 
 		t.Fatal(err)
 	}
 	st, statePath := sessionReasonsState(t, dir)
-	createHostLibrarySkill(t, skillLibraryRoot(statePath), "cond")
+	skilltest.Create(t, skillview.LibraryRoot(statePath), "cond")
 	show := skillTestMustRun(t, skillTestHub(t, st), authz.LocalPrincipal, "skill", "show", "cond", "--session", "lead")
 	if strings.Contains(show, "not met") || !strings.Contains(show, "loaded") {
 		t.Fatalf("skill show cond --session = %q, want the condition met in the session directory", show)

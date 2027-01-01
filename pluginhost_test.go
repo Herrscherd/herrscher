@@ -28,7 +28,10 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/memory"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	transport "github.com/Herrscherd/herrscher-transport"
+	"github.com/Herrscherd/herrscher/core/errortext"
 )
 
 func TestRunPluginHostFailsClosedOnHalfTLS(t *testing.T) {
@@ -67,6 +70,16 @@ func TestRunPluginHostLocalizesHalfTLSInFrench(t *testing.T) {
 	err := runPluginHost(context.Background(), testMessages(), nil)
 	if err == nil || !strings.HasPrefix(err.Error(), "plugin-host") || !strings.Contains(err.Error(), "configuré à moitié") || strings.Contains(err.Error(), "half-configured") {
 		t.Fatalf("want the French partial TLS error, got %v", err)
+	}
+}
+
+func TestThePluginServerTellsAnUnusableTLSSetupInTheLanguageOfTheOperator(t *testing.T) {
+	_, err := newPluginServer(testMessages(), i18n.French, transport.TLSConfig{KeyFile: "/k.pem"})
+	if err == nil {
+		t.Fatal("a half-configured TLS started a server")
+	}
+	if text := errortext.Localize(testMessages(), i18n.French, err).Error(); strings.Count(text, "configuré à moitié") != 1 || strings.Contains(text, "half-configured") {
+		t.Fatalf("text = %q, want the French partial TLS error once", text)
 	}
 }
 
@@ -208,7 +221,7 @@ func recordOver(t *testing.T, announced transport.Announcement, creds credential
 			t.Error(closeErr)
 		}
 	}()
-	return mem.Record(ctx, contracts.Node{Key: "facts/x", Title: "X"})
+	return mem.Record(ctx, memory.Node{Key: "facts/x", Title: "X"})
 }
 
 func clientCredentials(t *testing.T, tlsCfg transport.TLSConfig) credentials.TransportCredentials {
@@ -271,26 +284,26 @@ func writePEMFile(t *testing.T, name, blockType string, der []byte) string {
 }
 
 type hostedMemory struct {
-	contracts.Memory
-	contracts.Provisioner
-	contracts.Deleter
+	memory.Memory
+	memory.Provisioner
+	memory.Deleter
 }
 
-func (hostedMemory) Record(context.Context, contracts.Node) error { return nil }
-func (hostedMemory) Close() error                                 { return nil }
+func (hostedMemory) Record(context.Context, memory.Node) error { return nil }
+func (hostedMemory) Close() error                              { return nil }
 
 func registerHostedMemory(t *testing.T) {
 	t.Helper()
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
-	contracts.Default = hostedMemoryRegistry()
+	saved := plugin.Default
+	t.Cleanup(func() { plugin.Default = saved })
+	plugin.Default = hostedMemoryRegistry()
 }
 
-func hostedMemoryRegistry() contracts.Registry {
-	registry := contracts.Registry{}
-	registry.Register(contracts.Plugin{
+func hostedMemoryRegistry() plugin.Registry {
+	registry := plugin.Registry{}
+	registry.Register(plugin.Plugin{
 		Manifest: contracts.Manifest{Kind: "fake", Category: contracts.CategoryMemory},
-		Memory: func(context.Context, contracts.PluginConfig) (contracts.Memory, error) {
+		Memory: func(context.Context, contracts.PluginConfig) (memory.Memory, error) {
 			return hostedMemory{}, nil
 		},
 	})

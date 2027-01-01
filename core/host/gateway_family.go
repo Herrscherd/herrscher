@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -14,13 +15,15 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
+const defaultsResource = contracts.Resource("approve")
+
 const (
-	nsGateway       = "gateway"
-	verbGatewayList = "list"
-	verbDefaults    = "defaults"
-	paramSurfaces   = "surfaces"
-	paramAsk        = "ask"
-	surfaceApp      = "app"
+	nsGateway        = "gateway"
+	verbGatewayList  = "list"
+	verbDefaults     = "defaults"
+	paramSurfaces    = "surfaces"
+	paramAsk         = "ask"
+	surfaceApp       = "app"
 	surfaceSeparator = ","
 )
 
@@ -54,27 +57,27 @@ func mountGatewayFamily(reg *cli.Registry, family gatewayFamily) error {
 	return reg.MountNative(node)
 }
 
-func (f gatewayFamily) node() (contracts.FamilyNode, error) {
+func (f gatewayFamily) node() (command.FamilyNode, error) {
 	var failures []error
-	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
-	node := contracts.Family(
+	name := func(text string) command.Name { return cli.TreeName(text, &failures) }
+	node := command.Family(
 		name(nsGateway), contracts.RoleMember,
-		contracts.Leaf(name(verbGatewayList), contracts.EffectRead, f.listRun).Role(contracts.RoleViewer),
-		contracts.Leaf(name(verbDefaults), contracts.EffectAdmin, f.defaultsRun).Role(contracts.RoleOperator).
+		command.Leaf(name(verbGatewayList), contracts.EffectRead, f.listRun).Role(contracts.RoleViewer),
+		command.Leaf(name(verbDefaults), contracts.EffectAdmin, f.defaultsRun).Role(contracts.RoleOperator).Access(defaultsResource).
 			ValueParam(paramSurfaces, clitext.CmdParamGatewayDefaultsSurfaces, false).
 			ValueParam(paramAsk, clitext.CmdParamGatewayDefaultsAsk, false),
-	).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever)
+	).Sessions(command.SessionNever).Stewards(command.SessionNever)
 	if len(failures) > 0 {
-		return contracts.FamilyNode{}, errors.Join(failures...)
+		return command.FamilyNode{}, errors.Join(failures...)
 	}
 	return node, nil
 }
 
-func (f gatewayFamily) listRun(_ context.Context, _ contracts.Input) (contracts.Result, error) {
+func (f gatewayFamily) listRun(_ context.Context, _ command.Input) (contracts.Result, error) {
 	return contracts.DataResult(f.listing()), nil
 }
 
-func (f gatewayFamily) defaultsRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
+func (f gatewayFamily) defaultsRun(_ context.Context, input command.Input) (contracts.Result, error) {
 	rawSurfaces, rawAsk := input.Get(paramSurfaces), input.Get(paramAsk)
 	if rawSurfaces == "" && rawAsk == "" {
 		return contracts.Result{}, f.refuse(clitext.HostFaultGatewayNothing, nil)
@@ -168,7 +171,7 @@ func (f gatewayFamily) refuse(key clitext.Key, params clitext.Params) error {
 func surfacesForNewSession(store *state.State, boot, plugged []string) []string {
 	chosen, saved := store.DefaultGatewaySurfaces()
 	if !saved {
-		return slices.Clone(boot)
+		return append([]string{}, boot...)
 	}
 	return pluggedOnly(chosen, plugged)
 }
@@ -187,11 +190,6 @@ func askNames() []string {
 		names = append(names, string(ask))
 	}
 	return names
-}
-
-func (l gatewayListing) MarshalJSON() ([]byte, error) {
-	type plain gatewayListing
-	return marshalPlain(plain(l))
 }
 
 func (l gatewayListing) RenderText(messages *clitext.Messages, lang i18n.Language) (string, error) {

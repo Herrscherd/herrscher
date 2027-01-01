@@ -3,13 +3,13 @@ package host
 import (
 	"context"
 	"errors"
-	"io"
 	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -46,7 +46,7 @@ func TestApproveVerbsAreDecidedByTheirLeafThroughTheHub(t *testing.T) {
 		if strings.HasPrefix(tc.who, "session:") {
 			ctx = authz.WithPrincipal(context.Background(), authz.SessionPrincipal(strings.TrimPrefix(tc.who, "session:")))
 		}
-		_, err := h.authorize(ctx, tc.args)
+		_, err := h.door.authorize(ctx, tc.args)
 		if refused := err != nil; refused != tc.refused {
 			t.Errorf("%s: refused = %v (%v), want %v", tc.name, refused, err, tc.refused)
 		}
@@ -100,10 +100,10 @@ func TestApproveHumanDecidesAreTheLeavesThatChangeAnApprovalSetting(t *testing.T
 
 func TestAReconciledFalseLeafIsCutAtItsDeclaredBound(t *testing.T) {
 	var failures []error
-	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
-	node := contracts.Family(
+	name := func(text string) command.Name { return cli.TreeName(text, &failures) }
+	node := command.Family(
 		name("slowfam"), contracts.RoleOperator,
-		contracts.Leaf(name("wait"), contracts.EffectRead, func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
+		command.Leaf(name("wait"), contracts.EffectRead, func(ctx context.Context, _ command.Input) (contracts.Result, error) {
 			select {
 			case <-ctx.Done():
 				return contracts.Result{}, ctx.Err()
@@ -119,7 +119,7 @@ func TestAReconciledFalseLeafIsCutAtItsDeclaredBound(t *testing.T) {
 	if err := reg.MountNative(node); err != nil {
 		t.Fatal(err)
 	}
-	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, reg: reg, live: make(map[string]liveSession)})
+	h := testHub(t, hubNeeds{reg: reg})
 	_, err := h.dispatchAuthorized(context.Background(), []string{"slowfam", "wait"})
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("a leaf that skips the dispatch lock must be cut at its bound, got %v", err)
@@ -130,17 +130,17 @@ func TestApproveRoutesFollowTheDaemonFactOfTheirLeaf(t *testing.T) {
 	reg := productionRegistry(t)
 	for _, tc := range []struct {
 		verb   string
-		daemon contracts.Daemon
+		daemon command.Daemon
 	}{
-		{"ask", contracts.DaemonRequired},
-		{"list", contracts.DaemonIfRunning},
-		{"granted", contracts.DaemonIfRunning},
-		{"rules", contracts.DaemonIfRunning},
-		{"allow", contracts.DaemonIfRunning},
-		{"deny", contracts.DaemonIfRunning},
-		{"defaults", contracts.DaemonIfRunning},
-		{"rule", contracts.DaemonIfRunning},
-		{"mode", contracts.DaemonIfRunning},
+		{"ask", command.DaemonRequired},
+		{"list", command.DaemonIfRunning},
+		{"granted", command.DaemonIfRunning},
+		{"rules", command.DaemonIfRunning},
+		{"allow", command.DaemonIfRunning},
+		{"deny", command.DaemonIfRunning},
+		{"defaults", command.DaemonIfRunning},
+		{"rule", command.DaemonIfRunning},
+		{"mode", command.DaemonIfRunning},
 	} {
 		if got := mountedRoute(t, reg, []string{nsApprove, tc.verb}).daemon; got != tc.daemon {
 			t.Errorf("approve %s routes to %v, want %v", tc.verb, got, tc.daemon)
@@ -217,7 +217,7 @@ func TestApproveDecisionsPerPrincipalThroughTheHub(t *testing.T) {
 		st := authzState(t, sessions, tc.roles)
 		linkDeviceToPerson(t, st, "0123")
 		h := authzHubWithApprovals(t, st, testApprovals(t))
-		_, err := h.authorize(approvePrincipalContext(tc.who), tc.args)
+		_, err := h.door.authorize(approvePrincipalContext(tc.who), tc.args)
 		if refused := err != nil; refused != tc.refused {
 			t.Errorf("%s, %s %v: refused = %v (%v), want %v", tc.table, tc.who, tc.args, refused, err, tc.refused)
 		}
@@ -232,7 +232,7 @@ func approveErrorIn(t *testing.T, operator i18n.Language, sessions []state.Sessi
 	t.Helper()
 	st := authzState(t, sessions, nil)
 	reg := cli.NewRegistry(clitext.NewMessages())
-	table := newSessionTable(clitext.NewMessages(), nil, nil)
+	table := idleTable()
 	approvals := testApprovals(t)
 	if err := mountApproveFamily(reg, clitext.NewMessages(), fixedLanguage(operator), st, approvals, consentOver(st, approvals), table, accessOver(t, st, table), nil); err != nil {
 		t.Fatal(err)

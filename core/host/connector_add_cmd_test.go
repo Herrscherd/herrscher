@@ -20,14 +20,17 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher-contracts/protocol"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/state/connectionview"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
@@ -82,7 +85,7 @@ func (r connRig) noInstance(t *testing.T, name string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := connectorService(r.partDir, nil, r.fake.Connector()).Free(t.Context(), parsed); err != nil {
+	if err := connectionview.Service(r.partDir, nil, r.fake.Connector()).Free(t.Context(), parsed); err != nil {
 		t.Fatalf("Free(%s) = %v, want neither the catalogue nor the plugin to hold it", name, err)
 	}
 }
@@ -210,8 +213,8 @@ func TestTheSignInLinkNeverReachesTheSessionsOwnWatch(t *testing.T) {
 	})
 	obs.LogCleanup(daemonSide.Close())
 	for _, line := range followedLines(received) {
-		var event protocol.EventFrame
-		if err := json.Unmarshal([]byte(line), &event); err != nil || event.Seq == 0 || strings.Contains(event.Text, connectorstest.Link) {
+		var event contracts.EventFrame
+		if err := json.Unmarshal([]byte(line), &event); err != nil || event.Seq == 0 || strings.Contains(eventview.Of(event.Event).Text, connectorstest.Link) {
 			t.Fatalf("the events socket sent %q: every event a follower reads carries its seq and never the link", line)
 		}
 	}
@@ -228,7 +231,7 @@ func followedLines(received <-chan string) []string {
 func TestASignInIsRefusedWhenNoGatewayKeepsTheLinkFromTheSession(t *testing.T) {
 	rig := newAddRig(t)
 	plain := &plainGateway{}
-	rig.sessions.register(startedSessionDriver(t, "s1", []contracts.GatewaySet{{Gateway: contracts.Degrade(plain)}}))
+	rig.sessions.register(startedSessionDriver(t, "s1", []plugin.GatewaySet{{Gateway: gateway.Degrade(plain)}}))
 	rig.fake.Hold()
 
 	out, err := rig.dispatch(t, "alpha", "add", "box", "--kind", "linked")
@@ -248,7 +251,7 @@ func TestASignInIsRefusedWhenNoGatewayKeepsTheLinkFromTheSession(t *testing.T) {
 
 func TestAnOperatorChannelSessionMayAskForASignIn(t *testing.T) {
 	rig := newAddRig(t)
-	rig.sessions.register(startedSessionDriver(t, "s1", []contracts.GatewaySet{{Gateway: contracts.Degrade(&operatorGateway{})}}))
+	rig.sessions.register(startedSessionDriver(t, "s1", []plugin.GatewaySet{{Gateway: gateway.Degrade(&operatorGateway{})}}))
 
 	done := rig.callAsync(t.Context(), t, "alpha", "add", "box", "--kind", "linked")
 	pending := onlyPending(t, rig.approvals)
@@ -376,10 +379,7 @@ func TestAnInstanceListsWhileASignInWaits(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("alpha ls waited on the sign in")
 	}
-	if !rig.hub.dispatchMu.TryLock() {
-		t.Fatal("the waiting sign in holds the hub's dispatch lock")
-	}
-	rig.hub.dispatchMu.Unlock()
+	requireDispatchFree(t, rig.hub, "the waiting sign in holds the hub's dispatch lock")
 	release()
 	if call := <-done; call.err != nil {
 		t.Fatalf("the sign in failed: %v", call.err)
@@ -593,12 +593,10 @@ func TestAStartupFindingAnUnreadableLedgerReportsItsFamily(t *testing.T) {
 	rig, _ := newOAuthAddRig(t, provider)
 	writeTokenlessLedger(t, rig.catalog.Dir())
 
-	var reported []string
-	rig.hub.connectors.withdrawLeft(t.Context(), func() []Deps { return nil }, func(family string) {
-		reported = append(reported, family)
-	}, nil)
-	if !slices.Equal(reported, []string{"alpha"}) {
-		t.Fatalf("the startup reported %v, want the alpha family once", reported)
+	rig.families.WithdrawLeft(t.Context(), func() []gateway.Gateway { return nil })
+	want := []string{"s1: " + renderNoticeIn(t, i18n.English, ledgerUnreadable())}
+	if reported := rig.events.all(); !slices.Equal(reported, want) {
+		t.Fatalf("the startup reported %q, want the alpha family once: %q", reported, want)
 	}
 }
 
@@ -642,7 +640,7 @@ func TestALinkThatCannotBeRecordedIsStillWithdrawnAndTheOperatorIsTold(t *testin
 func TestASessionNoticeStaysOnTheEventStreamAndNeverReachesAGateway(t *testing.T) {
 	provider := newOAuthProvider(t)
 	rig, _ := newOAuthAddRig(t, provider)
-	rig.hub.connectors.families["alpha"].operator.notices.send("s1", ledgerUnreadable())
+	rig.sessions.notices.Announce("s1", ledgerUnreadable())
 	if !strings.Contains(strings.Join(rig.events.all(), "\n"), "unreadable") {
 		t.Fatalf("the event stream does not carry the notice: %q", rig.events.all())
 	}
@@ -714,13 +712,12 @@ func TestNoConversationOfAnyGatewayReceivesAHostNotice(t *testing.T) {
 		name := "watch" + strconv.Itoa(index)
 		watcher := &recordingGateway{}
 		watchers = append(watchers, watcher)
-		rig.sessions.register(startedSessionDriver(t, name, []contracts.GatewaySet{{Gateway: watcher}}))
+		rig.sessions.register(startedSessionDriver(t, name, []plugin.GatewaySet{{Gateway: watcher}}))
 	}
-	notices := rig.hub.connectors.families["alpha"].operator.notices
 	sessions := []string{"s1", "watch0", "watch1"}
 	for _, name := range sessions {
-		notices.send(name, ledgerUnreadable())
-		notices.send(name, contracts.Notice{Code: contracts.CodeConnectorLinkUnrecorded})
+		rig.sessions.notices.Announce(name, ledgerUnreadable())
+		rig.sessions.notices.Announce(name, contracts.Notice{Code: contracts.CodeConnectorLinkUnrecorded})
 	}
 	if got := len(rig.events.all()); got != 2*len(sessions) {
 		t.Fatalf("the event stream carried %d notices, want %d: the notices did not go through hub.announce", got, 2*len(sessions))
@@ -735,5 +732,14 @@ func TestNoConversationOfAnyGatewayReceivesAHostNotice(t *testing.T) {
 	}
 	if private, _ := rig.gateway.operatorPosts(); len(private) != 0 {
 		t.Fatalf("the operator channel received a host notice that never went through it: %q", private)
+	}
+}
+
+func requireDispatchFree(t *testing.T, h *hub, held string) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	if err := h.presence.Reconciling(ctx, func(context.Context) error { return nil }); err != nil {
+		t.Fatalf("%s: %v", held, err)
 	}
 }

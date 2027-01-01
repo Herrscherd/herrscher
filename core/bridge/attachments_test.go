@@ -14,6 +14,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 )
 
 func hostsFor(t *testing.T, srv *httptest.Server) allowedHosts {
@@ -33,7 +34,7 @@ func TestResolveAttachmentsFetchesSupportedTypes(t *testing.T) {
 
 	sess := "fetch-supported-types"
 	defer removeAllOrFail(t, attachmentDir(sess))
-	m := contracts.Message{
+	m := gateway.Message{
 		ID: "42",
 		Attachments: []contracts.Attachment{
 			{Filename: "shot.png", URL: srv.URL + "/shot.png"},
@@ -66,7 +67,7 @@ func TestResolveAttachmentsOrderAndCollision(t *testing.T) {
 
 	sess := "order-and-collision"
 	defer removeAllOrFail(t, attachmentDir(sess))
-	m := contracts.Message{
+	m := gateway.Message{
 		ID: "7",
 		Attachments: []contracts.Attachment{
 			{Filename: "shot.png", URL: srv.URL + "/1"},
@@ -101,7 +102,7 @@ func TestResolveAttachmentsOrderSurvivesASlowFirstFetch(t *testing.T) {
 
 	sess := "slow-first"
 	defer removeAllOrFail(t, attachmentDir(sess))
-	m := contracts.Message{
+	m := gateway.Message{
 		ID: "9",
 		Attachments: []contracts.Attachment{
 			{Filename: "a.png", URL: srv.URL + "/1"},
@@ -132,7 +133,7 @@ func TestResolveAttachmentsFetchesConcurrently(t *testing.T) {
 
 	sess := "concurrent"
 	defer removeAllOrFail(t, attachmentDir(sess))
-	m := contracts.Message{ID: "10"}
+	m := gateway.Message{ID: "10"}
 	for i := range maxAttachmentsPerMessage {
 		m.Attachments = append(m.Attachments, contracts.Attachment{
 			Filename: fmt.Sprintf("f%d.png", i),
@@ -172,7 +173,7 @@ func TestResolveAttachmentsHTTPError(t *testing.T) {
 
 	sess := "http-error"
 	defer removeAllOrFail(t, attachmentDir(sess))
-	m := contracts.Message{
+	m := gateway.Message{
 		ID: "9",
 		Attachments: []contracts.Attachment{
 			{Filename: "bad.png", URL: srv.URL + "/bad"},
@@ -186,7 +187,7 @@ func TestResolveAttachmentsHTTPError(t *testing.T) {
 }
 
 func TestResolveAttachmentsRejectsOffAllowlist(t *testing.T) {
-	m := contracts.Message{
+	m := gateway.Message{
 		ID: "1",
 		Attachments: []contracts.Attachment{
 			{Filename: "x.png", URL: "https://169.254.169.254/latest"},
@@ -206,7 +207,7 @@ func TestResolveAttachmentsRejectsRedirectOffAllowlist(t *testing.T) {
 
 	sess := "redirect-off-allowlist"
 	defer removeAllOrFail(t, attachmentDir(sess))
-	m := contracts.Message{
+	m := gateway.Message{
 		ID:          "1",
 		Attachments: []contracts.Attachment{{Filename: "x.png", URL: cdn.URL + "/x.png"}},
 	}
@@ -275,7 +276,7 @@ func TestResolveAttachmentsContextCancelled(t *testing.T) {
 	defer removeAllOrFail(t, attachmentDir(sess))
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	m := contracts.Message{
+	m := gateway.Message{
 		ID:          "1",
 		Attachments: []contracts.Attachment{{Filename: "x.png", URL: srv.URL + "/x.png"}},
 	}
@@ -317,7 +318,7 @@ func TestResolveAttachmentsSkipsDeclaredOversized(t *testing.T) {
 
 	sess := "declared-oversized"
 	defer removeAllOrFail(t, attachmentDir(sess))
-	m := contracts.Message{ID: "1", Attachments: []contracts.Attachment{
+	m := gateway.Message{ID: "1", Attachments: []contracts.Attachment{
 		{Filename: "big.png", URL: srv.URL + "/big.png", Size: maxAttachmentBytes + 1},
 	}}
 	if paths := ResolveAttachments(context.Background(), testLogger(), srv.Client(), m, sess, hostsFor(t, srv)); len(paths) != 0 {
@@ -340,7 +341,7 @@ func TestResolveAttachmentsCapsCount(t *testing.T) {
 	for range maxAttachmentsPerMessage + 3 {
 		atts = append(atts, contracts.Attachment{Filename: "x.png", URL: srv.URL + "/x.png"})
 	}
-	m := contracts.Message{ID: "1", Attachments: atts}
+	m := gateway.Message{ID: "1", Attachments: atts}
 	paths := ResolveAttachments(context.Background(), testLogger(), srv.Client(), m, sess, hostsFor(t, srv))
 	if len(paths) != maxAttachmentsPerMessage {
 		t.Fatalf("want %d images (capped), got %d", maxAttachmentsPerMessage, len(paths))
@@ -351,7 +352,7 @@ func TestResolveAttachmentsNothingToResolveNoDir(t *testing.T) {
 	sess := "nothing-to-resolve-no-dir"
 	dir := attachmentDir(sess)
 	defer removeAllOrFail(t, dir)
-	m := contracts.Message{ID: "1", Attachments: []contracts.Attachment{{Filename: "a.zip"}}}
+	m := gateway.Message{ID: "1", Attachments: []contracts.Attachment{{Filename: "a.zip"}}}
 	if paths := ResolveAttachments(context.Background(), testLogger(), http.DefaultClient, m, sess, nil); len(paths) != 0 {
 		t.Fatalf("want no paths, got %v", paths)
 	}
@@ -368,7 +369,7 @@ func TestResolveAttachmentsTightModes(t *testing.T) {
 
 	sess := "tight-modes"
 	defer removeAllOrFail(t, attachmentDir(sess))
-	m := contracts.Message{ID: "1", Attachments: []contracts.Attachment{
+	m := gateway.Message{ID: "1", Attachments: []contracts.Attachment{
 		{Filename: "x.png", URL: srv.URL + "/x.png"},
 	}}
 	paths := ResolveAttachments(context.Background(), testLogger(), srv.Client(), m, sess, hostsFor(t, srv))

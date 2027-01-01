@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/internal/ui"
 )
 
@@ -25,7 +25,7 @@ func viewOfProfile(profile ui.Content) profileView {
 	return view
 }
 
-func (c commands) profile(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) profile(ctx context.Context, input command.Input) (contracts.Result, error) {
 	profile, err := c.Profiles.Get(ctx)
 	if err != nil {
 		return contracts.Result{}, err
@@ -36,7 +36,7 @@ func (c commands) profile(ctx context.Context, input contracts.Input) (contracts
 	return answer(viewOfProfile(profile))
 }
 
-func (c commands) setProfile(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) setProfile(ctx context.Context, input command.Input) (contracts.Result, error) {
 	profile := ui.Content(input.Get(paramProfile))
 	if err := c.Profiles.Set(ctx, profile, expected(input)); err != nil {
 		return contracts.Result{}, err
@@ -44,6 +44,6 @@ func (c commands) setProfile(ctx context.Context, input contracts.Input) (contra
 	return contracts.DataResult(profile.Revision()), nil
 }
 
-func (c commands) resetProfile(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) resetProfile(ctx context.Context, input command.Input) (contracts.Result, error) {
 	return contracts.Result{}, c.Profiles.Reset(ctx, expected(input))
 }

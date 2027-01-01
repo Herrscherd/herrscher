@@ -7,8 +7,7 @@ import (
 
 	"golang.org/x/text/unicode/norm"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher/core/internal/worktreerules"
 )
 
@@ -20,7 +19,7 @@ const (
 )
 
 // IssueBranch proposes the branch of an issue: fix for a bug and feat otherwise, then the number and the slug of the title, in the shape of template.
-func IssueBranch(issue contracts.Issue, template worktreerules.Template) string {
+func IssueBranch(issue forge.Issue, template worktreerules.Template) string {
 	kind := issueBranchFeature
 	for _, label := range issue.Labels {
 		if strings.EqualFold(label, issueBranchBug) {

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -62,7 +63,7 @@ func (c commands) addLimit() time.Duration {
 	return keyScanLimit + c.ProvisionLimit
 }
 
-func (c commands) addRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) addRun(ctx context.Context, input command.Input) (contracts.Result, error) {
 	outcome := newAddOutcome(nameOf(input), strings.TrimSpace(input.Get(paramSSH)))
 	if err := c.add(ctx, input, outcome); err != nil {
 		stopped := c.interrupted(outcome, err)
@@ -72,7 +73,7 @@ func (c commands) addRun(ctx context.Context, input contracts.Input) (contracts.
 	return cli.Rendered(outcome, outcome.RenderText), nil
 }
 
-func (c commands) add(ctx context.Context, input contracts.Input, outcome *addOutcome) error {
+func (c commands) add(ctx context.Context, input command.Input, outcome *addOutcome) error {
 	change, err := changeOf(input)
 	if err != nil {
 		return err
@@ -92,7 +93,7 @@ func (c commands) add(ctx context.Context, input contracts.Input, outcome *addOu
 	return nil
 }
 
-func refusedAdd(err error, outcome *addOutcome, input contracts.Input) error {
+func refusedAdd(err error, outcome *addOutcome, input command.Input) error {
 	if left, ok := errors.AsType[*fleet.UncleanError](err); ok {
 		cause := refusedAdd(left.Cause, outcome, input)
 		return &stoppedError{cause: cause, key: clitext.AddCleanup, params: clitext.Params{clitext.ParamCleanup: left.Cleanup.Error()}, detail: func(messages *clitext.Messages, lang i18n.Language) string {
@@ -121,7 +122,7 @@ func refusedAdd(err error, outcome *addOutcome, input contracts.Input) error {
 	return refusedInput(err, input)
 }
 
-func refusedKey(err error, host contracts.Arg, input contracts.Input) error {
+func refusedKey(err error, host contracts.Arg, input command.Input) error {
 	switch {
 	case errors.Is(err, runner.ErrRSAKeyTooShort):
 		return refusedWith(err, contracts.CodeHostKeyWeak, host)

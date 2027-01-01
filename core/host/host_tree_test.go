@@ -5,9 +5,8 @@ import (
 	"slices"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -48,7 +47,7 @@ func TestAnOperatorRunsEveryHostLeafWhileAMemberAndAViewerOnlyListTheHosts(t *te
 func TestEveryHostLeafRunsInTheDaemonWhenItListensAndOnlyItsChangesAreWrites(t *testing.T) {
 	reg := productionRegistry(t)
 	for _, args := range append(hostOperatorLeaves(), hostListArgs()) {
-		want := leafRoute{daemon: contracts.DaemonIfRunning, writes: slices.Contains(hostChanges(), args[1])}
+		want := leafRoute{daemon: command.DaemonIfRunning, writes: slices.Contains(hostChanges(), args[1])}
 		if routing := mountedRoute(t, reg, args[:2]); routing != want {
 			t.Fatalf("%v routed as %+v, want %+v", args[:2], routing, want)
 		}
@@ -63,7 +62,7 @@ func hostSessionsHub(t *testing.T) *hub {
 
 func TestASessionListsTheHostsAndPutsEveryOtherHostLeafToTheOperator(t *testing.T) {
 	h := hostSessionsHub(t)
-	if _, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), hostListArgs()); err != nil {
+	if _, err := h.door.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), hostListArgs()); err != nil {
 		t.Fatalf("a session was refused host list: %v", err)
 	}
 	for _, args := range hostOperatorLeaves() {
@@ -81,11 +80,11 @@ func TestASessionListsTheHostsAndPutsEveryOtherHostLeafToTheOperator(t *testing.
 func TestAStewardRunsEveryHostLeafAndOnlyItsChangesAreAnnounced(t *testing.T) {
 	h := hostSessionsHub(t)
 	for _, args := range append(hostOperatorLeaves(), hostListArgs()) {
-		admitted, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead")), args)
+		admitted, err := h.door.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead")), args)
 		if err != nil {
 			t.Fatalf("a steward was refused %v through the hub: %v", args[:2], err)
 		}
-		if announced := slices.Contains(hostChanges(), args[1]); (admitted.session == "lead") != announced {
+		if announced := slices.Contains(hostChanges(), args[1]); (admitted.Session == "lead") != announced {
 			t.Fatalf("the steward's %v was admitted as %+v, want announced=%v", args[:2], admitted, announced)
 		}
 	}

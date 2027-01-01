@@ -2,17 +2,15 @@ package bridge
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"fmt"
 	"strings"
 	"testing"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
 type askRecord struct {
@@ -34,31 +32,26 @@ func (b askingBackend) ask(ctx context.Context, call string) {
 	b.records <- record
 }
 
-func (b askingBackend) Respond(ctx context.Context, _ contracts.Prompt, _ func(contracts.BackendEvent)) (string, error) {
+func (b askingBackend) Respond(ctx context.Context, _ contracts.Prompt, _ func(backend.Event)) (string, error) {
 	b.ask(ctx, "respond")
 	return "", nil
 }
 
-func (b askingBackend) Compact(ctx context.Context, _ contracts.CompactRequest, _ func(contracts.BackendEvent)) (contracts.CompactResult, error) {
+func (b askingBackend) Compact(ctx context.Context, _ backend.CompactRequest, _ func(backend.Event)) (backend.CompactResult, error) {
 	b.ask(ctx, "compact")
-	return contracts.CompactResult{}, errors.New("stop after the asker")
+	return backend.CompactResult{}, errors.New("stop after the asker")
 }
 
 func (askingBackend) Close() error { return nil }
 
 func answerAsOperator(t *testing.T, approvals *approvalChannel, event contracts.Event) {
 	t.Helper()
-	var req contracts.ApprovalRequest
-	if err := json.Unmarshal([]byte(event.Value), &req); err != nil {
-		t.Errorf("request %q unreadable: %v", event.Value, err)
+	ask, isAsk := event.Body.(contracts.ApprovalAskEvent)
+	if !isAsk {
+		t.Errorf("event %+v is not an approval request", event)
 		return
 	}
-	payload, err := json.Marshal(contracts.ApprovalAnswer{ID: req.ID, Decision: contracts.DecisionAllow, Protocol: protocol.Version})
-	if err != nil {
-		t.Errorf("answer: %v", err)
-		return
-	}
-	approvals.deliver(contracts.Event{T: eventwire.ApprovalAnswerMessage, Value: string(payload)})
+	approvals.deliver(contracts.Event{Body: contracts.ApprovalAnswerEvent{Answer: contracts.ApprovalAnswer{ID: ask.Request.ID, Decision: contracts.DecisionAllow, Protocol: protocol.Version}}})
 }
 
 const testApprovalWait = time.Minute
@@ -80,16 +73,17 @@ func newChannelUnderOperator(t *testing.T) *approvalChannel {
 func TestTurnCompactAndTurnEachReceiveTheBridgeAsker(t *testing.T) {
 	approvals := newChannelUnderOperator(t)
 	records := make(chan askRecord, 3)
-	backend := askingBackend{records: records}
+	engine := askingBackend{records: records}
 	aff := affordances{log: testLogger(), messages: testMessages(), approvals: approvals}
 	sink := &recordSink{}
-	input := contracts.Event{T: eventwire.EventInput, Text: "une question"}
+	input := contracts.InputEvent{Text: "une question"}
+	event := contracts.Event{Body: input}
 
-	if err := runOneTurn(context.Background(), sink, backend, nil, input, nil, nil, aff, nil, i18n.English); err != nil {
+	if err := runOneTurn(context.Background(), sink, engine, nil, event, input, nil, nil, aff, nil, i18n.English); err != nil {
 		t.Fatalf("first turn: %v", err)
 	}
-	runCompact(context.Background(), sink, backend, nil, approvals, i18n.English, compactFrame(t))
-	if err := runOneTurn(context.Background(), sink, backend, nil, input, nil, nil, aff, nil, i18n.English); err != nil {
+	runCompact(context.Background(), sink, engine, nil, approvals, i18n.English, compactFrame())
+	if err := runOneTurn(context.Background(), sink, engine, nil, event, input, nil, nil, aff, nil, i18n.English); err != nil {
 		t.Fatalf("second turn: %v", err)
 	}
 
@@ -124,12 +118,12 @@ func TestApprovalChannelAsksWithTheProtocolVersion(t *testing.T) {
 		<-returned
 	})
 	event := <-sent
-	var asked contracts.ApprovalRequest
-	if err := json.Unmarshal([]byte(event.Value), &asked); err != nil {
-		t.Fatalf("request %q unreadable: %v", event.Value, err)
+	ask, isAsk := event.Body.(contracts.ApprovalAskEvent)
+	if !isAsk {
+		t.Fatalf("event %+v is not an approval request", event)
 	}
-	if asked.Protocol != protocol.Version {
-		t.Fatalf("request protocol %d, want %d: the bridge writes its version on every request", asked.Protocol, protocol.Version)
+	if ask.Request.Protocol != protocol.Version {
+		t.Fatalf("request protocol %d, want %d: the bridge writes its version on every request", ask.Request.Protocol, protocol.Version)
 	}
 }
 
@@ -160,10 +154,10 @@ func TestApprovalChannelRefusesWhenTheTurnEndsBeforeTheAnswer(t *testing.T) {
 
 func TestApprovalChannelIgnoresAnswersNobodyAwaits(t *testing.T) {
 	approvals := newTestChannel(func(contracts.Event) error { return nil })
-	if !approvals.deliver(contracts.Event{T: eventwire.ApprovalAnswerMessage, Value: `{"ID":"nobody","Decision":"allow"}`}) {
+	if !approvals.deliver(contracts.Event{Body: contracts.ApprovalAnswerEvent{Answer: contracts.ApprovalAnswer{ID: "nobody", Decision: contracts.DecisionAllow}}}) {
 		t.Fatal("an approval answer was not recognised as one")
 	}
-	if approvals.deliver(contracts.Event{T: eventwire.EventChunk, Text: "chunk"}) {
+	if approvals.deliver(contracts.Event{Body: contracts.ChunkEvent{Text: "chunk"}}) {
 		t.Fatal("a chunk was taken for an approval answer")
 	}
 }
@@ -194,7 +188,7 @@ func TestApprovalChannelRefusesARequestWhoseIDIsAlreadyWaiting(t *testing.T) {
 	if len(sent) != 0 {
 		t.Fatal("the duplicate request was sent to the hub as well")
 	}
-	if !approvals.deliver(contracts.Event{T: eventwire.ApprovalAnswerMessage, Value: fmt.Sprintf(`{"ID":"req-4","Decision":"allow","protocol":%d}`, protocol.Version)}) {
+	if !approvals.deliver(contracts.Event{Body: contracts.ApprovalAnswerEvent{Answer: contracts.ApprovalAnswer{ID: "req-4", Decision: contracts.DecisionAllow, Protocol: protocol.Version}}}) {
 		t.Fatal("the answer was not recognised")
 	}
 	if answer := <-first; !answer.Allowed() {
@@ -223,12 +217,12 @@ func TestApprovalChannelKeepsTwoConcurrentRequestsApart(t *testing.T) {
 	}
 }
 
-func askAgainstAnswer(t *testing.T, answer string) contracts.ApprovalAnswer {
+func askAgainstAnswer(t *testing.T, answer contracts.ApprovalAnswer) contracts.ApprovalAnswer {
 	t.Helper()
 	return askAgainstAnswerIn(t, i18n.English, answer)
 }
 
-func askAgainstAnswerIn(t *testing.T, lang i18n.Language, answer string) contracts.ApprovalAnswer {
+func askAgainstAnswerIn(t *testing.T, lang i18n.Language, answer contracts.ApprovalAnswer) contracts.ApprovalAnswer {
 	t.Helper()
 	sent := make(chan contracts.Event, 1)
 	approvals := newTestChannel(func(event contracts.Event) error {
@@ -240,14 +234,14 @@ func askAgainstAnswerIn(t *testing.T, lang i18n.Language, answer string) contrac
 		result <- approvals.asker(lang)(context.Background(), contracts.ApprovalRequest{ID: "req-5", Tool: "Bash", Subject: "git push"})
 	}()
 	<-sent
-	approvals.deliver(contracts.Event{T: eventwire.ApprovalAnswerMessage, Value: answer})
+	approvals.deliver(contracts.Event{Body: contracts.ApprovalAnswerEvent{Answer: answer}})
 	return <-result
 }
 
 func TestApprovalChannelNeverReadsAnAnswerOfAnotherProtocolAsADecision(t *testing.T) {
-	answers := map[string]string{
-		"of another version":       fmt.Sprintf(`{"ID":"req-5","Decision":"allow","protocol":%d}`, protocol.Version+1),
-		"without a protocol field": `{"ID":"req-5","Decision":"allow"}`,
+	answers := map[string]contracts.ApprovalAnswer{
+		"of another version":       {ID: "req-5", Decision: contracts.DecisionAllow, Protocol: protocol.Version + 1},
+		"without a protocol field": {ID: "req-5", Decision: contracts.DecisionAllow},
 	}
 	for name, answer := range answers {
 		t.Run(name, func(t *testing.T) {
@@ -260,14 +254,14 @@ func TestApprovalChannelNeverReadsAnAnswerOfAnotherProtocolAsADecision(t *testin
 }
 
 func TestApprovalChannelRefusesWithTheInvalidTextWhenTheDaemonRefusesInvalid(t *testing.T) {
-	got := askAgainstAnswer(t, fmt.Sprintf(`{"ID":"req-5","Decision":"deny","Refusal":"invalid","protocol":%d}`, protocol.Version))
+	got := askAgainstAnswer(t, contracts.ApprovalAnswer{ID: "req-5", Decision: contracts.DecisionDeny, Refusal: contracts.RefusalInvalid, Protocol: protocol.Version})
 	if got.Allowed() || !strings.Contains(got.Reason, "malformed") || !strings.Contains(got.Reason, "another protocol version") {
 		t.Fatalf("answer %+v, want a refusal whose text covers a malformed request and another protocol version", got)
 	}
 }
 
 func TestApprovalChannelRefusesInFrenchWithTheInvalidText(t *testing.T) {
-	got := askAgainstAnswerIn(t, i18n.French, fmt.Sprintf(`{"ID":"req-5","Decision":"deny","Refusal":"invalid","protocol":%d}`, protocol.Version))
+	got := askAgainstAnswerIn(t, i18n.French, contracts.ApprovalAnswer{ID: "req-5", Decision: contracts.DecisionDeny, Refusal: contracts.RefusalInvalid, Protocol: protocol.Version})
 	if got.Allowed() || !strings.Contains(got.Reason, "malformée") || !strings.Contains(got.Reason, "autre version du protocole") {
 		t.Fatalf("answer %+v, want a french refusal whose text covers a malformed request and another protocol version", got)
 	}

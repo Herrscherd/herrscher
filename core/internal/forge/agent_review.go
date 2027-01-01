@@ -1,9 +1,11 @@
 package forge
 
 import (
-	"errors"
 	"fmt"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 // AgentReviewState is where an agent review of a pull request stands.
@@ -18,7 +20,7 @@ const (
 )
 
 // ErrAgentReviewState reports a state that is none of the four agent review states.
-var ErrAgentReviewState = errors.New("unknown agent review state")
+var ErrAgentReviewState = localized.NewSentinel(clitext.StateFaultAgentReviewState, "unknown agent review state")
 
 // MarshalText writes the wire word of the state and refuses a state that is none of the four.
 func (s AgentReviewState) MarshalText() ([]byte, error) {

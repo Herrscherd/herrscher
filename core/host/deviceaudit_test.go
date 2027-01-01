@@ -14,22 +14,23 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/tailscale/tailscaletest"
-
-	"github.com/Herrscherd/herrscher/core/internal/devicelink"
-	"github.com/Herrscherd/herrscher/core/internal/devices"
-	"github.com/Herrscherd/herrscher/core/internal/devices/devicescmd"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/access/accesscmd"
+	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/devicelink"
+	"github.com/Herrscherd/herrscher/core/internal/devices"
+	"github.com/Herrscherd/herrscher/core/internal/devices/audit"
+	"github.com/Herrscherd/herrscher/core/internal/devices/devicescmd"
 	"github.com/Herrscherd/herrscher/core/internal/metrics"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/tailscale"
+	"github.com/Herrscherd/herrscher/core/internal/tailscale/tailscaletest"
 	"github.com/Herrscherd/herrscher/core/otelexport"
 )
 
@@ -66,10 +67,10 @@ type recordedCommands struct {
 	commands []otelexport.Command
 }
 
-func (r *recordedCommands) ExportCommand(_ context.Context, command otelexport.Command) {
+func (r *recordedCommands) ExportCommand(_ context.Context, recorded otelexport.Command) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.commands = append(r.commands, command)
+	r.commands = append(r.commands, recorded)
 }
 
 func (r *recordedCommands) all() []otelexport.Command {
@@ -131,18 +132,20 @@ func (c *steppedClock) advance(d time.Duration) {
 	c.now = c.now.Add(d)
 }
 
-func auditedRig(t *testing.T, spans commandExporter, counts *metrics.Registry) deviceRig {
+func auditedRig(t *testing.T, spans commandExporter, counts *metrics.Registry, adjustments ...func(*hubNeeds)) deviceRig {
 	t.Helper()
-	return auditedRigAt(t, spans, counts, time.Now)
+	return auditedRigAt(t, spans, counts, time.Now, adjustments...)
 }
 
-func auditedRigAt(t *testing.T, spans commandExporter, counts *metrics.Registry, now func() time.Time) deviceRig {
+func auditedRigAt(t *testing.T, spans commandExporter, counts *metrics.Registry, now func() time.Time, adjustments ...func(*hubNeeds)) deviceRig {
 	t.Helper()
-	fixture := newDeviceFixture(t, time.Now)
-	fixture.hub.deviceSpans = spans
-	fixture.hub.metrics = counts
-	fixture.hub.now = now
-	fixture.hub.approvals = testApprovals(t)
+	audited := func(needs *hubNeeds) {
+		needs.deviceSpans = spans
+		needs.metrics = counts
+		needs.now = now
+		needs.approvals = testApprovals(t)
+	}
+	fixture := newDeviceFixture(t, time.Now, append([]func(*hubNeeds){audited}, adjustments...)...)
 	rig, err := fixture.serve(devicelink.Settings{Listen: "127.0.0.1:0"}, tailscale.Client{})
 	if err != nil {
 		t.Fatal(err)
@@ -153,8 +156,7 @@ func auditedRigAt(t *testing.T, spans commandExporter, counts *metrics.Registry,
 func auditedTailnetRig(t *testing.T, client tailscale.Client, spans commandExporter) deviceRig {
 	t.Helper()
 	const attempts = 5
-	fixture := newDeviceFixture(t, time.Now)
-	fixture.hub.deviceSpans = spans
+	fixture := newDeviceFixture(t, time.Now, func(needs *hubNeeds) { needs.deviceSpans = spans })
 	for range attempts {
 		port := freeLocalPort(t)
 		rig, err := fixture.serve(devicelink.Settings{TailnetPort: port}, client)
@@ -182,13 +184,13 @@ func TestAnAcceptedDeviceCommandIsAuditedWithItsDeviceRoleRouteAndVerb(t *testin
 	id := rig.deviceID().String()
 	requireAuditLine(t, logged.String(), "device="+id, "role=owner", "route=local", "verb=device", "subverb=list", "outcome=accepted", "duration=")
 
-	command := requireOneCommand(t, spans)
-	want := otelexport.Command{Device: id, Role: "owner", Route: "local", Verb: "device", Subverb: "list", Outcome: otelexport.CommandAccepted}
-	if command.Device != want.Device || command.Role != want.Role || command.Route != want.Route || command.Verb != want.Verb || command.Subverb != want.Subverb || command.Outcome != want.Outcome {
-		t.Fatalf("exported %+v, want %+v", command, want)
+	recorded := requireOneCommand(t, spans)
+	want := otelexport.Command{Device: id, Role: "owner", Route: "local", Verb: "device", Subverb: "list", Outcome: string(audit.Accepted)}
+	if recorded.Device != want.Device || recorded.Role != want.Role || recorded.Route != want.Route || recorded.Verb != want.Verb || recorded.Subverb != want.Subverb || recorded.Outcome != want.Outcome {
+		t.Fatalf("exported %+v, want %+v", recorded, want)
 	}
-	if command.Ended.Before(command.Started) {
-		t.Fatalf("span ends before it starts: %+v", command)
+	if recorded.Ended.Before(recorded.Started) {
+		t.Fatalf("span ends before it starts: %+v", recorded)
 	}
 	if got := counts.Snapshot().DeviceCommands; len(got) != 1 || got[0].Outcome != "accepted" || got[0].Role != "owner" || got[0].Count != 1 {
 		t.Fatalf("device command counts = %+v", got)
@@ -201,11 +203,11 @@ func TestTheAuditedDurationIsTheTimeTheCommandTook(t *testing.T) {
 	clock := &steppedClock{now: time.Unix(1000, 0)}
 	rig := auditedRigAt(t, spans, nil, clock.Now)
 	const took = 2 * time.Second
-	timed := contracts.Family(mustName(t, "timed"), contracts.RoleOperator, contracts.Leaf(mustName(t, "run"), contracts.EffectWrite, func(context.Context, contracts.Input) (contracts.Result, error) {
+	timed := command.Family(mustName(t, "timed"), contracts.RoleOperator, command.Leaf(mustName(t, "run"), contracts.EffectWrite, func(context.Context, command.Input) (contracts.Result, error) {
 		clock.advance(took)
 		return contracts.Result{}, nil
 	}))
-	if err := rig.reg.Mount(contracts.Native(), timed); err != nil {
+	if err := rig.reg.Mount(command.Native(), timed); err != nil {
 		t.Fatal(err)
 	}
 	creds := rig.pairAndApprove("owner")
@@ -213,9 +215,9 @@ func TestTheAuditedDurationIsTheTimeTheCommandTook(t *testing.T) {
 		t.Fatalf("timed run: %v", *resp.Err)
 	}
 	requireAuditLine(t, logged.String(), "verb=timed", "subverb=run", "outcome=accepted", "duration=2s")
-	command := requireOneCommand(t, spans)
-	if got := command.Ended.Sub(command.Started); got != took {
-		t.Fatalf("the span lasted %v, want %v: %+v", got, took, command)
+	recorded := requireOneCommand(t, spans)
+	if got := recorded.Ended.Sub(recorded.Started); got != took {
+		t.Fatalf("the span lasted %v, want %v: %+v", got, took, recorded)
 	}
 }
 
@@ -229,8 +231,8 @@ func TestARoleRefusalIsAuditedAsRefusedByRole(t *testing.T) {
 		t.Fatal("a viewer wrote a secret")
 	}
 	requireAuditLine(t, logged.String(), "role=viewer", "verb=env", "subverb=set", "outcome=refused_role")
-	if command := requireOneCommand(t, spans); command.Outcome != otelexport.CommandRefusedByRole {
-		t.Fatalf("outcome = %q, want refused_role", command.Outcome)
+	if recorded := requireOneCommand(t, spans); recorded.Outcome != string(audit.RefusedByRole) {
+		t.Fatalf("outcome = %q, want refused_role", recorded.Outcome)
 	}
 	if got := counts.Snapshot().DeviceCommands; len(got) != 1 || got[0].Outcome != "refused_role" || got[0].Role != "viewer" {
 		t.Fatalf("device command counts = %+v", got)
@@ -250,12 +252,12 @@ func TestASecretPassedToEnvSetNeverReachesTheLogTheSpanOrTheCounts(t *testing.T)
 	if strings.Contains(logged.String(), auditSecret) {
 		t.Fatalf("the secret reached the log:\n%s", logged.String())
 	}
-	command := requireOneCommand(t, spans)
-	if strings.Contains(fmt.Sprintf("%+v", command), auditSecret) {
-		t.Fatalf("the secret reached the span: %+v", command)
+	recorded := requireOneCommand(t, spans)
+	if strings.Contains(fmt.Sprintf("%+v", recorded), auditSecret) {
+		t.Fatalf("the secret reached the span: %+v", recorded)
 	}
-	if command.Verb != "env" || command.Subverb != "set" {
-		t.Fatalf("verb = %q %q, want env set", command.Verb, command.Subverb)
+	if recorded.Verb != "env" || recorded.Subverb != "set" {
+		t.Fatalf("verb = %q %q, want env set", recorded.Verb, recorded.Subverb)
 	}
 	for _, count := range counts.Snapshot().DeviceCommands {
 		if strings.Contains(fmt.Sprintf("%+v", count), auditSecret) {
@@ -276,9 +278,9 @@ func TestAnUnknownVerbIsAuditedWithoutItsArguments(t *testing.T) {
 	if strings.Contains(logged.String(), auditSecret) {
 		t.Fatalf("an argument reached the log:\n%s", logged.String())
 	}
-	command := requireOneCommand(t, spans)
-	if command.Verb != unknownVerb || command.Outcome != otelexport.CommandErrored {
-		t.Fatalf("exported %+v", command)
+	recorded := requireOneCommand(t, spans)
+	if recorded.Verb != audit.UnknownVerb || recorded.Outcome != string(audit.Errored) {
+		t.Fatalf("exported %+v", recorded)
 	}
 }
 
@@ -292,8 +294,8 @@ func TestATailnetCommandIsAuditedAsTailnet(t *testing.T) {
 		t.Fatalf("schedule list: %v", *resp.Err)
 	}
 	requireAuditLine(t, logged.String(), "route=tailnet", "verb=schedule", "subverb=list", "outcome=accepted")
-	if command := requireOneCommand(t, spans); command.Route != devices.RouteTailnet {
-		t.Fatalf("route = %q, want tailnet", command.Route)
+	if recorded := requireOneCommand(t, spans); recorded.Route != devices.RouteTailnet {
+		t.Fatalf("route = %q, want tailnet", recorded.Route)
 	}
 }
 
@@ -307,8 +309,8 @@ func TestATailnetRefusalByRoleIsAuditedOnTheTailnetRoute(t *testing.T) {
 		t.Fatal("a viewer wrote a secret over the tailnet")
 	}
 	requireAuditLine(t, logged.String(), "route=tailnet", "role=viewer", "verb=env", "subverb=set", "outcome=refused_role")
-	if command := requireOneCommand(t, spans); command.Route != devices.RouteTailnet || command.Outcome != otelexport.CommandRefusedByRole {
-		t.Fatalf("exported %+v, want a tailnet refusal by role", command)
+	if recorded := requireOneCommand(t, spans); recorded.Route != devices.RouteTailnet || recorded.Outcome != string(audit.RefusedByRole) {
+		t.Fatalf("exported %+v, want a tailnet refusal by role", recorded)
 	}
 }
 
@@ -330,20 +332,20 @@ func TestWithoutAnExportTheCommandStillRunsAndIsStillLogged(t *testing.T) {
 }
 
 func TestTheOutcomeOfAFailedCommandNamesItsKind(t *testing.T) {
-	human := cli.Phrase("answered by the owner", errHumanAnswerRole)
+	human := cli.Phrase("answered by the owner", admission.ErrHumanAnswerRole)
 	for _, tc := range []struct {
 		name string
 		err  error
-		want otelexport.CommandOutcome
+		want audit.Outcome
 	}{
-		{name: "accepted", err: nil, want: otelexport.CommandAccepted},
-		{name: "no roles", err: devicescmd.ErrNeedsRoles, want: otelexport.CommandRefusedByRole},
-		{name: "role table", err: accesscmd.ErrNeedsLocal, want: otelexport.CommandRefusedByRole},
-		{name: "scoped answer", err: errScopedAnswerRole, want: otelexport.CommandRefusedByRole},
-		{name: "access denied", err: &accessDeniedError{Reason: "no"}, want: otelexport.CommandRefusedByRole},
-		{name: "human answer", err: human, want: otelexport.CommandRefusedHuman},
-		{name: "wrapped human answer", err: fmt.Errorf("approve: %w", errHumanAnswerRole), want: otelexport.CommandRefusedHuman},
-		{name: "failure", err: errors.New("boom"), want: otelexport.CommandErrored},
+		{name: "accepted", err: nil, want: audit.Accepted},
+		{name: "no roles", err: devicescmd.ErrNeedsRoles, want: audit.RefusedByRole},
+		{name: "role table", err: accesscmd.ErrNeedsLocal, want: audit.RefusedByRole},
+		{name: "scoped answer", err: admission.ErrScopedAnswerRole, want: audit.RefusedByRole},
+		{name: "access denied", err: &admission.DeniedError{Reason: "no"}, want: audit.RefusedByRole},
+		{name: "human answer", err: human, want: audit.RefusedHuman},
+		{name: "wrapped human answer", err: fmt.Errorf("approve: %w", admission.ErrHumanAnswerRole), want: audit.RefusedHuman},
+		{name: "failure", err: errors.New("boom"), want: audit.Errored},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if got := commandOutcomeOf(tc.err); got != tc.want {
@@ -386,9 +388,9 @@ func TestAMalformedRequestFromADeviceIsAuditedWithoutItsContent(t *testing.T) {
 	if len(commands) != 2 {
 		t.Fatalf("exported %d commands, want 2: %+v", len(commands), commands)
 	}
-	for _, command := range commands {
-		if command.Verb != unknownVerb || command.Outcome != otelexport.CommandErrored || command.Subverb != "" || command.Route != devices.RouteLocal {
-			t.Fatalf("exported %+v, want an errored unknown verb on the local route", command)
+	for _, recorded := range commands {
+		if recorded.Verb != audit.UnknownVerb || recorded.Outcome != string(audit.Errored) || recorded.Subverb != "" || recorded.Route != devices.RouteLocal {
+			t.Fatalf("exported %+v, want an errored unknown verb on the local route", recorded)
 		}
 	}
 	if strings.Contains(fmt.Sprintf("%+v", commands), auditSecret) {
@@ -407,7 +409,7 @@ func TestAHangUpMidCommandIsAuditedAsErrored(t *testing.T) {
 	rig := auditedRig(t, spans, nil)
 	creds := rig.pairAndApprove("owner")
 	outcome := make(chan error, 1)
-	slow := contracts.Family(mustName(t, "slow"), contracts.RoleOperator, contracts.Leaf(mustName(t, "wait"), contracts.EffectWrite, func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
+	slow := command.Family(mustName(t, "slow"), contracts.RoleOperator, command.Leaf(mustName(t, "wait"), contracts.EffectWrite, func(ctx context.Context, _ command.Input) (contracts.Result, error) {
 		select {
 		case <-ctx.Done():
 			outcome <- ctx.Err()
@@ -417,7 +419,7 @@ func TestAHangUpMidCommandIsAuditedAsErrored(t *testing.T) {
 			return contracts.Result{}, errNeverCancelled
 		}
 	}))
-	if err := rig.reg.Mount(contracts.Native(), slow); err != nil {
+	if err := rig.reg.Mount(command.Native(), slow); err != nil {
 		t.Fatal(err)
 	}
 	conn, err := devicelink.Dial(t.Context(), rig.addr, creds, devicelink.ChannelCommand)
@@ -433,8 +435,8 @@ func TestAHangUpMidCommandIsAuditedAsErrored(t *testing.T) {
 		t.Fatalf("the command ended with %v, want its context cancelled by the hang-up", got)
 	}
 	requireAuditLine(t, logged.String(), "verb=slow", "subverb=wait", "outcome=error")
-	if command := requireOneCommand(t, spans); command.Outcome != otelexport.CommandErrored {
-		t.Fatalf("outcome = %q, want error", command.Outcome)
+	if recorded := requireOneCommand(t, spans); recorded.Outcome != string(audit.Errored) {
+		t.Fatalf("outcome = %q, want error", recorded.Outcome)
 	}
 }
 
@@ -442,10 +444,10 @@ func TestAnApprovalAnsweredByAnOperatorIsAuditedAsRefusedHuman(t *testing.T) {
 	logged := captureLog(t)
 	spans := &recordedCommands{}
 	counts := metrics.NewRegistry()
-	rig := auditedRig(t, spans, counts)
 	const approvalID = "audit-human"
-	rig.hub.approvals = testApprovals(t, named(approvalID))
-	if err := mountApproveFamily(rig.reg, clitext.NewMessages(), fixedLanguage(i18n.English), rig.st, rig.hub.approvals, consentOver(rig.st, rig.hub.approvals), nil, accessOver(t, rig.st, newSessionTable(clitext.NewMessages(), fixedLanguageSource(i18n.English), nil)), nil); err != nil {
+	approvals := testApprovals(t, named(approvalID))
+	rig := auditedRig(t, spans, counts, func(needs *hubNeeds) { needs.approvals = approvals })
+	if err := mountApproveFamily(rig.reg, clitext.NewMessages(), fixedLanguage(i18n.English), rig.st, rig.hub.approvals, consentOver(rig.st, rig.hub.approvals), nil, accessOver(t, rig.st, newSessionTable(tableNeeds{messages: clitext.NewMessages(), language: fixedLanguageSource(i18n.English)})), nil); err != nil {
 		t.Fatal(err)
 	}
 	operator := rig.pairAndApprove("operator")
@@ -457,8 +459,8 @@ func TestAnApprovalAnsweredByAnOperatorIsAuditedAsRefusedHuman(t *testing.T) {
 		t.Fatal("the refused answer settled the approval")
 	}
 	requireAuditLine(t, logged.String(), "role=operator", "verb=approve", "subverb=allow", "outcome=refused_human")
-	if command := requireOneCommand(t, spans); command.Outcome != otelexport.CommandRefusedHuman || command.Role != "operator" {
-		t.Fatalf("exported %+v, want refused_human by an operator", command)
+	if recorded := requireOneCommand(t, spans); recorded.Outcome != string(audit.RefusedHuman) || recorded.Role != "operator" {
+		t.Fatalf("exported %+v, want refused_human by an operator", recorded)
 	}
 	if got := counts.Snapshot().DeviceCommands; len(got) != 1 || got[0].Outcome != "refused_human" || got[0].Role != "operator" {
 		t.Fatalf("device command counts = %+v", got)
@@ -480,7 +482,7 @@ func TestAMalformedRequestIsAuditedWhenTheRoleTableCannotBeRead(t *testing.T) {
 	if got := countAuditLines(logged.String(), "verb=unknown", "outcome=error"); got != 1 {
 		t.Fatalf("%d malformed-request lines, want 1 in:\n%s", got, logged.String())
 	}
-	if commands := spans.all(); len(commands) != 1 || commands[0].Outcome != otelexport.CommandErrored {
+	if commands := spans.all(); len(commands) != 1 || commands[0].Outcome != string(audit.Errored) {
 		t.Fatalf("exported %+v, want one errored command", commands)
 	}
 }

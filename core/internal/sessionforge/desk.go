@@ -8,8 +8,9 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	contractsforge "github.com/Herrscherd/herrscher-contracts/forge"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/checkout"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
@@ -61,7 +62,7 @@ type Announcer interface {
 
 // Delegate starts a session of an agent on a task for another session, and returns its name. It
 // calls beforeSeed with that name before the task is given.
-type Delegate func(ctx context.Context, request contracts.DelegateRequest, beforeSeed func(reviewer string) error) (string, error)
+type Delegate func(ctx context.Context, request gateway.DelegateRequest, beforeSeed func(reviewer string) error) (string, error)
 
 // Needs is what a desk works with. Limit bounds one exchange with the forge, AccountLimit all the
 // reads of the connected account of one command together, SpawnLimit the start of a reviewer.
@@ -71,8 +72,8 @@ type Needs struct {
 	Messages     *clitext.Messages
 	Language     func(session string) i18n.Language
 	Store        Store
-	Credentials  func(ctx context.Context, repo contracts.ForgeRepoRef, effect contracts.Effect) (contracts.ForgeCredentials, error)
-	Open         func(ctx context.Context, host contracts.ForgeHost, credentials contracts.ForgeCredentials) (contracts.Forge, error)
+	Credentials  func(ctx context.Context, repo contractsforge.RepoRef, effect contracts.Effect) (contractsforge.Credentials, error)
+	Open         func(ctx context.Context, host contracts.ForgeHost, credentials contractsforge.Credentials) (contractsforge.Forge, error)
 	Git          checkout.Runner
 	Clock        prwatch.Clock
 	Limit        time.Duration
@@ -80,7 +81,6 @@ type Needs struct {
 	SpawnLimit   time.Duration
 	Reviews      *reviewloop.Loop
 	Announcer    Announcer
-	Delegate     Delegate
 }
 
 // Desk serves the work of the sessions at the forge.
@@ -99,8 +99,8 @@ func NewDesk(needs Needs) *Desk {
 
 type target struct {
 	name  string
-	forge contracts.Forge
-	ref   contracts.PullRequestRef
+	forge contractsforge.Forge
+	ref   contractsforge.PullRequestRef
 }
 
 func (d *Desk) bounded(ctx context.Context) (context.Context, context.CancelFunc) {
@@ -133,10 +133,10 @@ func (d *Desk) workTree(sess Session) (workTree, error) {
 	return workTree{git: d.needs.Git, dir: sess.Dir}, nil
 }
 
-func (d *Desk) grantVerifiedOrigin(ctx context.Context, tree workTree, effect contracts.Effect) (contracts.ForgeRepoRef, contracts.ForgeCredentials, error) {
+func (d *Desk) grantVerifiedOrigin(ctx context.Context, tree workTree, effect contracts.Effect) (contractsforge.RepoRef, contractsforge.Credentials, error) {
 	repo, err := tree.verifiedOrigin(ctx)
 	if err != nil {
-		return contracts.ForgeRepoRef{}, nil, err
+		return contractsforge.RepoRef{}, nil, err
 	}
 	credentials, err := d.needs.Credentials(ctx, repo, effect)
 	return repo, credentials, err
@@ -163,7 +163,7 @@ func (d *Desk) target(ctx context.Context, name string, effect contracts.Effect)
 	if err != nil {
 		return target{}, err
 	}
-	ref, err := contracts.NewPullRequestRef(repo, sess.PullRequest.Number)
+	ref, err := contractsforge.NewPullRequestRef(repo, sess.PullRequest.Number)
 	if err != nil {
 		return target{}, err
 	}

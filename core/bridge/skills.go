@@ -6,7 +6,7 @@ import (
 	"log/slog"
 	"strings"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/config"
 )
@@ -54,7 +54,7 @@ func (n skillNotices) ExpansionCut(name, path string) string {
 }
 
 type skillSession struct {
-	backend       contracts.Backend
+	backend       backend.Backend
 	dir           string
 	budget        func() (SkillBudget, error)
 	offered       Skills
@@ -71,8 +71,8 @@ type skillSession struct {
 	hiddenApplied bool
 }
 
-func newSkillSession(log *slog.Logger, backend contracts.Backend, dir string, budgets Budgets, offered Skills) *skillSession {
-	return &skillSession{backend: backend, dir: dir, budget: budgets.skillReader(), offered: offered, log: log, messages: newBridgeMessages(log)}
+func newSkillSession(log *slog.Logger, turnEngine backend.Backend, dir string, budgets Budgets, offered Skills) *skillSession {
+	return &skillSession{backend: turnEngine, dir: dir, budget: budgets.skillReader(), offered: offered, log: log, messages: newBridgeMessages(log)}
 }
 
 func (s *skillSession) resolve() (SkillEngine, error) {

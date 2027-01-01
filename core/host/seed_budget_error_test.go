@@ -8,12 +8,13 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 )
 
 func writeSeedAgentBudget(t *testing.T, stateDir, content string) {
@@ -30,13 +31,11 @@ func writeSeedAgentBudget(t *testing.T, stateDir, content string) {
 func runSeedOneTurn(t *testing.T, sess state.Session, runtime oneShotSeedRuntime) []contracts.Event {
 	t.Helper()
 	in := make(chan contracts.Event, 2)
-	in <- contracts.Event{T: eventwire.EventLanguage, Value: i18n.French.String()}
-	in <- contracts.Event{T: eventwire.EventInput, Text: "hello"}
+	in <- contracts.Event{Body: contracts.LanguageEvent{Language: i18n.French.String()}}
+	in <- contracts.Event{Body: contracts.InputEvent{Text: "hello"}}
 	close(in)
 	out := make(chan contracts.Event, 8)
-	bridgeErr := make(chan error, 1)
-	runOneShotBridge(context.Background(), func() {}, sess, nil, runtime, in, out, bridgeErr)
-	if err := <-bridgeErr; err != nil {
+	if err := runtime.answer(t.Context(), sess, nil, in, out); err != nil {
 		t.Fatalf("the seed must answer the turn rather than end with an error, got %v", err)
 	}
 	var events []contracts.Event
@@ -49,8 +48,8 @@ func runSeedOneTurn(t *testing.T, sess state.Session, runtime oneShotSeedRuntime
 func seedRefusals(events []contracts.Event) []string {
 	var texts []string
 	for i := range events {
-		if events[i].Outcome == contracts.TurnFailed {
-			texts = append(texts, events[i].Text)
+		if eventview.Of(events[i]).Outcome == contracts.TurnFailed {
+			texts = append(texts, eventview.Of(events[i]).Text)
 		}
 	}
 	return texts
@@ -69,7 +68,7 @@ func TestTheSeedReportsAMalformedSkillBudgetInTheSessionLanguage(t *testing.T) {
 		persists:        newPersistWrites(),
 		messages:        clitext.NewMessages(),
 		sessionLanguage: french,
-		backend: func(context.Context, state.Session) (contracts.Backend, error) {
+		backend: func(context.Context, state.Session) (backend.Backend, error) {
 			return idleSeedBackend{}, nil
 		},
 	}
@@ -81,7 +80,7 @@ func TestTheSeedReportsAMalformedSkillBudgetInTheSessionLanguage(t *testing.T) {
 
 type idleSeedBackend struct{}
 
-func (idleSeedBackend) Respond(context.Context, contracts.Prompt, func(contracts.BackendEvent)) (string, error) {
+func (idleSeedBackend) Respond(context.Context, contracts.Prompt, func(backend.Event)) (string, error) {
 	return "", nil
 }
 
@@ -108,7 +107,7 @@ func TestTheSeedReportsAMenuFloorInTheSessionLanguage(t *testing.T) {
 		persists:        newPersistWrites(),
 		messages:        clitext.NewMessages(),
 		sessionLanguage: french,
-		backend: func(context.Context, state.Session) (contracts.Backend, error) {
+		backend: func(context.Context, state.Session) (backend.Backend, error) {
 			return idleSeedBackend{}, nil
 		},
 	}

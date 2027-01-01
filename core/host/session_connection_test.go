@@ -11,42 +11,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/connection/relay"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/connectionview"
 )
-
-func TestASessionBoundToTheDefaultConnectionKeepsItUntilItCloses(t *testing.T) {
-	catalog := connectionTestCatalog(t)
-	createTestProfile(t, catalog, "max-1")
-	createTestProfile(t, catalog, "max-2")
-	st := connectionTestState(t)
-	if err := st.SetDefaultConnection("testbackend:max-1", backendfixture.Kind, catalog.over(st).FoundIDs); err != nil {
-		t.Fatal(err)
-	}
-	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "revue", Vendor: backendfixture.Kind}, nil); err != nil {
-		t.Fatal(err)
-	}
-	sess, _ := st.FindSession("revue")
-	bound, err := bindSessionConnection(st, catalog.over(st), sess, time.Now())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if bound.Connection != "testbackend:max-1" {
-		t.Fatalf("session connection = %q, want the default banyan:max-1", bound.Connection)
-	}
-	if err = st.SetDefaultConnection("testbackend:max-2", backendfixture.Kind, catalog.over(st).FoundIDs); err != nil {
-		t.Fatal(err)
-	}
-	sess, _ = st.FindSession("revue")
-	again, err := bindSessionConnection(st, catalog.over(st), sess, time.Now())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if again.Connection != "testbackend:max-1" {
-		t.Fatalf("session connection = %q after the default moved, want the bound banyan:max-1 kept", again.Connection)
-	}
-	if persisted, _ := st.FindSession("revue"); persisted.Connection != "testbackend:max-1" {
-		t.Fatalf("persisted connection = %q, want banyan:max-1", persisted.Connection)
-	}
-}
 
 func TestASessionBoundToADeclaredConnectionBlocksItsRemoval(t *testing.T) {
 	catalog := connectionTestCatalog(t)
@@ -59,7 +25,7 @@ func TestASessionBoundToADeclaredConnectionBlocksItsRemoval(t *testing.T) {
 		t.Fatal(err)
 	}
 	sess, _ := st.FindSession("revue")
-	if _, err := bindSessionConnection(st, catalog.over(st), sess, time.Now()); err != nil {
+	if _, err := connectionview.Bind(st, catalog.over(st), sess, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	err := runConnection(WithLocalOperator(t.Context()), connectionTestRegistry(t, st, catalog, &relay.Hub{}, nil), "remove", nil, "testbackend:work")

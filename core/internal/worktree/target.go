@@ -3,6 +3,7 @@ package worktree
 import (
 	"context"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/Herrscherd/herrscher/core/internal/sessiondiff"
@@ -20,6 +21,35 @@ func (t Target) Name() string {
 		return t.Repository
 	}
 	return t.Project
+}
+
+// TargetAt returns the repository that place names among the known projects: a project that holds a single repository, or
+// one repository by its name. An empty place is the project own, its first repository when it holds several.
+func TargetAt(known []Project, own, place string) (Target, bool) {
+	if place == "" {
+		return ownTarget(known, own)
+	}
+	for _, project := range known {
+		if len(project.Repositories) > 1 {
+			if slices.Contains(project.Repositories, place) {
+				return Target{Project: project.Name, Repository: place}, true
+			}
+			continue
+		}
+		if project.Name == place || slices.Contains(project.Repositories, place) {
+			return Target{Project: project.Name}, true
+		}
+	}
+	return Target{}, false
+}
+
+func ownTarget(known []Project, own string) (Target, bool) {
+	for _, project := range known {
+		if project.Name == own && len(project.Repositories) > 1 {
+			return Target{Project: own, Repository: project.Repositories[0]}, true
+		}
+	}
+	return Target{Project: own}, own != ""
 }
 
 func (t Target) folder(workspaces Workspaces) (string, error) {

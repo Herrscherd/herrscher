@@ -5,12 +5,13 @@ import (
 	"fmt"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/coordination"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/coordinationview"
 )
 
 type fakeSessions struct{ list []state.Session }
@@ -33,7 +34,7 @@ func (f fakeAgents) Get(name string) (agent.Agent, bool) {
 func (f fakeAgents) List() ([]agent.Agent, error) { return f.roster, nil }
 
 type fakeLifecycle struct {
-	spec          contracts.CreateSession
+	spec          gateway.CreateSession
 	vendor, model string
 	created       int
 	refuseAt      int
@@ -42,7 +43,7 @@ type fakeLifecycle struct {
 	closeErr      error
 }
 
-func (f *fakeLifecycle) CreateCoordinated(_ context.Context, spec contracts.CreateSession, vendor, model string) (contracts.Result, error) {
+func (f *fakeLifecycle) CreateCoordinated(_ context.Context, spec gateway.CreateSession, vendor, model string) (contracts.Result, error) {
 	f.created++
 	if f.created == f.refuseAt {
 		return contracts.Result{}, f.createErr
@@ -104,16 +105,18 @@ func (j *workerJournal) setPosture(_ context.Context, worker, mode string) error
 type coordinationWorld struct {
 	sessions  []state.Session
 	agents    fakeAgents
-	lifecycle coordinatedLifecycle
+	lifecycle coordinationview.Lifecycle
 	worktrees coordination.Worktrees
 	journal   *workerJournal
 	inbox     coordination.Inbox
+	cohorts   *coordination.Cohorts
 }
 
-func newCoordinationWorld(lifecycle coordinatedLifecycle, sessions ...state.Session) *coordinationWorld {
+func newCoordinationWorld(lifecycle coordinationview.Lifecycle, sessions ...state.Session) *coordinationWorld {
 	journal := &workerJournal{}
 	return &coordinationWorld{
 		sessions:  sessions,
+		cohorts:   coordination.NewCohorts(),
 		agents:    fakeAgents{known: map[string]bool{"scripter": true}},
 		lifecycle: lifecycle,
 		worktrees: fakeWorktrees{},
@@ -130,14 +133,14 @@ func (w *coordinationWorld) hire(agents ...agent.Agent) {
 }
 
 func (w *coordinationWorld) coordinator() *coordination.Coordinator {
-	messages := clitext.NewMessages()
 	return coordination.New(coordination.Needs{
-		Messages:  messages,
-		Sessions:  coordinatedSessions{recorded: fakeSessions{list: w.sessions}, lifecycle: w.lifecycle, setDone: w.journal.setDone},
-		Agents:    coordinatedAgents{agents: w.agents, messages: messages},
+		Messages:  clitext.NewMessages(),
+		Sessions:  coordinationview.Sessions{Recorded: fakeSessions{list: w.sessions}, Lifecycle: w.lifecycle, SetDone: w.journal.setDone},
+		Agents:    coordinationview.Agents{Roster: w.agents},
 		Worktrees: w.worktrees,
-		Postures:  workerPostures{gates: ungatedBackend, standing: func() string { return "bypass" }, set: w.journal.setPosture},
+		Postures:  coordinationview.Postures{Gates: ungatedBackend, Standing: func() string { return "bypass" }, Assign: w.journal.setPosture},
 		Inbox:     w.inbox,
+		Cohorts:   w.cohorts,
 	})
 }
 

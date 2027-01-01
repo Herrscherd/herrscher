@@ -6,16 +6,15 @@ import (
 	"log/slog"
 	"sync"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher/core/internal/issuetrigger"
 )
 
 // Trigger opens the session of an announced issue. Offer refuses with issuetrigger.ErrNotOffered
 // the issue it does not select, and claims the one it does until the returned opening has run.
 type Trigger interface {
-	Serves(repo contracts.ForgeRepoRef) bool
-	Offer(repo contracts.ForgeRepoRef, issue contracts.Issue, texts []string) (func(context.Context) error, error)
+	Serves(repo forge.RepoRef) bool
+	Offer(repo forge.RepoRef, issue forge.Issue, texts []string) (func(context.Context) error, error)
 }
 
 type admission struct {

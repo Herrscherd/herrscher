@@ -7,8 +7,9 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/settings"
@@ -56,7 +57,7 @@ type rig struct {
 	unheard  error
 }
 
-func newRig(t *testing.T, path string, plugins []contracts.Plugin) *rig {
+func newRig(t *testing.T, path string, plugins []plugin.Plugin) *rig {
 	t.Helper()
 	built := &rig{registry: cli.NewRegistry(clitext.NewMessages()), chosen: &choices{}, spoken: i18n.English}
 	file := func() string { return path }
@@ -65,7 +66,7 @@ func newRig(t *testing.T, path string, plugins []contracts.Plugin) *rig {
 		Messages:  clitext.NewMessages(),
 		Language:  func() i18n.Language { return built.spoken },
 		Variables: variables,
-		Plugins:   settings.NewPlugins(func() []contracts.Plugin { return plugins }, variables),
+		Plugins:   settings.NewPlugins(func() []plugin.Plugin { return plugins }, variables),
 		Config:    settings.NewConfig(file),
 		Daemon: settings.NewDaemon(settings.DaemonNeeds{
 			Channels: built.chosen,
@@ -94,7 +95,7 @@ func (r *rig) run(ctx context.Context, argv ...string) (string, error) {
 
 func runVerb(ctx context.Context, t *testing.T, built *rig, path []string, args map[string]string) (string, error) {
 	t.Helper()
-	result, err := built.registry.Run(ctx, path, contracts.Input{Args: args})
+	result, err := built.registry.Run(ctx, path, command.Input{Args: args})
 	if err != nil {
 		return "", err
 	}
@@ -106,7 +107,7 @@ func runEnvVerb(t *testing.T, path, verb string, args map[string]string) (string
 	return runVerb(t.Context(), t, newRig(t, path, nil), []string{familyEnv, verb}, args)
 }
 
-func runSettingsVerb(ctx context.Context, t *testing.T, path, verb string, plugins []contracts.Plugin, args map[string]string) (string, error) {
+func runSettingsVerb(ctx context.Context, t *testing.T, path, verb string, plugins []plugin.Plugin, args map[string]string) (string, error) {
 	t.Helper()
 	return runVerb(ctx, t, newRig(t, path, plugins), []string{familySettings, verb}, args)
 }
@@ -118,8 +119,8 @@ func useEnvState(t *testing.T) (string, string) {
 	return stateDir, filepath.Join(stateDir, "herrscher.env")
 }
 
-func settingsFixture() []contracts.Plugin {
-	return []contracts.Plugin{{Manifest: contracts.Manifest{
+func settingsFixture() []plugin.Plugin {
+	return []plugin.Plugin{{Manifest: contracts.Manifest{
 		Kind: "fixture",
 		Config: []contracts.Setting{
 			{Key: "port", Env: "HERRSCHER_FIXTURE_PORT", Kind: contracts.SettingNumber, Default: "8080"},

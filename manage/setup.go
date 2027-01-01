@@ -11,12 +11,13 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher/core/agentlaunch"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/envx"
-	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/localized"
+	"github.com/Herrscherd/herrscher/core/statedir"
+	"github.com/Herrscherd/herrscher/core/terminalcmd"
 	"github.com/Herrscherd/herrscher/internal/errwriter"
 )
 
@@ -56,31 +57,31 @@ func sectionList(available setupModules) string {
 // rebuilds. An optional section name opens that screen directly; an existing
 // settings file opens the dashboard. With --yes or a stack parameter it composes the
 // stack without prompting, which is the path for scripts.
-func SetupRun(ctx context.Context, messages *clitext.Messages, input contracts.Input) int {
+func SetupRun(ctx context.Context, messages *clitext.Messages, input command.Input) int {
 	out, errOut := errwriter.New(os.Stdout), errwriter.New(os.Stderr)
 	terminal := isTerminal(os.Stdin) && isTerminal(os.Stdout)
 	return errwriter.Finish(setupHost(ctx, messages, availableModules(), out, errOut, terminal, input), out, errOut)
 }
 
-func setupHost(ctx context.Context, messages *clitext.Messages, available setupModules, out, errOut *errwriter.Writer, terminal bool, input contracts.Input) int {
-	if input.Bool(host.ListParam) {
+func setupHost(ctx context.Context, messages *clitext.Messages, available setupModules, out, errOut *errwriter.Writer, terminal bool, input command.Input) int {
+	if input.Bool(terminalcmd.ListParam) {
 		writeCatalog(messages, out, available)
 		return 0
 	}
-	hostDir := input.Get(host.HostFlagParam)
+	hostDir := input.Get(terminalcmd.HostFlagParam)
 	if hostDir != "" {
 		if _, err := resolveHost(messages, hostDir); err != nil {
 			errOut.Println(err)
 			return exitUsage
 		}
 	}
-	stack := input.Bool(host.YesParam) || stackFlagsSet(input)
+	stack := input.Bool(terminalcmd.YesParam) || stackFlagsSet(input)
 	if err := checkSetupMode(messages, input, stack); err != nil {
 		errOut.Println(err)
 		return exitUsage
 	}
 	if stack {
-		return composeStack(ctx, messages, out, errOut, stackOptions{modules: available, hostDir: hostDir, noBuild: input.Bool(host.NoBuildParam), noTrial: input.Bool(host.NoTrialParam), choices: setupChoices(available, input), extras: withModules(input)})
+		return composeStack(ctx, messages, out, errOut, stackOptions{modules: available, hostDir: hostDir, noBuild: input.Bool(terminalcmd.NoBuildParam), noTrial: input.Bool(terminalcmd.NoTrialParam), choices: setupChoices(available, input), extras: withModules(input)})
 	}
 	screen, err := setupEntry(messages, available, input.Rest)
 	if err != nil {
@@ -95,7 +96,7 @@ func setupHost(ctx context.Context, messages *clitext.Messages, available setupM
 	return runSetup(ctx, messages, errOut, deps, screen)
 }
 
-func setupChoices(available setupModules, input contracts.Input) map[string]string {
+func setupChoices(available setupModules, input command.Input) map[string]string {
 	choices := make(map[string]string, len(categories()))
 	for _, cat := range categories() {
 		choices[cat] = available.recommendedKind(cat)
@@ -106,9 +107,9 @@ func setupChoices(available setupModules, input contracts.Input) map[string]stri
 	return choices
 }
 
-func withModules(input contracts.Input) []string {
+func withModules(input command.Input) []string {
 	var modules []string
-	for _, module := range strings.Split(input.Get(host.WithParam), ",") {
+	for _, module := range strings.Split(input.Get(terminalcmd.WithParam), ",") {
 		if module = strings.TrimSpace(module); module != "" {
 			modules = append(modules, module)
 		}
@@ -116,14 +117,14 @@ func withModules(input contracts.Input) []string {
 	return modules
 }
 
-func checkSetupMode(messages *clitext.Messages, input contracts.Input, stack bool) error {
+func checkSetupMode(messages *clitext.Messages, input command.Input, stack bool) error {
 	if stack {
 		if len(input.Rest) > 0 {
 			return failure(messages, errStackTakesNoSection, clitext.SetupStackTakesNoSection, clitext.Params{clitext.ParamName: input.Rest[0]})
 		}
 		return nil
 	}
-	for _, name := range []string{host.NoBuildParam, host.NoTrialParam} {
+	for _, name := range []string{terminalcmd.NoBuildParam, terminalcmd.NoTrialParam} {
 		if _, given := input.Lookup(name); given {
 			return failure(messages, errStackFlagNeedsYes, clitext.SetupStackFlagNeedsYes, clitext.Params{clitext.ParamName: name})
 		}
@@ -148,7 +149,7 @@ func setupEntry(messages *clitext.Messages, available setupModules, rest []strin
 }
 
 func liveDeps(messages *clitext.Messages, available setupModules, hostDir string) setupDeps {
-	models := host.DefaultModelDiscovery(messages)
+	models := agentlaunch.DefaultModelDiscovery(messages)
 	deps := setupDeps{
 		modules:     available,
 		prober:      liveProber(),
@@ -197,7 +198,7 @@ func runSetup(ctx context.Context, messages *clitext.Messages, errOut *errwriter
 // FirstRun reports whether this machine has neither a settings file nor a host
 // state yet, the case where a bare herrscher opens the setup.
 func FirstRun() bool {
-	for _, path := range []string{envTarget(), host.DefaultStatePath()} {
+	for _, path := range []string{envTarget(), statedir.DefaultStatePath()} {
 		if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
 			return false
 		}

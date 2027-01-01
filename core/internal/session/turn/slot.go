@@ -8,8 +8,6 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/timeline"
 )
 
@@ -94,10 +92,10 @@ func (s *slot) openedAt() (time.Time, bool) {
 }
 
 func (s *slot) note(event contracts.Event) {
-	if event.T != eventwire.EventThinking && event.T != eventwire.EventStatus {
+	if event.Body.Type() != contracts.EventThinking && event.Body.Type() != contracts.EventStatus {
 		return
 	}
-	text := timeline.BoundField(strings.TrimSpace(event.Text))
+	text := timeline.BoundField(strings.TrimSpace(timeline.TextOf(event.Body)))
 	if text == "" {
 		return
 	}

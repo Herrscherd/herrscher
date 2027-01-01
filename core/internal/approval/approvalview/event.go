@@ -4,8 +4,6 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/protocol"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 )
@@ -29,11 +27,11 @@ func (a Asked) AnswererEvents() []contracts.Event {
 }
 
 func (a Asked) events(subject string) []contracts.Event {
-	events := []contracts.Event{{T: eventwire.EventApproval, Value: a.ID, Text: DeadlineText(a.Deadline)}}
+	events := []contracts.Event{{Body: contracts.ApprovalEvent{ID: a.ID, Deadline: DeadlineText(a.Deadline)}}}
 	if a.Risk != nil {
-		events = append(events, contracts.Event{T: eventwire.EventApprovalRisk, Value: a.ID, Text: a.Risk.String()})
+		events = append(events, contracts.Event{Body: contracts.ApprovalRiskEvent{ID: a.ID, Risk: contracts.ApprovalRisk(a.Risk.String())}})
 	}
-	return append(events, contracts.Event{T: eventwire.EventApprovalSubject, Value: a.ID, Text: subject})
+	return append(events, contracts.Event{Body: contracts.ApprovalSubjectEvent{ID: a.ID, Subject: subject}})
 }
 
 // DeadlineText writes a deadline the way the approval events carry it.
@@ -43,19 +41,19 @@ func DeadlineText(deadline time.Time) string {
 
 // ClosedEvent tells that the request id no longer waits, and why.
 func ClosedEvent(id string, outcome approvaldesk.Outcome) contracts.Event {
-	return contracts.Event{T: eventwire.EventApprovalAnswered, Value: id, Text: outcomeWord(outcome)}
+	return contracts.Event{Body: contracts.ApprovalAnsweredEvent{ID: id, Outcome: outcomeWord(outcome)}}
 }
 
-func outcomeWord(outcome approvaldesk.Outcome) string {
+func outcomeWord(outcome approvaldesk.Outcome) contracts.ApprovalOutcome {
 	switch outcome {
 	case approvaldesk.Allowed:
-		return protocol.ApprovalOutcomeAllow
+		return contracts.ApprovalOutcomeAllow
 	case approvaldesk.Denied:
-		return protocol.ApprovalOutcomeDeny
+		return contracts.ApprovalOutcomeDeny
 	case approvaldesk.Expired:
-		return protocol.ApprovalOutcomeExpired
+		return contracts.ApprovalOutcomeExpired
 	case approvaldesk.Ended:
-		return protocol.ApprovalOutcomeEnded
+		return contracts.ApprovalOutcomeEnded
 	}
 	return ""
 }

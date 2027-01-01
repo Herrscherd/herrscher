@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/devices"
 	"github.com/Herrscherd/herrscher/core/internal/devices/devicescmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/accessview"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
@@ -22,17 +23,17 @@ type deviceChannels struct {
 }
 
 func (c deviceChannels) ServeCommands(ctx context.Context, conn net.Conn, device devicelink.Identity) {
-	commands := c.hub.deviceCommands(device)
-	server := daemonsocket.Server{Commands: commands, CancelOnHangUp: true, OnMalformed: commands.auditMalformed}
+	malformed := func(ctx context.Context) { c.hub.devices.Malformed(ctx, device) }
+	server := daemonsocket.Server{Commands: c.hub.deviceCommands(device), CancelOnHangUp: true, OnMalformed: malformed}
 	server.Answer(ctx, conn)
 }
 
 func (c deviceChannels) MayWatchEvents(principal authz.Principal) bool {
-	return c.hub.mayWatchEvents(c.hub.identified(principal))
+	return c.hub.door.mayWatchEvents(c.hub.door.gate().Identified(principal))
 }
 
 func (c deviceChannels) AttachEvents(conn net.Conn, lost func()) (func(), <-chan struct{}) {
-	return c.hub.eventSocket.Attach(conn, lost)
+	return c.hub.sessions.events.Attach(conn, lost)
 }
 
 func deviceSettings(cfg config.Config) devicelink.Settings {
@@ -54,7 +55,7 @@ func mountDevices(reg *cli.Registry, messages *clitext.Messages, options Options
 		Messages:    messages,
 		Lang:        options.live.Get,
 		Desk:        devices.NewDesk(store, time.Now),
-		Assignments: func() (map[string]authz.Holder, error) { return assignmentsOf(store) },
+		Assignments: accessview.Of(store).Assignments,
 		Listening:   deviceListenConfigured(messages),
 		Announcer:   options.announcer,
 	})

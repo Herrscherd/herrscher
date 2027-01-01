@@ -12,7 +12,7 @@ import (
 	"sync"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -42,7 +42,7 @@ var (
 type Apps struct {
 	dir     string
 	person  PersonOf
-	plugins func() []contracts.Plugin
+	plugins func() []plugin.Plugin
 	verbs   func() []contracts.UIVerb
 	log     *slog.Logger
 	mu      sync.Mutex

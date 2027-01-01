@@ -122,6 +122,8 @@ const (
 	HostFaultApproveModeUsage       = "cli.host.fault.approve_mode_usage"
 	HostFaultApproveRuleLocked      = "cli.host.fault.approve_rule_locked"
 	HostFaultApproveRuleUnknown     = "cli.host.fault.approve_rule_unknown"
+	HostFaultApproveRuleMalformed   = "cli.host.fault.approve_rule_malformed"
+	HostFaultApproveRuleDecision    = "cli.host.fault.approve_rule_decision"
 	HostFaultConnectionAuthConflict = "cli.host.fault.connection_auth_conflict"
 	HostFaultApproveModeUnknown     = "cli.host.fault.approve_mode_unknown"
 	HostServiceRestartFailed        = "cli.host.service.restart_failed"
@@ -205,6 +207,7 @@ const (
 	HostErrReadSoul                 = "cli.host.err.read_soul"
 	HostErrAccountOfAgent           = "cli.host.err.account_of_agent"
 	HostAgentListHeader             = "cli.host.agent.list_header"
+	HostAgentHintName               = "cli.host.agent.hint_name"
 	HostPersonAdded                 = "cli.host.person.added"
 	HostFaultIdentityUnlinked       = "cli.host.fault.identity_unlinked"
 	CliTreeFaultKeyMissing          = "cli.tree.fault.key_missing"
@@ -212,6 +215,8 @@ const (
 	HostFaultPersonIDMissing        = "cli.host.fault.person_id_missing"
 	HostFaultPersonOperator         = "cli.host.fault.person_operator"
 	HostFaultApprovalPerson         = "cli.host.fault.approval_person"
+	HostFaultRestartTooSoon         = "cli.host.fault.restart_too_soon"
+	HostFaultCapAboveParent         = "cli.host.fault.cap_above_parent"
 	HostFaultRefusalOtherSession    = "cli.host.fault.refusal_other_session"
 	HostFaultRefusalOtherPerson     = "cli.host.fault.refusal_other_person"
 	HostFaultRefusalNeedsRole       = "cli.host.fault.refusal_needs_role"
@@ -352,6 +357,8 @@ func hostKeys() map[Key][]string {
 		HostFaultPersonIDMissing:        nil,
 		HostFaultPersonOperator:         nil,
 		HostFaultApprovalPerson:         {ParamPerson},
+		HostFaultRestartTooSoon:         {ParamSession, ParamElapsed, ParamWindow},
+		HostFaultCapAboveParent:         {ParamOwnSession, ParamCap, ParamSession, ParamValue, ParamParent, ParamLimit},
 		HostFaultRefusalOtherSession:    {ParamVerb, ParamSession, ParamOwnSession},
 		HostFaultRefusalOtherPerson:     {ParamVerb, ParamSession, ParamOwner, ParamPrincipal, ParamPerson},
 		HostFaultRefusalNeedsRole:       {ParamVerb, ParamNeeded, ParamPrincipal, ParamHeld},
@@ -478,6 +485,7 @@ func hostKeys() map[Key][]string {
 		HostErrReadSoul:                 nil,
 		HostErrAccountOfAgent:           {ParamAgent},
 		HostAgentListHeader:             nil,
+		HostAgentHintName:               nil,
 		HostCarries:                     {ParamCommands, ParamName},
 		HostNameRequired:                {ParamKnown, ParamVerb},
 		HostNameRequiredPlain:           {ParamKnown},

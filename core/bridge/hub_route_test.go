@@ -5,32 +5,31 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/compactwire"
-	"github.com/Herrscherd/herrscher/core/historywire"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 type compactingEditingBackend struct {
 	editingBackend
 }
 
-func (compactingEditingBackend) Compact(context.Context, contracts.CompactRequest, func(contracts.BackendEvent)) (contracts.CompactResult, error) {
-	return contracts.CompactResult{TokensAfter: 7, TokensMeasured: true, Note: "ok"}, nil
+func (compactingEditingBackend) Compact(context.Context, backend.CompactRequest, func(backend.Event)) (backend.CompactResult, error) {
+	return backend.CompactResult{TokensAfter: 7, TokensMeasured: true, Note: "ok"}, nil
 }
 
 func TestHubRoutesCompactionAndHistoryFrames(t *testing.T) {
 	var pruned []contracts.HistoryEdit
 	in := make(chan contracts.Event, 2)
-	in <- compactFrame(t)
-	in <- pruneFrame(t, contracts.HistoryEdit{CallID: "c1", Action: contracts.PruneCall})
+	in <- contracts.Event{Body: compactFrame()}
+	in <- contracts.Event{Body: pruneFrame(t, contracts.HistoryEdit{CallID: "c1", Action: contracts.PruneCall})}
 	close(in)
 	sink := &recordSink{}
 	runHubTurnsCtl(context.Background(), in, sink, compactingEditingBackend{editingBackend{pruned: &pruned}}, nil, &turnController{}, affordances{log: testLogger(), messages: testMessages()}, nil)
 	var compacted, prunedAnswers int
 	for _, event := range sink.events {
-		switch event.T {
-		case compactwire.EventResult:
+		switch event.Body.(type) {
+		case contracts.CompactResultEvent:
 			compacted++
-		case historywire.EventPruned:
+		case contracts.HistoryPrunedEvent:
 			prunedAnswers++
 		}
 	}

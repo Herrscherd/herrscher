@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/discovery"
@@ -63,25 +63,25 @@ func mustParseFingerprint(t *testing.T) discovery.Fingerprint {
 func TestTheAddCommandRefusesANetworkNameThatIsNotAPlainHostName(t *testing.T) {
 	for _, hostile := range hostileNetworkNames() {
 		sshAlias := discovery.Candidate{Name: hostile, Address: "build1", Route: discovery.RouteSSH, SSHTarget: hostile}
-		if command, ok := addCommand(sshAlias); ok {
-			t.Errorf("ssh alias %q proposed %q", hostile, command)
+		if commandLine, ok := addCommand(sshAlias); ok {
+			t.Errorf("ssh alias %q proposed %q", hostile, commandLine)
 		}
 		tailnetPeer := discovery.Candidate{Name: hostile, Address: "build1.tailnet.example.ts.net", Route: discovery.RouteTailnet}
-		if command, ok := addCommand(tailnetPeer); ok {
-			t.Errorf("tailnet name %q proposed %q", hostile, command)
+		if commandLine, ok := addCommand(tailnetPeer); ok {
+			t.Errorf("tailnet name %q proposed %q", hostile, commandLine)
 		}
 		lanPeer := discovery.Candidate{Name: hostile, Address: hostile, Route: discovery.RouteLAN}
-		if command, ok := addCommand(lanPeer); ok {
-			t.Errorf("lan address %q proposed %q", hostile, command)
+		if commandLine, ok := addCommand(lanPeer); ok {
+			t.Errorf("lan address %q proposed %q", hostile, commandLine)
 		}
 	}
 }
 
 func TestTheAddCommandKeepsPlainHostNames(t *testing.T) {
 	candidate := discovery.Candidate{Name: "build-1.example_net", Address: "fd7a:115c::1", Route: discovery.RouteSSH, SSHTarget: "build-1.example_net"}
-	command, ok := addCommand(candidate)
-	if !ok || command != "herrscher host add build-1.example_net --ssh build-1.example_net --workspace PATH_TO_WORKSPACE" {
-		t.Fatalf("got %q, ok %v", command, ok)
+	commandLine, ok := addCommand(candidate)
+	if !ok || commandLine != "herrscher host add build-1.example_net --ssh build-1.example_net --workspace PATH_TO_WORKSPACE" {
+		t.Fatalf("got %q, ok %v", commandLine, ok)
 	}
 }
 
@@ -156,23 +156,23 @@ func TestEveryReasonHasAReplyInBothLanguages(t *testing.T) {
 
 func TestTheAddCommandQuotesBracketedTargetsForTheShell(t *testing.T) {
 	bracketed := discovery.Candidate{Name: "[::1]", Address: "[::1]", Route: discovery.RouteSSH, SSHTarget: "user@[::1]"}
-	command, ok := addCommand(bracketed)
+	commandLine, ok := addCommand(bracketed)
 	want := "herrscher host add '[::1]' --ssh 'user@[::1]' --workspace PATH_TO_WORKSPACE"
-	if !ok || command != want {
-		t.Fatalf("got %q, ok %v; want %q", command, ok, want)
+	if !ok || commandLine != want {
+		t.Fatalf("got %q, ok %v; want %q", commandLine, ok, want)
 	}
 }
 
 func TestTheAddCommandLeavesPlainTargetsUnquoted(t *testing.T) {
 	plain := discovery.Candidate{Name: "build1", Address: "build1", Route: discovery.RouteSSH, SSHTarget: "build1"}
-	command, ok := addCommand(plain)
-	if !ok || strings.Contains(command, "'") {
-		t.Fatalf("got %q, ok %v; want no quoting", command, ok)
+	commandLine, ok := addCommand(plain)
+	if !ok || strings.Contains(commandLine, "'") {
+		t.Fatalf("got %q, ok %v; want no quoting", commandLine, ok)
 	}
 }
 
 func probedPort(raw map[string]string, configured func() (int, error)) (int, error) {
-	return commands{Needs: Needs{Messages: clitext.NewMessages(), TailnetPort: configured}}.tailnetPort(contracts.Input{Args: raw})
+	return commands{Needs: Needs{Messages: clitext.NewMessages(), TailnetPort: configured}}.tailnetPort(command.Input{Args: raw})
 }
 
 func TestWithoutTheFlagTheProbeUsesTheConfiguredTailnetPort(t *testing.T) {

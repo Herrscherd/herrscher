@@ -6,18 +6,19 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/cli"
 )
 
-func operandRegistry(t *testing.T, received *contracts.Input) *cli.Registry {
+func operandRegistry(t *testing.T, received *command.Input) *cli.Registry {
 	t.Helper()
-	leaf := func(verb string) contracts.LeafNode {
-		return contracts.Leaf(mustName(verb), contracts.EffectWrite, func(_ context.Context, input contracts.Input) (contracts.Result, error) {
+	leaf := func(verb string) command.LeafNode {
+		return command.Leaf(mustName(verb), contracts.EffectWrite, func(_ context.Context, input command.Input) (contracts.Result, error) {
 			*received = input
 			return contracts.Result{}, nil
 		}).Param("name", "", true).Operand().Param("value", "", false).Operand()
 	}
-	return build(t, contracts.Family(
+	return build(t, command.Family(
 		mustName("box"), contracts.RoleOperator,
 		leaf("fill"),
 		leaf("lock").Param("code", "", false).Secret(),
@@ -39,7 +40,7 @@ func TestOperandsFillTheirParametersInOrder(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			var got contracts.Input
+			var got command.Input
 			reg := operandRegistry(t, &got)
 			if _, err := dispatchText(reg, append([]string{"box", "fill"}, tc.argv...)); err != nil {
 				t.Fatal(err)
@@ -63,7 +64,7 @@ func TestAnOperandTooManyIsRefusedBeforeTheCommandRuns(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			var got contracts.Input
+			var got command.Input
 			_, err := dispatchText(operandRegistry(t, &got), tc.argv)
 			if err == nil || !strings.Contains(err.Error(), tc.shown) || strings.Contains(err.Error(), "hunter2") {
 				t.Fatalf("err = %v, want a refusal that shows %q", err, tc.shown)
@@ -76,7 +77,7 @@ func TestAnOperandTooManyIsRefusedBeforeTheCommandRuns(t *testing.T) {
 }
 
 func TestAMissingRequiredOperandIsStillRefused(t *testing.T) {
-	var got contracts.Input
+	var got command.Input
 	if _, err := dispatchText(operandRegistry(t, &got), []string{"box", "fill"}); err == nil || !strings.Contains(err.Error(), "name") {
 		t.Fatalf("err = %v, want the missing name", err)
 	}

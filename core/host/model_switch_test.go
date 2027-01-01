@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
@@ -14,8 +14,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
 
-func switchingPlugins() []contracts.Plugin {
-	return []contracts.Plugin{servingPlugin(
+func switchingPlugins() []plugin.Plugin {
+	return []plugin.Plugin{servingPlugin(
 		"alpha",
 		contracts.ModelSpec{ID: "big", Label: "big", Arg: "big", Route: contracts.RouteNative, Default: true},
 		contracts.ModelSpec{ID: "small", Label: "small", Arg: "small", Route: contracts.RouteNative},
@@ -86,7 +86,7 @@ func TestLiveTermsFollowAModelSwitch(t *testing.T) {
 		t.Fatalf("input price after switch to small = %v, want 1", got)
 	}
 
-	agent.answers(t, d, inputFrame("question"), contracts.Event{T: eventwire.EventReply, Text: "hi", Done: true, TokensIn: 1000})
+	agent.answers(t, d, inputFrame("question"), contracts.Event{Body: contracts.ReplyEvent{Text: "hi", Spend: contracts.Spend{TokensIn: 1000}}})
 	want := 1000 * 1.0 / 1_000_000
 	if len(entries) != 2 || entries[1].Cost != want {
 		t.Fatalf("estimate after switch = %+v, want a reply costing %v at the small model's price", entries, want)

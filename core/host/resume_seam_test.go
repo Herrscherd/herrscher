@@ -10,21 +10,19 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
 func TestHubScrollbackAndResume(t *testing.T) {
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessionTab := idleTable()
 	approvalTab := testApprovals(t, servedTo(sessionTab))
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	st := state.NewState(t.TempDir() + "/s.json")
-	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
+	sup := idleSupervisor(ctx, t)
 	partDir := t.TempDir()
-	h := newHub(st, sup, nil, partDir, cli.NewRegistry(clitext.NewMessages()), nil, approvalTab, sessionTab, config.PluginWritesAllow, withInfos(testInfos(st, partDir)))
-	h.runtime = isolatedRuntimeDir(t)
-	t.Cleanup(h.stopLive)
+	h := newHub(hubNeeds{store: st, bridges: sup, partDir: partDir, reg: cli.NewRegistry(clitext.NewMessages()), approvals: approvalTab, sessions: sessionTab, writes: config.PluginWritesAllow, infos: testInfos(st, partDir), runtime: isolatedRuntimeDir(t)})
+	t.Cleanup(h.presence.StopLive)
 
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "seam", ChannelID: "c", Type: "text", Archived: true, ResumeToken: "tok", Vendor: "banyan", Project: "alpha"}, nil); err != nil {
 		t.Fatal(err)
@@ -55,10 +53,7 @@ func TestHubScrollbackAndResume(t *testing.T) {
 	if got.Archived {
 		t.Fatalf("resume should unarchive")
 	}
-	h.mu.Lock()
-	_, up := h.live["seam"]
-	h.mu.Unlock()
-	if !up {
+	if !isServed(t, h, "seam") {
 		t.Fatalf("resume should bring the session live")
 	}
 

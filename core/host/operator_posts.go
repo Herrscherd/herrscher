@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/operatorpost"
@@ -22,8 +22,8 @@ func operatorLedgerIn(dir string) *operatorpost.Ledger {
 	return operatorpost.NewLedger(operatorpost.Needs{Path: path, Aside: path + connectors.CorruptSuffix, Write: atomicfile.Write, Log: slog.Default()})
 }
 
-func gatewaysAmong(sets []Deps) []contracts.Gateway {
-	gateways := make([]contracts.Gateway, 0, len(sets))
+func gatewaysAmong(sets []Deps) []gateway.Gateway {
+	gateways := make([]gateway.Gateway, 0, len(sets))
 	for _, set := range sets {
 		if set.Gateway != nil {
 			gateways = append(gateways, set.Gateway)
@@ -32,13 +32,13 @@ func gatewaysAmong(sets []Deps) []contracts.Gateway {
 	return gateways
 }
 
-func currentGateways(sets func() []Deps) func() []contracts.Gateway {
-	return func() []contracts.Gateway { return gatewaysAmong(sets()) }
+func currentGateways(sets func() []Deps) func() []gateway.Gateway {
+	return func() []gateway.Gateway { return gatewaysAmong(sets()) }
 }
 
 func postsForOperator(session *live.Session) bool {
 	for _, room := range operatorRooms(session) {
-		if _, private := contracts.OperatorPosterOf(room.Gateway); private {
+		if _, private := gateway.OperatorPosterOf(room.Gateway); private {
 			return true
 		}
 	}

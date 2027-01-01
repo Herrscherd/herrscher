@@ -7,8 +7,7 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
 	"github.com/Herrscherd/herrscher/core/internal/reviewloop"
@@ -20,7 +19,7 @@ func TestReplyInvisibleOnTheFirstReadIsRecognisedOnTheNextAndNeverDelivered(t *t
 	st := stateOnPullRequest(t, path(t))
 	recorder := &seedRecorder{accept: true}
 	loop, ref := loopOn(t, st, recorder.seed)
-	fake := &forgefake.Fake{ThreadPages: [][]contracts.ReviewThread{{forgefake.OwnerThread()}}, HideReplies: true}
+	fake := &forgefake.Fake{ThreadPages: [][]forge.ReviewThread{{forgefake.OwnerThread()}}, HideReplies: true}
 	loop.Observe(t.Context(), session, fake, ref)
 
 	reply(t, loop, fake, ref, "done")
@@ -49,7 +48,7 @@ func TestReplyPersistsAcrossARestartAndIsNotDeliveredAgain(t *testing.T) {
 	st := stateOnPullRequest(t, file)
 	first := &seedRecorder{accept: true}
 	loop, ref := loopOn(t, st, first.seed)
-	fake := &forgefake.Fake{ThreadPages: [][]contracts.ReviewThread{{forgefake.OwnerThread()}}}
+	fake := &forgefake.Fake{ThreadPages: [][]forge.ReviewThread{{forgefake.OwnerThread()}}}
 	loop.Observe(t.Context(), session, fake, ref)
 	reply(t, loop, fake, ref, "done")
 
@@ -70,7 +69,7 @@ func TestReplyRecognisedWithinTheClockMarginOfTheForge(t *testing.T) {
 	st := stateOnPullRequest(t, path(t))
 	recorder := &seedRecorder{accept: true}
 	loop, ref := loopOn(t, st, recorder.seed)
-	fake := &forgefake.Fake{ThreadPages: [][]contracts.ReviewThread{{forgefake.OwnerThread()}}, ReplySkew: -30 * time.Second}
+	fake := &forgefake.Fake{ThreadPages: [][]forge.ReviewThread{{forgefake.OwnerThread()}}, ReplySkew: -30 * time.Second}
 	loop.Observe(t.Context(), session, fake, ref)
 
 	reply(t, loop, fake, ref, "done")
@@ -85,7 +84,7 @@ func TestHumanReplyIdenticalToOursBeforeTheMarginIsDelivered(t *testing.T) {
 	recorder := &seedRecorder{accept: true}
 	loop, ref := loopOn(t, st, recorder.seed)
 	earlier := time.Now().Add(-10 * time.Minute)
-	fake := &forgefake.Fake{ThreadPages: [][]contracts.ReviewThread{{forgefake.Thread(forgefake.CommentAt(forgefake.Member("bob"), "done", earlier))}}}
+	fake := &forgefake.Fake{ThreadPages: [][]forge.ReviewThread{{forgefake.Thread(forgefake.CommentAt(forgefake.Member("bob"), "done", earlier))}}}
 
 	reply(t, loop, fake, ref, "done")
 	loop.Observe(t.Context(), session, fake, ref)
@@ -102,7 +101,7 @@ func TestEvictedOwnRepliesAreNotDeliveredBack(t *testing.T) {
 	st := stateOnPullRequest(t, path(t))
 	recorder := &seedRecorder{accept: true}
 	loop, ref := loopOn(t, st, recorder.seed)
-	fake := &forgefake.Fake{ThreadPages: [][]contracts.ReviewThread{{forgefake.OwnerThread()}}}
+	fake := &forgefake.Fake{ThreadPages: [][]forge.ReviewThread{{forgefake.OwnerThread()}}}
 	loop.Observe(t.Context(), session, fake, ref)
 
 	for i := range reviewloop.MaxOwnReplies + 5 {
@@ -120,7 +119,7 @@ func TestReplyKeepsItsPendingEntryWhenAnObserverClaimsFirst(t *testing.T) {
 	recorder := &seedRecorder{accept: true}
 	sessions := &racingStore{Sessions: st, raced: true, before: func() { rivalPending(t, st) }}
 	loop, ref := loopOn(t, sessions, recorder.seed)
-	fake := &forgefake.Fake{ThreadPages: [][]contracts.ReviewThread{{forgefake.OwnerThread()}}}
+	fake := &forgefake.Fake{ThreadPages: [][]forge.ReviewThread{{forgefake.OwnerThread()}}}
 	loop.Observe(t.Context(), session, fake, ref)
 	sessions.raced = false
 

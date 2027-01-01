@@ -5,8 +5,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -36,9 +36,9 @@ type reviewView struct {
 	Stale   bool                `json:"stale"`
 }
 
-func (c commands) review(name naming) contracts.LeafNode {
+func (c commands) review(name naming) command.LeafNode {
 	return c.decidePull(name(verbReview), contracts.EffectSend, func(ctx context.Context, asked request) (contracts.Result, error) {
-		started, err := c.Desk.RequestReview(ctx, asked.session, asked.Get(paramAgent))
+		started, err := c.Desk.RequestReview(ctx, asked.session, asked.Get(paramAgent), c.Delegate)
 		if err != nil {
 			return contracts.Result{}, err
 		}
@@ -49,8 +49,8 @@ func (c commands) review(name naming) contracts.LeafNode {
 	}).Bound(c.SpawnLimit).ValueParam(paramAgent, clitext.CmdParamSessionPRReviewAgent, true)
 }
 
-func (c commands) verdict(name naming) contracts.LeafNode {
-	return c.writePull(name(verbVerdict), c.recordVerdict).Sessions(contracts.SessionOwn).
+func (c commands) verdict(name naming) command.LeafNode {
+	return c.writePull(name(verbVerdict), c.recordVerdict).Sessions(command.SessionOwn).
 		ValueParam(paramVerdict, clitext.CmdParamSessionPRVerdict, true).
 		ValueParam(paramHead, clitext.CmdParamSessionPRHead, true).
 		ValueParam(paramSummary, clitext.CmdParamSessionPRSummary, true).

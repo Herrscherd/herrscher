@@ -18,6 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/session/account"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/hostview"
 	"github.com/Herrscherd/herrscher/core/internal/state/sessionstore"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
@@ -78,8 +79,8 @@ func TestE2ERemoteSessionRunsUnderTheAccountOfTheHost(t *testing.T) {
 	if err := store.AddHost(host); err != nil {
 		t.Fatal(err)
 	}
-	placer := placerOver(store, newPlacement(store, testHostDialer(noMultiplexingLayout()), unknownVersion))
-	placer.local = worktree.NewWorktreer(clitext.NewMessages(), instID)
+	placer := placerOver(store, hostview.NewPlacement(store, testHostDialer(noMultiplexingLayout()), unknownVersion))
+	placer.Local = worktree.NewWorktreer(clitext.NewMessages(), instID)
 	if err := placer.CheckAccount(ctx, e2eHostName, vendor, e2eProfile); err != nil {
 		t.Fatalf("an account set up on the host must be accepted, got %v", err)
 	}
@@ -167,8 +168,7 @@ func TestE2ELocalSessionRunsUnderTheAccountOfThisMachine(t *testing.T) {
 
 	const instID = "e2elocalaccount"
 	layout := testRuntime(t)
-	sup := supervisor.NewSupervisor(ctx, bin, layout, nil)
-	sup.SetInstanceID(instID)
+	sup := supervisor.New(ctx, supervisor.Needs{Bin: bin, Layout: layout, InstanceID: instID})
 	holdLocalHub(ctx, t, layout, instID)
 	sess := e2eSession(work, backend)
 	sess.Host = ""

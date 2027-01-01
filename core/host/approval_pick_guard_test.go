@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
@@ -15,12 +15,12 @@ import (
 )
 
 func TestSessionPickRefusesAnotherSessionsApproval(t *testing.T) {
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessionTab := idleTable()
 	approvalTab := testApprovals(t, servedTo(sessionTab))
 	p := askAndWait(t, approvalTab, "alpha", approval.Request{Tool: "Bash"})
 
 	cmd := sessionLeafFor(verbPick, sessionPickLeaf(testSessionLeafNames(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, approvalTab, sessionTab))
-	_, err := cmd.Run(context.Background(), contracts.Input{Args: map[string]string{paramName: "beta", "value": approvalview.Pick(p.id, approvaldesk.Once)}})
+	_, err := cmd.Run(context.Background(), command.Input{Args: map[string]string{paramName: "beta", "value": approvalview.Pick(p.id, approvaldesk.Once)}})
 	if !errors.Is(err, approvalview.ErrPickNotOwned) {
 		t.Fatalf("err = %v, want approvalview.ErrPickNotOwned", err)
 	}
@@ -28,13 +28,13 @@ func TestSessionPickRefusesAnotherSessionsApproval(t *testing.T) {
 }
 
 func TestHubPickRefusesAnotherSessionsApprovalEvenWhenItsDriverAccepts(t *testing.T) {
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessionTab := idleTable()
 	approvalTab := testApprovals(t, servedTo(sessionTab))
 	beta := testDriver(driverNeeds{name: "beta", queueCapacity: 1, enqueueTimeout: time.Second})
 	sessionTab.register(beta)
 	p := askAndWait(t, approvalTab, "alpha", approval.Request{Tool: "Bash"})
 
-	h := &hub{approvals: approvalTab, sessions: sessionTab}
+	h := testHub(t, hubNeeds{approvals: approvalTab, sessions: sessionTab})
 	if h.Pick("beta", approvalview.Pick(p.id, approvaldesk.Once)) {
 		t.Fatal("hub.Pick accepted another session's approval")
 	}

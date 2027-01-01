@@ -6,6 +6,8 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -14,25 +16,25 @@ import (
 	"github.com/Herrscherd/herrscher/core/localized"
 )
 
-func (c *Commands) operationOf(path []string) (contracts.OperationSpec, bool) {
+func (c *Commands) operationOf(path []string) (connector.OperationSpec, bool) {
 	if len(path) != commandWords {
-		return contracts.OperationSpec{}, false
+		return connector.OperationSpec{}, false
 	}
 	return c.connector().Operation(path[1])
 }
 
-func (c *Commands) request(spec contracts.OperationSpec, input contracts.Input) (connectors.Request, error) {
+func (c *Commands) request(spec connector.OperationSpec, input command.Input) (connectors.Request, error) {
 	request := connectors.Request{Operation: spec.Name, Paths: make(map[string]string), Values: make(map[string]string), Local: make(map[string]string)}
 	rest := input.Rest
 	for _, param := range spec.Params {
-		if param.Role != contracts.ParamTarget && param.Role != contracts.ParamScopedPath {
+		if param.Role != connector.ParamTarget && param.Role != connector.ParamScopedPath {
 			continue
 		}
 		value, flagged := input.Lookup(param.Name)
 		if !flagged && len(rest) > 0 {
 			value, rest = rest[0], rest[1:]
 		}
-		if param.Role == contracts.ParamTarget {
+		if param.Role == connector.ParamTarget {
 			request.Target = strings.TrimSpace(value)
 		} else {
 			request.Paths[param.Name] = value
@@ -48,28 +50,28 @@ func (c *Commands) request(spec contracts.OperationSpec, input contracts.Input) 
 		value, given := input.Lookup(param.Name)
 		switch {
 		case !given:
-		case param.Role == contracts.ParamValue:
+		case param.Role == connector.ParamValue:
 			request.Values[param.Name] = value
-		case param.Role == contracts.ParamLocalSource, param.Role == contracts.ParamLocalSink:
+		case param.Role == connector.ParamLocalSource, param.Role == connector.ParamLocalSink:
 			request.Local[param.Name] = value
 		}
 	}
 	return request, nil
 }
 
-func (c *Commands) subjectArgs(spec contracts.OperationSpec, request connectors.Request) map[string]string {
+func (c *Commands) subjectArgs(spec connector.OperationSpec, request connectors.Request) map[string]string {
 	args := make(map[string]string)
 	for _, param := range spec.Params {
 		switch param.Role {
-		case contracts.ParamTarget:
+		case connector.ParamTarget:
 			args[param.Name] = request.Target
-		case contracts.ParamScopedPath:
+		case connector.ParamScopedPath:
 			args[param.Name] = request.Paths[param.Name]
-		case contracts.ParamValue:
+		case connector.ParamValue:
 			if value, given := request.Values[param.Name]; given {
 				args[param.Name] = value
 			}
-		case contracts.ParamLocalSource, contracts.ParamLocalSink:
+		case connector.ParamLocalSource, connector.ParamLocalSink:
 			if value, given := request.Local[param.Name]; given {
 				args[param.Name] = value
 			}
@@ -78,7 +80,7 @@ func (c *Commands) subjectArgs(spec contracts.OperationSpec, request connectors.
 	return args
 }
 
-func (c *Commands) runOperation(ctx context.Context, spec contracts.OperationSpec, input contracts.Input) (contracts.Result, error) {
+func (c *Commands) runOperation(ctx context.Context, spec connector.OperationSpec, input command.Input) (contracts.Result, error) {
 	request, err := c.request(spec, input)
 	if err != nil {
 		return contracts.Result{}, err
@@ -111,7 +113,7 @@ func (c *Commands) localCaller(ctx context.Context) (connectors.Caller, error) {
 	return c.caller(ctx)
 }
 
-func (c *Commands) execute(ctx context.Context, spec contracts.OperationSpec, request connectors.Request, caller connectors.Caller) (contracts.Result, error) {
+func (c *Commands) execute(ctx context.Context, spec connector.OperationSpec, request connectors.Request, caller connectors.Caller) (contracts.Result, error) {
 	result, err := c.needs.Service.Run(ctx, caller, request)
 	if err != nil {
 		return contracts.Result{}, c.runFailure(ctx, caller, request.Target, err)
@@ -155,20 +157,20 @@ func (c *Commands) tellReconnect(ctx context.Context, session, target string) {
 	c.needs.Reconnect(context.WithoutCancel(ctx), session, instance)
 }
 
-func firstScopedPath(spec contracts.OperationSpec, result connectors.Result) string {
+func firstScopedPath(spec connector.OperationSpec, result connectors.Result) string {
 	for _, param := range spec.Params {
-		if param.Role == contracts.ParamScopedPath {
+		if param.Role == connector.ParamScopedPath {
 			return result.Paths[param.Name].String()
 		}
 	}
 	return ""
 }
 
-func (c *Commands) render(ctx context.Context, spec contracts.OperationSpec, request connectors.Request, result connectors.Result) (contracts.Result, error) {
+func (c *Commands) render(ctx context.Context, spec connector.OperationSpec, request connectors.Request, result connectors.Result) (contracts.Result, error) {
 	path := firstScopedPath(spec, result)
 	switch {
 	case result.Copied:
-		params := clitext.Params{clitext.ParamBytes: result.Bytes, clitext.ParamInstance: request.Target, clitext.ParamPath: path, clitext.ParamTo: localOf(spec, request, contracts.ParamLocalSink)}
+		params := clitext.Params{clitext.ParamBytes: result.Bytes, clitext.ParamInstance: request.Target, clitext.ParamPath: path, clitext.ParamTo: localOf(spec, request, connector.ParamLocalSink)}
 		return contracts.DataResult(c.text(ctx, clitext.HostConnectorCopied, params)), nil
 	case result.Sent:
 		return contracts.DataResult(c.text(ctx, clitext.HostConnectorWrote, clitext.Params{clitext.ParamBytes: result.Bytes, clitext.ParamInstance: request.Target, clitext.ParamPath: path})), nil
@@ -177,9 +179,9 @@ func (c *Commands) render(ctx context.Context, spec contracts.OperationSpec, req
 	case result.Data != nil:
 		lang := c.language(ctx)
 		return cli.Rendered(result.Data, func(*clitext.Messages, i18n.Language) (string, error) {
-			view := contracts.TextView{Target: result.Target, Paths: result.Paths, Data: result.Data, Meta: result.Meta, Text: c.needs.Messages.External(lang)}
+			view := connector.TextView{Target: result.Target, Paths: result.Paths, Data: result.Data, Meta: result.Meta, Text: c.needs.Messages.External(lang)}
 			text, err := c.connector().Text(spec.Name, view)
-			if errors.Is(err, contracts.ErrNoText) {
+			if errors.Is(err, connector.ErrNoText) {
 				return string(result.Data), nil
 			}
 			return text, err
@@ -188,7 +190,7 @@ func (c *Commands) render(ctx context.Context, spec contracts.OperationSpec, req
 	return contracts.DataResult(c.text(ctx, clitext.HostConnectorDone, clitext.Params{clitext.ParamFamily: c.family, clitext.ParamOperation: spec.Name, clitext.ParamInstance: request.Target})), nil
 }
 
-func localOf(spec contracts.OperationSpec, request connectors.Request, role contracts.ParamRole) string {
+func localOf(spec connector.OperationSpec, request connectors.Request, role connector.ParamRole) string {
 	for _, param := range spec.Params {
 		if param.Role == role {
 			return request.Local[param.Name]

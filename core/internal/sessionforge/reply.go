@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher/core/internal/reviewloop"
 )
 
@@ -22,9 +22,9 @@ func (d *Desk) Reply(ctx context.Context, name, threadID, body string) (int, err
 		return 0, err
 	}
 	if strings.TrimSpace(body) == "" {
-		return 0, contracts.ErrEmptyComment
+		return 0, forge.ErrEmptyComment
 	}
-	thread, err := contracts.NewThreadRef(subject.ref, strings.TrimSpace(threadID))
+	thread, err := forge.NewThreadRef(subject.ref, strings.TrimSpace(threadID))
 	if err != nil {
 		return 0, err
 	}
@@ -38,13 +38,13 @@ func (d *Desk) Reply(ctx context.Context, name, threadID, body string) (int, err
 	return subject.ref.Number(), nil
 }
 
-func (d *Desk) observeReview(ctx context.Context, name string, remote contracts.Forge, ref contracts.PullRequestRef) {
+func (d *Desk) observeReview(ctx context.Context, name string, remote forge.Forge, ref forge.PullRequestRef) {
 	if d.needs.Reviews != nil {
 		d.needs.Reviews.Observe(ctx, name, remote, ref)
 	}
 }
 
-func (d *Desk) replyExpected(ctx context.Context, subject target, thread contracts.ThreadRef, body string) error {
+func (d *Desk) replyExpected(ctx context.Context, subject target, thread forge.ThreadRef, body string) error {
 	entry, err := d.expectReply(ctx, subject, thread.ID(), body)
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrReplyRefused, err)
@@ -77,18 +77,18 @@ func (d *Desk) forgetReply(subject target, entry reviewloop.Pending) {
 }
 
 func refusedByForge(err error) bool {
-	if _, limited := errors.AsType[*contracts.ForgeRateLimitedError](err); limited {
+	if _, limited := errors.AsType[*forge.RateLimitedError](err); limited {
 		return true
 	}
 	refusals := [...]error{
-		contracts.ErrForgeUnauthorized,
-		contracts.ErrForgeForbidden,
-		contracts.ErrForgeNotFound,
-		contracts.ErrForgeWrongHost,
-		contracts.ErrForgeNotConnected,
-		contracts.ErrInvalidRef,
-		contracts.ErrEmptyComment,
-		contracts.ErrInvalidForgeLogin,
+		forge.ErrUnauthorized,
+		forge.ErrForbidden,
+		forge.ErrNotFound,
+		forge.ErrWrongHost,
+		forge.ErrNotConnected,
+		forge.ErrInvalidRef,
+		forge.ErrEmptyComment,
+		forge.ErrInvalidLogin,
 	}
 	for _, refusal := range refusals {
 		if errors.Is(err, refusal) {

@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -27,7 +28,7 @@ type importRow struct {
 	text    clitext.Key
 }
 
-func (c commands) importSkill(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) importSkill(ctx context.Context, input command.Input) (contracts.Result, error) {
 	actor, err := c.writer(ctx)
 	if err != nil {
 		return contracts.Result{}, err
@@ -52,7 +53,7 @@ func (c commands) knownRoots() []string {
 	return slices.Concat(skills.InstalledRoots(), c.Settings().Roots)
 }
 
-func (c commands) importNamed(ctx context.Context, actor authz.Actor, name, from string, input contracts.Input) (contracts.Result, error) {
+func (c commands) importNamed(ctx context.Context, actor authz.Actor, name, from string, input command.Input) (contracts.Result, error) {
 	roots := []string{from}
 	if from == "" {
 		roots = c.knownRoots()

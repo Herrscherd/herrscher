@@ -15,6 +15,8 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
+	"github.com/Herrscherd/herrscher/core/agenttools"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/envx"
@@ -99,9 +101,9 @@ func newApprovalRegistry(t *testing.T, menus *menuRecorder) *cli.Registry {
 	if err := st.AddApprovalRule("ask Bash(git push*)", approval.OriginManual); err != nil {
 		t.Fatalf("AddApprovalRule: %v", err)
 	}
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
-	t.Setenv(envx.SessionTokenVar, sessionTab.issueToken("s1"))
-	sessionTab.register(testDriver(driverNeeds{name: "s1", following: followedBy(contracts.GatewaySet{Gateway: menus, Reader: menus})}))
+	sessionTab := idleTable()
+	t.Setenv(envx.SessionTokenVar, sessionTab.tokens.Issue("s1"))
+	sessionTab.register(testDriver(driverNeeds{name: "s1", following: followedBy(plugin.GatewaySet{Gateway: menus, Reader: menus})}))
 	approvals := testApprovals(t, servedTo(sessionTab))
 	reg := cli.NewRegistry(clitext.NewMessages())
 	if err := mountApproveFamily(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, approvals, consentOver(st, approvals), sessionTab, accessOver(t, st, sessionTab), nil); err != nil {
@@ -124,9 +126,9 @@ func runHookAsync(ctx context.Context, layout runtimedir.Layout, in io.Reader, o
 		Messages:   clitext.NewMessages(),
 		Language:   i18n.English,
 		Getenv:     os.Getenv,
-		AnswerWait: HookAnswerWait(),
+		AnswerWait: agenttools.HookAnswerWait(),
 		Socket:     socket,
-		Ask:        askOverSocket(layout, socket),
+		Ask:        agenttools.AskDaemon(layout, socket),
 		Out:        out,
 		Warn:       errOut,
 	})

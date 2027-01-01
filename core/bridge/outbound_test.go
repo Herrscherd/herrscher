@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher/core/outbox"
 )
 
@@ -20,7 +20,7 @@ type recordingBackend struct {
 	files   []contracts.OutboundFile
 }
 
-func (b *recordingBackend) Respond(_ context.Context, p contracts.Prompt, _ func(contracts.BackendEvent)) (string, error) {
+func (b *recordingBackend) Respond(_ context.Context, p contracts.Prompt, _ func(backend.Event)) (string, error) {
 	b.outbox = p.Outbox
 	if b.produce != nil {
 		b.files = b.produce(p.Outbox)
@@ -52,26 +52,21 @@ func outboundPNG(t *testing.T, dir, name string, size int) contracts.OutboundFil
 	return contracts.OutboundFile{Path: path, Name: name, ContentType: "image/png"}
 }
 
-func outboundFrames(events []contracts.Event) ([]outbox.Frame, error) {
-	var frames []outbox.Frame
-	for i := range events {
-		if events[i].T != outbox.EventFiles {
-			continue
+func outboundFrames(events []contracts.Event) []contracts.TurnFilesEvent {
+	var frames []contracts.TurnFilesEvent
+	for _, event := range events {
+		if frame, isFrame := event.Body.(contracts.TurnFilesEvent); isFrame {
+			frames = append(frames, frame)
 		}
-		frame, err := outbox.Decode(events[i].Value)
-		if err != nil {
-			return nil, err
-		}
-		frames = append(frames, frame)
 	}
-	return frames, nil
+	return frames
 }
 
-func runOutboundTurn(t *testing.T, backend contracts.Backend, root string) *recordSink {
+func runOutboundTurn(t *testing.T, engine backend.Backend, root string) *recordSink {
 	t.Helper()
 	sink := &recordSink{}
 	aff := affordances{log: testLogger(), messages: testMessages(), outbox: outboundSettings{root: root, session: "chan", maxBytes: outboundTestMaxBytes}}
-	if err := runOneTurn(context.Background(), sink, backend, nil, contracts.Event{T: eventwire.EventInput, Text: "go"}, &turnController{}, nil, aff, nil, 0); err != nil {
+	if err := runOneTurn(context.Background(), sink, engine, nil, contracts.Event{Body: contracts.InputEvent{Text: "go"}}, contracts.InputEvent{Text: "go"}, &turnController{}, nil, aff, nil, 0); err != nil {
 		t.Fatalf("turn failed: %v", err)
 	}
 	return sink
@@ -79,10 +74,7 @@ func runOutboundTurn(t *testing.T, backend contracts.Backend, root string) *reco
 
 func assertOutboundFrame(t *testing.T, tc outboundCase, turnDir string, events []contracts.Event) {
 	t.Helper()
-	frames, err := outboundFrames(events)
-	if err != nil {
-		t.Fatal(err)
-	}
+	frames := outboundFrames(events)
 	if got := len(frames) == 1; got != tc.wantFrame {
 		t.Fatalf("sent outbound frame = %v, want %v (events %+v)", got, tc.wantFrame, events)
 	}
@@ -94,7 +86,7 @@ func assertOutboundFrame(t *testing.T, tc outboundCase, turnDir string, events [
 	}
 }
 
-func assertFrameContent(t *testing.T, tc outboundCase, frame outbox.Frame, turnDir string) {
+func assertFrameContent(t *testing.T, tc outboundCase, frame contracts.TurnFilesEvent, turnDir string) {
 	t.Helper()
 	if frame.Dir != turnDir {
 		t.Fatalf("frame dir %q, want turn directory %q", frame.Dir, turnDir)
@@ -194,16 +186,13 @@ func TestTurnOutboundFiles(t *testing.T) {
 
 func TestBackendWithoutFileProducerGetsNoOutbox(t *testing.T) {
 	root := t.TempDir()
-	backend := &recordingBackend{}
-	sink := runOutboundTurn(t, backend, root)
+	engine := &recordingBackend{}
+	sink := runOutboundTurn(t, engine, root)
 
-	if backend.outbox != "" {
-		t.Fatalf("prompt outbox = %q, want empty for a backend that renders no files", backend.outbox)
+	if engine.outbox != "" {
+		t.Fatalf("prompt outbox = %q, want empty for a backend that renders no files", engine.outbox)
 	}
-	frames, err := outboundFrames(sink.events)
-	if err != nil {
-		t.Fatal(err)
-	}
+	frames := outboundFrames(sink.events)
 	if len(frames) != 0 {
 		t.Fatalf("sent %d outbound frames for a backend without FileProducer", len(frames))
 	}

@@ -7,6 +7,7 @@ import (
 	"unicode"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 type blockDigest [sha256.Size]byte
@@ -38,8 +39,8 @@ func digestOf(text string) blockDigest {
 	return sha256.Sum256([]byte(text))
 }
 
-func keepsHistory(backend contracts.Backend) bool {
-	_, ok := resumeAwareOf(backend)
+func keepsHistory(engine backend.Backend) bool {
+	_, ok := resumeAwareOf(engine)
 	return ok
 }
 

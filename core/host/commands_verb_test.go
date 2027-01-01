@@ -7,22 +7,21 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
 )
 
 func TestCommandsVerbDescribesTheRegistry(t *testing.T) {
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessionTab := idleTable()
 	approvalTab := testApprovals(t, servedTo(sessionTab))
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	st := state.NewState(t.TempDir() + "/s.json")
-	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
-	reg, _, err := buildTestRegistry(ctx, Options{Runtime: testRuntime(t), StatePath: t.TempDir() + "/s.json", DefaultCmd: "banyan", Language: i18n.English}, st, sup, nil, approvalTab, sessionTab)
+	reg, _, err := buildTestRegistry(ctx, Options{Runtime: testRuntime(t), StatePath: t.TempDir() + "/s.json", DefaultCmd: "banyan", Language: i18n.English}, st, approvalTab, sessionTab)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,19 +98,18 @@ func mountCommands(t *testing.T, reg *cli.Registry, lang languageSource) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := reg.Mount(contracts.Native(), leaf); err != nil {
+	if err := reg.Mount(command.Native(), leaf); err != nil {
 		t.Fatal(err)
 	}
 }
 
 func TestSkillVerbsAreRegistered(t *testing.T) {
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessionTab := idleTable()
 	approvalTab := testApprovals(t, servedTo(sessionTab))
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	st := state.NewState(t.TempDir() + "/s.json")
-	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
-	reg, _, err := buildTestRegistry(ctx, Options{Runtime: testRuntime(t), StatePath: t.TempDir() + "/s.json", DefaultCmd: "banyan", Language: i18n.English}, st, sup, nil, approvalTab, sessionTab)
+	reg, _, err := buildTestRegistry(ctx, Options{Runtime: testRuntime(t), StatePath: t.TempDir() + "/s.json", DefaultCmd: "banyan", Language: i18n.English}, st, approvalTab, sessionTab)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,9 +131,9 @@ func TestSkillVerbsAreRegistered(t *testing.T) {
 
 func TestCommandsVerbListsThenWarnsOnARawHelpText(t *testing.T) {
 	reg := cli.NewRegistry(clitext.NewMessages())
-	raw := contracts.Family(mustName(t, "rawdemo"), contracts.RoleOperator,
-		contracts.Leaf(mustName(t, "show"), contracts.EffectRead, func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil }).Help("rawdemo.help.undeclared"))
-	if err := reg.Mount(contracts.Native(), raw); err != nil {
+	raw := command.Family(mustName(t, "rawdemo"), contracts.RoleOperator,
+		command.Leaf(mustName(t, "show"), contracts.EffectRead, func(context.Context, command.Input) (contracts.Result, error) { return contracts.Result{}, nil }).Help("rawdemo.help.undeclared"))
+	if err := reg.Mount(command.Native(), raw); err != nil {
 		t.Fatal(err)
 	}
 	mountCommands(t, reg, fixedLanguage(i18n.English))
@@ -153,9 +151,9 @@ func TestCommandsVerbListsThenWarnsOnARawHelpText(t *testing.T) {
 
 func TestCommandsJSONWarnsThroughTheLogOnARawHelpText(t *testing.T) {
 	reg := cli.NewRegistry(clitext.NewMessages())
-	raw := contracts.Family(mustName(t, "rawdemo"), contracts.RoleOperator,
-		contracts.Leaf(mustName(t, "show"), contracts.EffectRead, func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil }).Help("rawdemo.help.undeclared"))
-	if err := reg.Mount(contracts.Native(), raw); err != nil {
+	raw := command.Family(mustName(t, "rawdemo"), contracts.RoleOperator,
+		command.Leaf(mustName(t, "show"), contracts.EffectRead, func(context.Context, command.Input) (contracts.Result, error) { return contracts.Result{}, nil }).Help("rawdemo.help.undeclared"))
+	if err := reg.Mount(command.Native(), raw); err != nil {
 		t.Fatal(err)
 	}
 	mountCommands(t, reg, fixedLanguage(i18n.English))

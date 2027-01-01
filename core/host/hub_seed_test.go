@@ -2,25 +2,26 @@ package host
 
 import (
 	"context"
-	"io"
+	"path/filepath"
 	"testing"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/sessionstore"
 )
 
 func TestHubDispatchSeedAllowsCoordinatorReentry(t *testing.T) {
 	reg := cli.NewRegistry(clitext.NewMessages())
-	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, reg: reg})
+	h := testHub(t, hubNeeds{reg: reg, store: state.NewState(filepath.Join(t.TempDir(), "state.json"))})
 	var failures []error
-	seed := contracts.Leaf(sessionLeafNames(&failures)(verbSeed), contracts.EffectSend, func(context.Context, contracts.Input) (contracts.Result, error) {
-		h.dispatchMu.Lock()
-		defer h.dispatchMu.Unlock()
-		return contracts.DataResult("seeded"), nil
-	}).Bound(seedLimit).Reconciled(false)
-	if err := reg.MountNative(contracts.Family(cli.TreeName(nsSession, &failures), contracts.RoleMember, seed)); err != nil {
+	seed := command.Leaf(sessionLeafNames(&failures)(verbSeed), contracts.EffectSend, func(ctx context.Context, _ command.Input) (contracts.Result, error) {
+		return contracts.DataResult("seeded"), h.presence.Reconciling(ctx, func(context.Context) error { return nil })
+	}).Bound(oneShotLimit).Reconciled(false)
+	if err := reg.MountNative(command.Family(cli.TreeName(nsSession, &failures), contracts.RoleMember, seed)); err != nil {
 		t.Fatal(err)
 	}
 	if len(failures) > 0 {
@@ -45,11 +46,11 @@ func TestHubDispatchSeedAllowsCoordinatorReentry(t *testing.T) {
 	}
 }
 
-func mountSessionSeedProbe(t *testing.T, reg *cli.Registry, run func(context.Context, contracts.Input) (contracts.Result, error)) {
+func mountSessionSeedProbe(t *testing.T, reg *cli.Registry, run func(context.Context, command.Input) (contracts.Result, error)) {
 	t.Helper()
 	var failures []error
-	seed := contracts.Leaf(sessionLeafNames(&failures)(verbSeed), contracts.EffectSend, run).Bound(seedLimit).Reconciled(false)
-	if err := reg.MountNative(contracts.Family(cli.TreeName(nsSession, &failures), contracts.RoleMember, seed)); err != nil {
+	seed := command.Leaf(sessionLeafNames(&failures)(verbSeed), contracts.EffectSend, run).Bound(oneShotLimit).Reconciled(false)
+	if err := reg.MountNative(command.Family(cli.TreeName(nsSession, &failures), contracts.RoleMember, seed)); err != nil {
 		t.Fatal(err)
 	}
 	if len(failures) > 0 {
@@ -57,27 +58,27 @@ func mountSessionSeedProbe(t *testing.T, reg *cli.Registry, run func(context.Con
 	}
 }
 
-func TestHubDispatchSeedRunsWithItsSeedRuntime(t *testing.T) {
-	reg := cli.NewRegistry(clitext.NewMessages())
-	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, reg: reg})
-	hadRuntime := false
-	mountSessionSeedProbe(t, reg, func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
-		hadRuntime = ctx.Value(oneShotSeedRuntimeKey{}) != nil
-		return contracts.DataResult("seeded"), nil
-	})
-	if _, err := h.Dispatch(WithLocalOperator(context.Background()), []string{"session", "seed"}); err != nil {
-		t.Fatal(err)
+func TestTheHubServesItselfItsPresenceAndItsSeeds(t *testing.T) {
+	h := testHub(t, hubNeeds{})
+	live := h.serving(nil, nil, nil)
+	if live.launcher != sessionstore.Launcher(h) {
+		t.Errorf("sessions are launched by %v, want the hub", live.launcher)
 	}
-	if !hadRuntime {
-		t.Fatal("session seed ran without its one-shot seed runtime")
+	if live.bridges != bridgeRestarter(h.presence) {
+		t.Errorf("bridges are restarted by %v, want the hub's presence", live.bridges)
+	}
+	seeded := oneShotDesk{sessions: idleTable(), served: live.seeds}.runtime()
+	t.Cleanup(seeded.persists.Begin())
+	if pending := h.sessions.persists.Pending(); pending != 1 {
+		t.Errorf("the daemon tracks %d writes of a one-shot, want 1", pending)
 	}
 }
 
 func TestHubDispatchSeedIsRunHereAndNeverForwardedToTheDaemon(t *testing.T) {
 	reg := cli.NewRegistry(clitext.NewMessages())
-	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, reg: reg})
+	h := testHub(t, hubNeeds{reg: reg})
 	ran := false
-	mountSessionSeedProbe(t, reg, func(context.Context, contracts.Input) (contracts.Result, error) {
+	mountSessionSeedProbe(t, reg, func(context.Context, command.Input) (contracts.Result, error) {
 		ran = true
 		return contracts.DataResult("seeded"), nil
 	})

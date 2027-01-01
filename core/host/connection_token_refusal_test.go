@@ -8,10 +8,14 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
+	"github.com/Herrscherd/herrscher/core/agentlaunch"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection/launchenv"
+	"github.com/Herrscherd/herrscher/core/internal/usagefeed"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
@@ -40,18 +44,23 @@ func refusedByVendor() error {
 	return fmt.Errorf("%w: %w: 401 Unauthorized", contracts.ErrLimitsUnavailable, contracts.ErrLimitsUnauthorized)
 }
 
-func fixturePlugin(reader contracts.LimitReader) contracts.Plugin {
-	return contracts.Plugin{
+func fixturePlugin(reader contracts.LimitReader) plugin.Plugin {
+	return plugin.Plugin{
 		Manifest: contracts.Manifest{Kind: backendfixture.Kind},
 		Limits:   reader,
-		Backend: func(context.Context, contracts.PluginConfig) (contracts.Backend, error) {
+		Backend: func(context.Context, contracts.PluginConfig) (backend.Backend, error) {
 			return nil, errBackendStarted
 		},
 	}
 }
 
-func tokenRefusal(ctx context.Context, req BackendRequest, plugin contracts.Plugin) error {
-	return req.credentials(clitext.NewMessages()).RefuseToken(ctx, plugin.Manifest.Kind, req.quotaOf(plugin))
+func tokenRefusal(ctx context.Context, req agentlaunch.Request, declared plugin.Plugin) error {
+	req.Vendor = declared.Manifest.Kind
+	req.Plugins = []plugin.Plugin{declared}
+	if _, err := agentlaunch.Build(ctx, clitext.NewMessages(), req); !errors.Is(err, errBackendStarted) {
+		return err
+	}
+	return nil
 }
 
 func exhaustedLimits() []contracts.Limit {
@@ -64,7 +73,7 @@ func TestUnreadableTokenLimitsDoNotRefuse(t *testing.T) {
 	failing := func(context.Context, contracts.ProbeAccess) (contracts.LimitReport, error) {
 		return contracts.LimitReport{}, contracts.ErrLimitsUnavailable
 	}
-	if err := tokenRefusal(t.Context(), BackendRequest{Connection: "testbackend:work", Person: authz.LocalPersonID, holder: fx.standing(), Limits: newLimitsCache()}, fixturePlugin(failing)); err != nil {
+	if err := tokenRefusal(t.Context(), agentlaunch.Request{Connection: "testbackend:work", Person: authz.LocalPersonID, Holder: fx.standing(), Limits: usagefeed.NewLimitsCache()}, fixturePlugin(failing)); err != nil {
 		t.Fatalf("err = %v, want unavailable limits to start the session", err)
 	}
 }
@@ -73,15 +82,15 @@ func TestBuildBackendRefusesAnExhaustedTokenConnectionBeforeStarting(t *testing.
 	fx := isolateTokenTest(t)
 	fx.declareWithToken(t, "testbackend:work")
 	reader := &fakeTokenReader{limits: exhaustedLimits()}
-	req := BackendRequest{
+	req := agentlaunch.Request{
 		Vendor:     backendfixture.Kind,
 		Connection: "testbackend:work",
 		Person:     authz.LocalPersonID,
-		holder:     fx.standing(),
-		Plugins:    []contracts.Plugin{fixturePlugin(reader.read)},
+		Holder:     fx.standing(),
+		Plugins:    []plugin.Plugin{fixturePlugin(reader.read)},
 		Limits:     &usage.LimitsCache{Now: time.Now, Timeout: time.Second},
 	}
-	_, err := buildBackendFor(WithLocalOperator(t.Context()), clitext.NewMessages(), req)
+	_, err := agentlaunch.Build(WithLocalOperator(t.Context()), clitext.NewMessages(), req)
 	if !errors.Is(err, launchenv.ErrTokenExhausted) {
 		t.Fatalf("err = %v, want the exhausted refusal before the backend starts", err)
 	}
@@ -94,15 +103,15 @@ func TestBuildBackendStartsAToken(t *testing.T) {
 	fx := isolateTokenTest(t)
 	fx.declareWithToken(t, "testbackend:work")
 	reader := &fakeTokenReader{limits: []contracts.Limit{{UsedPercent: 20}}}
-	req := BackendRequest{
+	req := agentlaunch.Request{
 		Vendor:     backendfixture.Kind,
 		Connection: "testbackend:work",
 		Person:     authz.LocalPersonID,
-		holder:     fx.standing(),
-		Plugins:    []contracts.Plugin{fixturePlugin(reader.read)},
+		Holder:     fx.standing(),
+		Plugins:    []plugin.Plugin{fixturePlugin(reader.read)},
 		Limits:     &usage.LimitsCache{Now: time.Now, Timeout: time.Second},
 	}
-	_, err := buildBackendFor(WithLocalOperator(t.Context()), clitext.NewMessages(), req)
+	_, err := agentlaunch.Build(WithLocalOperator(t.Context()), clitext.NewMessages(), req)
 	if !errors.Is(err, errBackendStarted) {
 		t.Fatalf("err = %v, want the backend to start with quota left", err)
 	}
@@ -112,15 +121,15 @@ func TestRefusedTokenDoesNotStartTheBackend(t *testing.T) {
 	fx := isolateTokenTest(t)
 	fx.declareWithToken(t, "testbackend:work")
 	reader := &fakeTokenReader{err: refusedByVendor()}
-	req := BackendRequest{
+	req := agentlaunch.Request{
 		Vendor:     backendfixture.Kind,
 		Connection: "testbackend:work",
 		Person:     authz.LocalPersonID,
-		holder:     fx.standing(),
-		Plugins:    []contracts.Plugin{fixturePlugin(reader.read)},
+		Holder:     fx.standing(),
+		Plugins:    []plugin.Plugin{fixturePlugin(reader.read)},
 		Limits:     &usage.LimitsCache{Now: time.Now, Timeout: time.Second},
 	}
-	_, err := buildBackendFor(t.Context(), clitext.NewMessages(), req)
+	_, err := agentlaunch.Build(t.Context(), clitext.NewMessages(), req)
 	if !errors.Is(err, launchenv.ErrTokenRefused) {
 		t.Fatalf("err = %v, want the refused token before the backend starts", err)
 	}
@@ -133,9 +142,9 @@ func TestRefusedTokenIsReadAgainOnceReplaced(t *testing.T) {
 	fx := isolateTokenTest(t)
 	fx.declareWithToken(t, "testbackend:work")
 	reader := &fakeTokenReader{err: refusedByVendor()}
-	req := BackendRequest{Connection: "testbackend:work", Person: authz.LocalPersonID, holder: fx.standing(), Limits: &usage.LimitsCache{Now: time.Now, Timeout: time.Second}}
-	plugin := fixturePlugin(reader.read)
-	if err := tokenRefusal(t.Context(), req, plugin); !errors.Is(err, launchenv.ErrTokenRefused) {
+	req := agentlaunch.Request{Connection: "testbackend:work", Person: authz.LocalPersonID, Holder: fx.standing(), Limits: &usage.LimitsCache{Now: time.Now, Timeout: time.Second}}
+	declared := fixturePlugin(reader.read)
+	if err := tokenRefusal(t.Context(), req, declared); !errors.Is(err, launchenv.ErrTokenRefused) {
 		t.Fatalf("err = %v, want the refused token", err)
 	}
 
@@ -145,7 +154,7 @@ func TestRefusedTokenIsReadAgainOnceReplaced(t *testing.T) {
 	}
 	reader.err = nil
 	reader.limits = []contracts.Limit{{UsedPercent: 20}}
-	if err := tokenRefusal(t.Context(), req, plugin); err != nil {
+	if err := tokenRefusal(t.Context(), req, declared); err != nil {
 		t.Fatalf("err = %v, want the renewed token to start the session at once", err)
 	}
 	if reader.seen != renewed {
@@ -165,7 +174,7 @@ func TestOtherLimitFailuresStartTheSession(t *testing.T) {
 			fx := isolateTokenTest(t)
 			fx.declareWithToken(t, "testbackend:work")
 			reader := &fakeTokenReader{err: failure}
-			if err := tokenRefusal(t.Context(), BackendRequest{Connection: "testbackend:work", Person: authz.LocalPersonID, holder: fx.standing(), Limits: newLimitsCache()}, fixturePlugin(reader.read)); err != nil {
+			if err := tokenRefusal(t.Context(), agentlaunch.Request{Connection: "testbackend:work", Person: authz.LocalPersonID, Holder: fx.standing(), Limits: usagefeed.NewLimitsCache()}, fixturePlugin(reader.read)); err != nil {
 				t.Fatalf("err = %v, want the session to start", err)
 			}
 		})
@@ -191,11 +200,11 @@ func TestSlowReadWithTheOldTokenDoesNotRefuseTheRenewedOne(t *testing.T) {
 		}
 		return contracts.LimitReport{Limits: []contracts.Limit{{UsedPercent: 20}}}, nil
 	}
-	req := BackendRequest{Connection: "testbackend:work", Person: authz.LocalPersonID, holder: fx.standing(), Limits: &usage.LimitsCache{Now: time.Now, Timeout: time.Minute}}
-	plugin := fixturePlugin(reader)
+	req := agentlaunch.Request{Connection: "testbackend:work", Person: authz.LocalPersonID, Holder: fx.standing(), Limits: &usage.LimitsCache{Now: time.Now, Timeout: time.Minute}}
+	declared := fixturePlugin(reader)
 
 	slow := make(chan error, 1)
-	go func() { slow <- tokenRefusal(t.Context(), req, plugin) }()
+	go func() { slow <- tokenRefusal(t.Context(), req, declared) }()
 	if got := nextLimitRead(t, started); got != tokenSentinel {
 		t.Fatalf("the first read ran with %q, want the old token", got)
 	}
@@ -204,7 +213,7 @@ func TestSlowReadWithTheOldTokenDoesNotRefuseTheRenewedOne(t *testing.T) {
 		t.Fatal(err)
 	}
 	fresh := make(chan error, 1)
-	go func() { fresh <- tokenRefusal(t.Context(), req, plugin) }()
+	go func() { fresh <- tokenRefusal(t.Context(), req, declared) }()
 	select {
 	case err := <-fresh:
 		if err != nil {

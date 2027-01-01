@@ -6,6 +6,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
@@ -14,7 +15,7 @@ import (
 
 const quietOff = "off"
 
-func (c commands) quiet(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) quiet(ctx context.Context, input command.Input) (contracts.Result, error) {
 	if authz.PrincipalFrom(ctx).Session != "" {
 		return contracts.Result{}, c.refused(clitext.HostFaultQuietSession)
 	}
@@ -30,7 +31,7 @@ func (c commands) quiet(ctx context.Context, input contracts.Input) (contracts.R
 	return contracts.DataResult(notificationsViewOf(next, c.Now())), nil
 }
 
-func (c commands) notificationChange(current approval.Notifications, input contracts.Input) (approval.Notifications, error) {
+func (c commands) notificationChange(current approval.Notifications, input command.Input) (approval.Notifications, error) {
 	quiet, err := c.quietChange(current.Quiet, input.Get(paramFrom), input.Get(paramTo))
 	if err != nil {
 		return approval.Notifications{}, err

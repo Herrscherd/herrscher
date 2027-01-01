@@ -9,15 +9,20 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	contractsmemory "github.com/Herrscherd/herrscher-contracts/memory"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/agent/agentcmd"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/memory"
 	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/singleturn"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/accessview"
+	"github.com/Herrscherd/herrscher/core/memorylink"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
 
@@ -32,20 +37,22 @@ type agentHost struct {
 	voices     *agent.Directory
 	models     *modelcatalog.Discovery
 	gateways   []string
-	memory     memorySource
+	memory     memorylink.Source
 	partDir    string
+	approvals  *approvaldesk.Desk
 	day        func(countSubscriptions bool) (float64, error)
 	mcpServers func(ctx context.Context, name string) agent.MCPSource
 }
 
 func mountAgents(ctx context.Context, reg *cli.Registry, host agentHost) error {
 	return agentcmd.Mount(reg, agentcmd.Needs{
-		Messages: host.messages,
-		Language: host.lang,
-		Memories: host.memoriesOf,
-		Plugin:   reg.Dispatch,
+		Messages:   host.messages,
+		Language:   host.lang,
+		Memories:   host.memoriesOf,
+		BotPending: host.botPending,
+		Plugin:     reg.Dispatch,
 		Soul: soulDrafter{
-			turns:   singleturn.New(singleturn.Needs{Backends: contracts.Default.Backends, Getenv: os.Getenv}),
+			turns:   singleturn.New(singleturn.Needs{Backends: plugin.Default.Backends, Getenv: os.Getenv}),
 			store:   host.store,
 			partDir: host.partDir,
 			day:     host.day,
@@ -75,11 +82,11 @@ func (h agentHost) knowsHost(name string) bool {
 }
 
 func (h agentHost) fallbackVendor(ctx context.Context, modelID string) (string, error) {
-	vendor, err := h.models.VendorOf(ctx, contracts.Default.Backends(), modelID)
+	vendor, err := h.models.VendorOf(ctx, plugin.Default.Backends(), modelID)
 	if err != nil {
 		return "", err
 	}
-	return vendor, h.models.CheckChoice(ctx, contracts.Default.Backends(), vendor, modelID)
+	return vendor, h.models.CheckChoice(ctx, plugin.Default.Backends(), vendor, modelID)
 }
 
 func (h agentHost) pullRequestAgentsOf() []string {
@@ -104,6 +111,10 @@ func (h agentHost) sessionsOf(agentName string) []string {
 	return names
 }
 
+func (h agentHost) botPending(name, gateway string) int {
+	return botPending(h.store, h.approvals, name, gateway)
+}
+
 func (h agentHost) memoriesOf(ctx context.Context, name string) (int, bool) {
 	if err := sessionMemoryGate(h.store, projects.RoleRead)(ctx); err != nil {
 		return 0, false
@@ -111,7 +122,7 @@ func (h agentHost) memoriesOf(ctx context.Context, name string) (int, bool) {
 	bounded, cancel := context.WithTimeout(ctx, memoryCountWait)
 	defer cancel()
 	count := 0
-	_, err := lendMemory(h.memory)(bounded, func(held contracts.Memory) (contracts.Result, error) {
+	_, err := memorylink.Lend(h.memory)(bounded, func(held contractsmemory.Memory) (contracts.Result, error) {
 		counted, err := memory.CountOfAgent(bounded, held, name)
 		count = counted
 		return contracts.Result{}, err
@@ -131,7 +142,7 @@ func (h agentHost) soulSessionsOf(ctx context.Context, agentName, fingerprint st
 		if session.Agent != agentName || session.Archived || session.SoulFingerprint == "" || session.SoulFingerprint == fingerprint {
 			continue
 		}
-		if !listedForCaller(ctx, h.store, session.Name) {
+		if !accessview.Of(h.store).Listed(ctx, session.Name) {
 			continue
 		}
 		stale = append(stale, agent.SoulSession{Name: session.Name, Title: sessionTitleOrName(session)})

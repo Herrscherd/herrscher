@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
@@ -184,21 +184,21 @@ func TestPositionOfALongTranscriptWithoutMessagesIsTheStart(t *testing.T) {
 }
 
 type escapingFormat struct {
-	contracts.ConversationFormat
+	backend.ConversationFormat
 }
 
 func (escapingFormat) File(string, string) string { return "../evil.jsonl" }
 
 func TestStoreRefusesABackendThatKeepsNoConversationOrNamesAFileOutside(t *testing.T) {
-	previous := contracts.Default
-	t.Cleanup(func() { contracts.Default = previous })
-	contracts.Default = contracts.Registry{}
-	backendfixture.Declare(&contracts.Default)
-	escaping := contracts.Default.Backends()[0]
+	previous := plugin.Default
+	t.Cleanup(func() { plugin.Default = previous })
+	plugin.Default = plugin.Registry{}
+	backendfixture.Declare(&plugin.Default)
+	escaping := plugin.Default.Backends()[0]
 	declared := *escaping.Declaration
 	declared.Conversations = escapingFormat{}
 	escaping.Manifest.Kind, escaping.Declaration = "escaping", &declared
-	contracts.Default.Register(escaping)
+	plugin.Default.Register(escaping)
 	for _, kind := range []string{"", "unknown", "escaping"} {
 		kept := Store{Backend: kind, Home: t.TempDir()}
 		if _, err := kept.TranscriptPath("/wt/x", "tok"); !errors.Is(err, ErrUnsupported) {

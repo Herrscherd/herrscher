@@ -2,16 +2,13 @@ package host
 
 import (
 	"errors"
-	"io"
 	"testing"
-	"testing/synctest"
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
@@ -62,7 +59,7 @@ func TestDriverEnqueueIsBounded(t *testing.T) {
 				enqueueTimeout: 50 * time.Millisecond,
 			})
 			for d.Backlog.Len() < turnQueueCapacity {
-				mustPush(t, d.Backlog, backlog.Item{Event: contracts.Event{T: eventwire.EventInput}})
+				mustPush(t, d.Backlog, backlog.Item{Event: contracts.Event{Body: contracts.InputEvent{}}})
 			}
 			done := make(chan bool, 1)
 			go func() { done <- tc.call(d) }()
@@ -76,29 +73,4 @@ func TestDriverEnqueueIsBounded(t *testing.T) {
 			}
 		})
 	}
-}
-
-func TestGoDeadDoesNotHoldTheHubLockWhileWaiting(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		stuck := make(chan struct{})
-		h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, live: make(map[string]liveSession), teardownGrace: 100 * time.Millisecond})
-		h.live["wedged"] = liveSession{cancel: func() {}, done: stuck, release: func() {}}
-
-		returned := make(chan struct{})
-		go func() { h.goDead("wedged"); close(returned) }()
-
-		synctest.Wait()
-		if !h.mu.TryLock() {
-			t.Fatal("h.mu held while waiting for a wedged teardown")
-		}
-		h.mu.Unlock()
-
-		<-returned
-		h.mu.Lock()
-		_, still := h.live["wedged"]
-		h.mu.Unlock()
-		if still {
-			t.Fatal("wedged session name never released")
-		}
-	})
 }

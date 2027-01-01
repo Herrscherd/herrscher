@@ -3,7 +3,7 @@ package host
 import (
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
@@ -42,7 +42,7 @@ func assertForgeLeafFacts(t *testing.T, reg *cli.Registry, texts clitext.HostTex
 	if !ok {
 		t.Fatalf("%v is not mounted", words)
 	}
-	if facts.Daemon != contracts.DaemonIfRunning {
+	if facts.Daemon != command.DaemonIfRunning {
 		t.Fatalf("%v runs with daemon %v, want the daemon if it runs", words, facts.Daemon)
 	}
 	if facts.Bound != forgeLimit {

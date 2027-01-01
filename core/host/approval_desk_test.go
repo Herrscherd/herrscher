@@ -10,14 +10,15 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/approval/consent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/turn"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -30,7 +31,7 @@ type testDesk struct {
 
 func newTestDesk(t *testing.T, change ...func(*approvaldesk.Needs)) (testDesk, *approvaldesk.Desk, *cli.Registry) {
 	t.Helper()
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessionTab := idleTable()
 	approvalTab := testApprovals(t, append([]func(*approvaldesk.Needs){servedTo(sessionTab)}, change...)...)
 	reg, st := approveReg(t, approvalTab, sessionTab)
 	if err := st.AddApprovalRule("ask Bash(git push*)", approval.OriginManual); err != nil {
@@ -122,18 +123,17 @@ func TestSeedBridgeBuildsItsBackendWithTheSessionAsker(t *testing.T) {
 	failure := errors.New("stop after the context was inspected")
 	runtime := oneShotSeedRuntime{
 		asked: desk.Broker,
-		backend: func(ctx context.Context, _ state.Session) (contracts.Backend, error) {
+		backend: func(ctx context.Context, _ state.Session) (backend.Backend, error) {
 			_, ok := contracts.ApprovalAskerFrom(ctx)
 			seen <- ok
 			return nil, failure
 		},
 	}
-	bridgeErr := make(chan error, 1)
-	runOneShotBridge(context.Background(), func() {}, state.Session{Person: authz.LocalPersonID, Name: "s1"}, nil, runtime, make(chan contracts.Event), make(chan contracts.Event, 1), bridgeErr)
+	err := runtime.answer(t.Context(), state.Session{Person: authz.LocalPersonID, Name: "s1"}, nil, make(chan contracts.Event), make(chan contracts.Event, 1))
 	if !<-seen {
 		t.Fatal("the backend was built without an approval asker in its context")
 	}
-	if err := <-bridgeErr; !errors.Is(err, failure) {
+	if !errors.Is(err, failure) {
 		t.Fatalf("bridge error %v, want the backend failure", err)
 	}
 }
@@ -142,12 +142,12 @@ func TestSeedWithoutADeskFailsBeforeItsBackendIsBuilt(t *testing.T) {
 	built := false
 	runtime := oneShotSeedRuntime{
 		messages: clitext.NewMessages(),
-		backend: func(context.Context, state.Session) (contracts.Backend, error) {
+		backend: func(context.Context, state.Session) (backend.Backend, error) {
 			built = true
 			return nil, errors.New("stop")
 		},
 	}
-	_, err := runOneShotSeedWithIDRuntime(context.Background(), state.Session{Person: authz.LocalPersonID, Name: "s1", ChannelID: "channel"}, "tâche", newTurnID(), nil, runtime)
+	_, err := runOneShotSeedWithIDRuntime(context.Background(), state.Session{Person: authz.LocalPersonID, Name: "s1", ChannelID: "channel"}, "tâche", turn.NewID(), nil, runtime)
 	if !errors.Is(err, errSeedWithoutApprovalDesk) {
 		t.Fatalf("error %v, want the seed without an approval desk", err)
 	}
@@ -166,12 +166,12 @@ func TestLocalSeedWithoutADeskStillRunsItsBackend(t *testing.T) {
 		localRun: true,
 		persists: newPersistWrites(),
 		messages: clitext.NewMessages(),
-		backend: func(context.Context, state.Session) (contracts.Backend, error) {
+		backend: func(context.Context, state.Session) (backend.Backend, error) {
 			built = true
 			return nil, failure
 		},
 	}
-	_, err := runOneShotSeedWithIDRuntime(context.Background(), state.Session{Person: authz.LocalPersonID, Name: "s1", ChannelID: "channel"}, "tâche", newTurnID(), nil, runtime)
+	_, err := runOneShotSeedWithIDRuntime(context.Background(), state.Session{Person: authz.LocalPersonID, Name: "s1", ChannelID: "channel"}, "tâche", turn.NewID(), nil, runtime)
 	if !built {
 		t.Fatalf("the local seed never built its backend: %v", err)
 	}
@@ -216,11 +216,11 @@ func TestAOneShotSeedsApprovalIsPublishedUnderItsNameFromAskToAnswer(t *testing.
 		warnings: io.Discard,
 		persists: newPersistWrites(),
 		publish: func(session string, event contracts.Event) {
-			if session == "seed" && strings.HasPrefix(event.T, "approval") {
+			if session == "seed" && strings.HasPrefix(string(event.Body.Type()), "approval") {
 				events <- event
 			}
 		},
-		backend: func(ctx context.Context, _ state.Session) (contracts.Backend, error) {
+		backend: func(ctx context.Context, _ state.Session) (backend.Backend, error) {
 			asker, ok := contracts.ApprovalAskerFrom(ctx)
 			if !ok {
 				return nil, errors.New("the seed backend has no asker")
@@ -231,7 +231,7 @@ func TestAOneShotSeedsApprovalIsPublishedUnderItsNameFromAskToAnswer(t *testing.
 	}
 	done := make(chan error, 1)
 	go func() {
-		_, err := runOneShotSeedWithIDRuntime(context.Background(), state.Session{Person: authz.LocalPersonID, Name: "seed", ChannelID: "channel"}, "tâche", newTurnID(), nil, runtime)
+		_, err := runOneShotSeedWithIDRuntime(context.Background(), state.Session{Person: authz.LocalPersonID, Name: "seed", ChannelID: "channel"}, "tâche", turn.NewID(), nil, runtime)
 		done <- err
 	}()
 	pending := awaitPendingLive(t, approvalTab, 1)
@@ -248,14 +248,14 @@ func TestAOneShotSeedsApprovalIsPublishedUnderItsNameFromAskToAnswer(t *testing.
 	}
 
 	opened := awaitOneShotEvent(t, events)
-	if opened.T != eventwire.EventApproval || opened.Value != pending[0].ID {
+	if opened.Body.Type() != contracts.EventApproval || approvalID(opened.Body) != pending[0].ID {
 		t.Fatalf("the one-shot approval event = %+v, want approval %s on seed", opened, pending[0].ID)
 	}
-	if subject := awaitOneShotEvent(t, events); subject.T != eventwire.EventApprovalSubject {
+	if subject := awaitOneShotEvent(t, events); subject.Body.Type() != contracts.EventApprovalSubject {
 		t.Fatalf("the second one-shot event = %+v, want the subject", subject)
 	}
 	answer := awaitOneShotEvent(t, events)
-	if answer.T != eventwire.EventApprovalAnswered || answer.Value != pending[0].ID || answer.Text != approval.Allow.String() {
+	if answer.Body.Type() != contracts.EventApprovalAnswered || approvalID(answer.Body) != pending[0].ID || approvalText(answer.Body) != approval.Allow.String() {
 		t.Fatalf("the last one-shot event = %+v, want allow for %s", answer, pending[0].ID)
 	}
 }

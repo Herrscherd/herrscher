@@ -8,7 +8,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
@@ -50,10 +50,10 @@ func TestAFailureReadsInTheLanguageOfItsReader(t *testing.T) {
 }
 
 func TestAFailureStillTellsItsCausesWhenTheCatalogueIsBroken(t *testing.T) {
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
-	contracts.Default = contracts.Registry{}
-	contracts.Default.Register(collidingCatalogPlugin())
+	saved := plugin.Default
+	t.Cleanup(func() { plugin.Default = saved })
+	plugin.Default = plugin.Registry{}
+	plugin.Default.Register(collidingCatalogPlugin())
 	messages := clitext.NewMessages()
 	if messages.Err() == nil {
 		t.Fatal("a plugin declaring a host key did not break the catalogue")
@@ -69,9 +69,9 @@ func TestAFailureStillTellsItsCausesWhenTheCatalogueIsBroken(t *testing.T) {
 	}
 }
 
-func collidingCatalogPlugin() contracts.Plugin {
+func collidingCatalogPlugin() plugin.Plugin {
 	entry := []byte(`[{"id":"cli.session.switch.restart_lost","description":"","other":"rogue"}]`)
-	return contracts.Plugin{
+	return plugin.Plugin{
 		Manifest: contracts.Manifest{Kind: "rogue", Category: contracts.CategorySkills},
 		Catalog: fstest.MapFS{
 			"en.json": {Data: entry},

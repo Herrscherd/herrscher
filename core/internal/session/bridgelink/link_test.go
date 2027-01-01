@@ -8,10 +8,9 @@ import (
 	"testing/synctest"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 
-	"github.com/Herrscherd/herrscher/core/compactwire"
-	"github.com/Herrscherd/herrscher/core/eventwire"
+	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
 type bridge struct {
@@ -32,15 +31,15 @@ func started(ctx context.Context, t *testing.T, requests int) bridge {
 
 func (b bridge) sendTurnFrames(count int) {
 	for index := range count {
-		b.from <- contracts.Event{T: eventwire.EventBackendNotice, Text: strconv.Itoa(index)}
+		b.from <- contracts.Event{Body: contracts.ChunkEvent{Text: strconv.Itoa(index)}}
 	}
 }
 
 func (b bridge) readTurnFrames(t *testing.T, count int) {
 	t.Helper()
 	for want := range count {
-		if frame := <-b.link.Frames(); frame.Text != strconv.Itoa(want) {
-			t.Fatalf("turn frame %d = %q: frames reordered or lost", want, frame.Text)
+		if frame := <-b.link.Frames(); eventview.Of(frame).Text != strconv.Itoa(want) {
+			t.Fatalf("turn frame %d = %q: frames reordered or lost", want, eventview.Of(frame).Text)
 		}
 	}
 }
@@ -53,14 +52,14 @@ func (b bridge) start(ctx context.Context, call Call) <-chan error {
 
 func callNamed(who string) Call {
 	return Call{
-		Request: contracts.Event{T: compactwire.EventResult, Who: who},
+		Request: contracts.Event{Body: contracts.CompactEvent{CallID: who}},
 		Ended:   context.Cause,
-		Answer:  func(frame contracts.Event) (bool, error) { return frame.Done, nil },
+		Answer:  func(contracts.Event) (bool, error) { return true, nil },
 	}
 }
 
 func answerTo(who string) contracts.Event {
-	return contracts.Event{T: compactwire.EventResult, Who: who, Done: true}
+	return contracts.Event{Body: contracts.CompactResultEvent{CallID: who}}
 }
 
 func TestStartingAgainKeepsASingleReader(t *testing.T) {
@@ -112,7 +111,7 @@ func TestTheBridgeWaitsOnceTheTurnIsTooFarBehind(t *testing.T) {
 		b.sendTurnFrames(Backlog)
 		synctest.Wait()
 		select {
-		case b.from <- contracts.Event{T: eventwire.EventBackendNotice, Text: strconv.Itoa(Backlog)}:
+		case b.from <- contracts.Event{Body: contracts.ChunkEvent{Text: strconv.Itoa(Backlog)}}:
 			t.Fatal("the link took a frame past its backlog: it keeps frames without bound")
 		default:
 		}
@@ -157,6 +156,40 @@ func TestEachAnswerGoesToItsOwnCall(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
+}
+
+func TestEachHistoryAnswerGoesToItsOwnCall(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		b := started(t.Context(), t, 2)
+		first, second := b.start(t.Context(), historyCallNamed("h1")), b.start(t.Context(), historyCallNamed("h2"))
+		<-b.to
+		<-b.to
+		b.from <- historyAnswerTo("h2")
+		if err := <-second; err != nil {
+			t.Fatal(err)
+		}
+		select {
+		case err := <-first:
+			t.Fatalf("the first history call ended on the answer to the second: %v", err)
+		default:
+		}
+		b.from <- historyAnswerTo("h1")
+		if err := <-first; err != nil {
+			t.Fatal(err)
+		}
+	})
+}
+
+func historyCallNamed(who string) Call {
+	return Call{
+		Request: contracts.Event{Body: contracts.HistoryReadEvent{CallID: who}},
+		Ended:   context.Cause,
+		Answer:  func(contracts.Event) (bool, error) { return true, nil },
+	}
+}
+
+func historyAnswerTo(who string) contracts.Event {
+	return contracts.Event{Body: contracts.HistoryEvent{CallID: who}}
 }
 
 func TestAtTheCeilingACallTheBridgeHasNotReceivedIsRefused(t *testing.T) {

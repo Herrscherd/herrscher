@@ -10,7 +10,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 	"github.com/Herrscherd/herrscher/core/internal/session/turnqueue"
@@ -140,7 +139,7 @@ func (t *Table) PostponeResume(name string) {
 	if session == nil {
 		return
 	}
-	session.Voice.Publish(contracts.Event{T: eventwire.EventStatus, Text: session.Tongue.Text(clitext.ResumePostponed, clitext.Params{clitext.ParamName: name})})
+	session.Voice.Publish(contracts.Event{Body: contracts.StatusTextEvent{Text: session.Tongue.Text(clitext.ResumePostponed, clitext.Params{clitext.ParamName: name})}})
 }
 
 // Tell gives a notice to the gateways that follow a session and tells whether the session runs.

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -15,8 +16,8 @@ import (
 
 type usageReplyBackend struct{}
 
-func (usageReplyBackend) Respond(_ context.Context, _ contracts.Prompt, onEvent func(contracts.BackendEvent)) (string, error) {
-	onEvent(contracts.BackendEvent{Kind: "usage", InTokens: 950})
+func (usageReplyBackend) Respond(_ context.Context, _ contracts.Prompt, onEvent func(backend.Event)) (string, error) {
+	onEvent(backend.Event{Kind: "usage", InTokens: 950})
 	return "reply", nil
 }
 
@@ -26,9 +27,9 @@ const outlivedSeedBudget = 500 * time.Millisecond
 
 type blockingCompactBackend struct{ usageReplyBackend }
 
-func (blockingCompactBackend) Compact(ctx context.Context, _ contracts.CompactRequest, _ func(contracts.BackendEvent)) (contracts.CompactResult, error) {
+func (blockingCompactBackend) Compact(ctx context.Context, _ backend.CompactRequest, _ func(backend.Event)) (backend.CompactResult, error) {
 	<-ctx.Done()
-	return contracts.CompactResult{}, ctx.Err()
+	return backend.CompactResult{}, ctx.Err()
 }
 
 type countingCompactBackend struct {
@@ -37,17 +38,16 @@ type countingCompactBackend struct {
 	calls *atomic.Int32
 }
 
-func (b countingCompactBackend) Compact(context.Context, contracts.CompactRequest, func(contracts.BackendEvent)) (contracts.CompactResult, error) {
+func (b countingCompactBackend) Compact(context.Context, backend.CompactRequest, func(backend.Event)) (backend.CompactResult, error) {
 	b.calls.Add(1)
-	return contracts.CompactResult{TokensAfter: 50_000, TokensMeasured: true}, nil
+	return backend.CompactResult{TokensAfter: 50_000, TokensMeasured: true}, nil
 }
 
-func seedWithAutomaticCompactionAndPublish(t *testing.T, backend contracts.Backend, timeout time.Duration, publish func(string, contracts.Event)) (string, error) {
+func seedWithAutomaticCompactionAndPublish(t *testing.T, engine backend.Backend, timeout time.Duration, publish func(string, contracts.Event)) (string, error) {
 	t.Helper()
-	table := newSessionTable(clitext.NewMessages(), nil, nil)
 	settings := compactSettings(50)
 	settings.ContextLimits = map[string]int{backendfixture.Kind: 1000}
-	table.compaction = policyOf(t, settings)
+	table := newSessionTable(tableNeeds{messages: clitext.NewMessages(), compaction: policyOf(t, settings)})
 	runtime := oneShotSeedRuntime{
 		asked:    stubSeedDesk(t),
 		persists: newPersistWrites(),
@@ -55,8 +55,8 @@ func seedWithAutomaticCompactionAndPublish(t *testing.T, backend contracts.Backe
 		timeout:  timeout,
 		sessions: table,
 		publish:  publish,
-		backend: func(context.Context, state.Session) (contracts.Backend, error) {
-			return backend, nil
+		backend: func(context.Context, state.Session) (backend.Backend, error) {
+			return engine, nil
 		},
 	}
 	sess := state.Session{Person: authz.LocalPersonID, Name: "seed-a", Vendor: backendfixture.Kind, ChannelID: "channel"}
@@ -94,9 +94,9 @@ type contextDeafCompactBackend struct {
 	release <-chan struct{}
 }
 
-func (b contextDeafCompactBackend) Compact(context.Context, contracts.CompactRequest, func(contracts.BackendEvent)) (contracts.CompactResult, error) {
+func (b contextDeafCompactBackend) Compact(context.Context, backend.CompactRequest, func(backend.Event)) (backend.CompactResult, error) {
 	<-b.release
-	return contracts.CompactResult{}, context.Canceled
+	return backend.CompactResult{}, context.Canceled
 }
 
 func TestSeedReturnsWhenACompactionIgnoresItsContext(t *testing.T) {

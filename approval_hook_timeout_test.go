@@ -10,6 +10,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
+	"github.com/Herrscherd/herrscher/core/agenttools"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/instance"
@@ -26,7 +28,7 @@ type hookSettings struct {
 
 func TestTheApprovalHookABackendIsGivenOutlivesTheLongestAnswer(t *testing.T) {
 	checked := 0
-	for _, backend := range contracts.Default.Backends() {
+	for _, backend := range plugin.Default.Backends() {
 		if backend.Manifest.Capabilities.Gate == contracts.GrainTool {
 			checked += checkApprovalHooks(t, backend.Manifest.Kind)
 		}
@@ -58,7 +60,7 @@ func checkApprovalHooks(t *testing.T, kind string) int {
 	}
 	timeouts := hookTimeouts(t, worktree)
 	for _, allowed := range timeouts {
-		if longest := host.HookAnswerWait(); allowed <= longest {
+		if longest := agenttools.HookAnswerWait(); allowed <= longest {
 			t.Errorf("%s stops the approval hook after %s, while an answer is honoured for %s: the tool call would run unanswered", kind, allowed, longest)
 		}
 	}

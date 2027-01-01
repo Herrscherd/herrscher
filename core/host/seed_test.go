@@ -5,128 +5,32 @@ import (
 	"context"
 	"errors"
 	"io"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
-	"sync/atomic"
 	"testing"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/accounts"
-	"github.com/Herrscherd/herrscher/core/backendfixture"
+	"github.com/Herrscherd/herrscher-contracts/memory"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/daemonlink"
-	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/sessioncmd"
+	"github.com/Herrscherd/herrscher/core/internal/session/turn"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/keyproxy"
-	"github.com/Herrscherd/herrscher/core/modelcatalog"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
-
-func newSeedBackend(ctx context.Context, messages *clitext.Messages, sess state.Session, keys *keyproxy.Proxy) (contracts.Backend, error) {
-	return newSeedBackendOn(ctx, messages, sess, keys, nil)
-}
-
-func newSeedBackendOn(ctx context.Context, messages *clitext.Messages, sess state.Session, keys *keyproxy.Proxy, models *modelcatalog.Discovery) (contracts.Backend, error) {
-	return newSeedBackendWithToken(ctx, messages, sess, keys, models, newLimitsCache(), "", sessionMCPConfig{}, nil)
-}
-
-func TestBuildBackendForSelectsByVendor(t *testing.T) {
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
-	contracts.Default = contracts.Registry{}
-	backendfixture.Declare(&contracts.Default)
-
-	var built string
-	makePlugin := func(kind string) contracts.Plugin {
-		return contracts.Plugin{
-			Manifest: contracts.Manifest{Kind: kind, Category: contracts.CategoryBackend},
-			Backend: func(context.Context, contracts.PluginConfig) (contracts.Backend, error) {
-				built = kind
-				return seedBackend{}, nil
-			},
-		}
-	}
-	contracts.Default.Register(makePlugin(backendfixture.Kind))
-	contracts.Default.Register(makePlugin("otherkind"))
-
-	if _, err := BuildBackendFor(context.Background(), clitext.NewMessages(), BackendRequest{Vendor: "otherkind", Cmd: "otherkind --model gum-5.6"}); err != nil {
-		t.Fatalf("BuildBackendFor: %v", err)
-	}
-	if built != "otherkind" {
-		t.Fatalf("built %q, want otherkind", built)
-	}
-}
-
-func TestBuildBackendForInfersVendorFromCmd(t *testing.T) {
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
-	contracts.Default = contracts.Registry{}
-	t.Setenv(envx.BackendVar, "")
-
-	var built string
-	backendfixture.DeclareWith(&contracts.Default, nil, func(context.Context, contracts.PluginConfig) (contracts.Backend, error) {
-		built = backendfixture.Kind
-		return seedBackend{}, nil
-	})
-	contracts.Default.Register(contracts.Plugin{
-		Manifest: contracts.Manifest{Kind: "otherkind", Category: contracts.CategoryBackend, Config: []contracts.Setting{{Key: "cmd", Default: "otherkind"}}},
-		Backend: func(context.Context, contracts.PluginConfig) (contracts.Backend, error) {
-			built = "otherkind"
-			return seedBackend{}, nil
-		},
-	})
-
-	if _, err := BuildBackendFor(context.Background(), clitext.NewMessages(), BackendRequest{Cmd: "/usr/bin/" + backendfixture.Kind + " --model test-model --effort medium"}); err != nil {
-		t.Fatalf("BuildBackendFor: %v", err)
-	}
-	if built != backendfixture.Kind {
-		t.Fatalf("built %q, want %s: a vendorless session must run the backend its cmd names, not the first registered one", built, backendfixture.Kind)
-	}
-}
-
-func TestNewSeedBackendResolvesRelativeWorktreeOnce(t *testing.T) {
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
-	contracts.Default = contracts.Registry{}
-	backendfixture.Declare(&contracts.Default)
-
-	relative := filepath.Join(".herrscher-sessions", "instance", "worker")
-	worker := filepath.Join(t.TempDir(), relative)
-	if err := os.MkdirAll(worker, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	t.Chdir(worker)
-
-	var gotDir string
-	contracts.Default.Register(contracts.Plugin{
-		Manifest: contracts.Manifest{Kind: "otherkind", Category: contracts.CategoryBackend},
-		Backend: func(_ context.Context, cfg contracts.PluginConfig) (contracts.Backend, error) {
-			gotDir = cfg.Settings["dir"]
-			return seedBackend{}, nil
-		},
-	})
-
-	sess := state.Session{Vendor: "otherkind", Worktree: relative}
-	if _, err := newSeedBackend(context.Background(), clitext.NewMessages(), sess, nil); err != nil {
-		t.Fatalf("newSeedBackend: %v", err)
-	}
-	if gotDir != worker {
-		t.Fatalf("backend dir = %q, want already-resolved absolute cwd %q", gotDir, worker)
-	}
-}
 
 type seedSpyOrchestrator struct {
 	consolidated bool
 	closed       bool
 }
 
-func (s *seedSpyOrchestrator) Context(context.Context) string                          { return "" }
+func (s *seedSpyOrchestrator) Context(context.Context) string { return "" }
+
 func (s *seedSpyOrchestrator) Observe(context.Context, contracts.Prompt, string) error { return nil }
 
 func (s *seedSpyOrchestrator) Consolidate(context.Context) error {
@@ -140,13 +44,13 @@ func (s *seedSpyOrchestrator) Close() error {
 }
 
 func TestRunOneShotSeedWithConsolidatesAndCloses(t *testing.T) {
-	backend := func(context.Context, state.Session) (contracts.Backend, error) {
+	newBackend := func(context.Context, state.Session) (backend.Backend, error) {
 		return seedBackend{}, nil
 	}
 
 	sess := state.Session{Person: authz.LocalPersonID, Name: "solo", ChannelID: "channel"}
 	spy := &seedSpyOrchestrator{}
-	if _, err := runOneShotSeedWithIDRuntime(context.Background(), sess, "tâche", newTurnID(), spy, oneShotSeedRuntime{asked: seedDesk(t), persists: newPersistWrites(), messages: clitext.NewMessages(), backend: backend}); err != nil {
+	if _, err := runOneShotSeedWithIDRuntime(context.Background(), sess, "tâche", turn.NewID(), spy, oneShotSeedRuntime{asked: seedDesk(t), persists: newPersistWrites(), messages: clitext.NewMessages(), backend: newBackend}); err != nil {
 		t.Fatalf("runOneShotSeedWith: %v", err)
 	}
 	if !spy.consolidated {
@@ -157,72 +61,41 @@ func TestRunOneShotSeedWithConsolidatesAndCloses(t *testing.T) {
 	}
 }
 
-func TestRunOneShotSeedCommandForwardsToLiveCoordinator(t *testing.T) {
-	var gotPath string
-	var gotArgv []string
+func TestAOneShotIsForwardedToTheLiveCoordinator(t *testing.T) {
 	layout := testRuntime(t)
-	forward := func(_ context.Context, path string, argv []string) (string, bool, error) {
-		gotPath = path
-		gotArgv = append([]string(nil), argv...)
-		return "réponse live", true, nil
-	}
+	daemon := &answeringDaemon{reply: "réponse live"}
 
-	got, err := runOneShotSeedCommand(
-		context.Background(), nil, "orchestrator", "lecture seule",
-		"turn-test", oneShotSeedRuntime{asked: seedDesk(t), persists: newPersistWrites(), messages: clitext.NewMessages()}, layout, "instance-test", forward,
-	)
+	desk := oneShotDesk{layout: layout, instID: "instance-test", forward: daemon.forwarder()}
+	got, err := desk.Ask(t.Context(), sessioncmd.OneShot{Session: "orchestrator", Task: "lecture seule", TurnID: "turn-test"})
 	if err != nil {
-		t.Fatalf("runOneShotSeedCommand: %v", err)
+		t.Fatalf("Ask: %v", err)
 	}
 	if got != "réponse live" {
 		t.Fatalf("reply = %q, want %q", got, "réponse live")
 	}
-	if want := daemonlink.CommandPath(layout, "instance-test"); gotPath != want {
-		t.Fatalf("command path = %q, want %q", gotPath, want)
+	if want := daemonlink.CommandPath(layout, "instance-test"); daemon.path != want {
+		t.Fatalf("command path = %q, want %q", daemon.path, want)
 	}
 	wantArgv := []string{"session", "seed", "--name", "orchestrator", "--task", "lecture seule", "--turn-id", "turn-test"}
-	if len(gotArgv) != len(wantArgv) {
-		t.Fatalf("argv = %v, want %v", gotArgv, wantArgv)
+	if len(daemon.argv) != len(wantArgv) {
+		t.Fatalf("argv = %v, want %v", daemon.argv, wantArgv)
 	}
 	for i := range wantArgv {
-		if gotArgv[i] != wantArgv[i] {
-			t.Fatalf("argv = %v, want %v", gotArgv, wantArgv)
+		if daemon.argv[i] != wantArgv[i] {
+			t.Fatalf("argv = %v, want %v", daemon.argv, wantArgv)
 		}
-	}
-}
-
-func TestNewSeedBackendPropagatesSessionModelID(t *testing.T) {
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
-	contracts.Default = contracts.Registry{}
-	backendfixture.Declare(&contracts.Default)
-	t.Setenv("HERRSCHER_ROUTE_POLICY", "")
-	t.Setenv("NEUBLOX_GATEWAY_URL", "")
-	t.Setenv("NEUBLOX_GATEWAY_TOKEN", "")
-
-	sess := state.Session{Vendor: backendfixture.Kind, ModelID: "gum-gateway"}
-	_, err := newSeedBackendOn(context.Background(), clitext.NewMessages(), sess, nil, listedModels(t, contracts.Default.Backends()))
-	if err == nil {
-		t.Fatal("newSeedBackend succeeded with a gateway-route model and no gateway credentials; want fail-closed error")
-	}
-	if !strings.Contains(err.Error(), "gateway") {
-		t.Fatalf("error does not name the gateway model that cannot be reached: %v", err)
-	}
-
-	cmdOnly := state.Session{Vendor: backendfixture.Kind}
-	if _, err := newSeedBackend(context.Background(), clitext.NewMessages(), cmdOnly, nil); err != nil {
-		t.Fatalf("cmd path (no ModelID) failed: %v", err)
 	}
 }
 
 type seedBackend struct{ reply string }
 
-func (b seedBackend) Respond(context.Context, contracts.Prompt, func(contracts.BackendEvent)) (string, error) {
+func (b seedBackend) Respond(context.Context, contracts.Prompt, func(backend.Event)) (string, error) {
 	if b.reply != "" {
 		return b.reply, nil
 	}
 	return "reply", nil
 }
+
 func (seedBackend) Close() error { return nil }
 
 type consolidateSpy struct {
@@ -233,37 +106,40 @@ type consolidateSpy struct {
 	hasDeadline bool
 }
 
-func (c *consolidateSpy) Context(context.Context) string                          { return "" }
+func (c *consolidateSpy) Context(context.Context) string { return "" }
+
 func (c *consolidateSpy) Observe(context.Context, contracts.Prompt, string) error { return nil }
+
 func (c *consolidateSpy) Consolidate(ctx context.Context) error {
 	c.called, c.ctxErr = true, ctx.Err()
 	c.deadline, c.hasDeadline = ctx.Deadline()
 	return c.err
 }
+
 func (c *consolidateSpy) Close() error { return nil }
 
 type learnedSkillSpy struct {
 	consolidateSpy
 
-	skill contracts.Node
+	skill memory.Node
 }
 
-func (l *learnedSkillSpy) LearnedSkills(context.Context) ([]contracts.Node, error) {
-	return []contracts.Node{l.skill}, nil
+func (l *learnedSkillSpy) LearnedSkills(context.Context) ([]memory.Node, error) {
+	return []memory.Node{l.skill}, nil
 }
 
 func TestASeedProjectsItsLearnedSkillsBeforeTheBackendStarts(t *testing.T) {
 	worktree := t.TempDir()
 	projected := filepath.Join(skills.LearnedRoots(worktree)[0], skills.LearnedDirName("agents/alpha/skills/brask-release"), "SKILL.md")
 	var seenAtSpawn bool
-	backend := func(context.Context, state.Session) (contracts.Backend, error) {
+	newBackend := func(context.Context, state.Session) (backend.Backend, error) {
 		_, err := os.Stat(projected)
 		seenAtSpawn = err == nil
 		return seedBackend{}, nil
 	}
-	orch := &learnedSkillSpy{skill: contracts.Node{Key: "agents/alpha/skills/brask-release", Kind: contracts.KindSkill, Title: "release the Brask repository", Body: "Run make tag, then make ship ZONE=4."}}
+	orch := &learnedSkillSpy{skill: memory.Node{Key: "agents/alpha/skills/brask-release", Kind: memory.KindSkill, Title: "release the Brask repository", Body: "Run make tag, then make ship ZONE=4."}}
 	sess := state.Session{Person: authz.LocalPersonID, Name: "solo", ChannelID: "channel", Worktree: worktree}
-	if _, err := runOneShotSeedWithIDRuntime(context.Background(), sess, "tâche", newTurnID(), orch, oneShotSeedRuntime{asked: seedDesk(t), persists: newPersistWrites(), messages: clitext.NewMessages(), backend: backend}); err != nil {
+	if _, err := runOneShotSeedWithIDRuntime(context.Background(), sess, "tâche", turn.NewID(), orch, oneShotSeedRuntime{asked: seedDesk(t), persists: newPersistWrites(), messages: clitext.NewMessages(), backend: newBackend}); err != nil {
 		t.Fatalf("runOneShotSeedWith: %v", err)
 	}
 	if !seenAtSpawn {
@@ -272,13 +148,13 @@ func TestASeedProjectsItsLearnedSkillsBeforeTheBackendStarts(t *testing.T) {
 }
 
 func TestASeedKeepsItsReplyWhenConsolidationFails(t *testing.T) {
-	backend := func(context.Context, state.Session) (contracts.Backend, error) {
+	newBackend := func(context.Context, state.Session) (backend.Backend, error) {
 		return seedBackend{reply: "réponse gardée"}, nil
 	}
 
 	sess := state.Session{Person: authz.LocalPersonID, Name: "solo", ChannelID: "channel"}
 	spy := &consolidateSpy{err: context.DeadlineExceeded}
-	got, err := runOneShotSeedWithIDRuntime(context.Background(), sess, "tâche", newTurnID(), spy, oneShotSeedRuntime{asked: seedDesk(t), persists: newPersistWrites(), messages: clitext.NewMessages(), backend: backend, warnings: io.Discard})
+	got, err := runOneShotSeedWithIDRuntime(context.Background(), sess, "tâche", turn.NewID(), spy, oneShotSeedRuntime{asked: seedDesk(t), persists: newPersistWrites(), messages: clitext.NewMessages(), backend: newBackend, warnings: io.Discard})
 	if err != nil {
 		t.Fatalf("runOneShotSeedWith: %v", err)
 	}
@@ -288,15 +164,15 @@ func TestASeedKeepsItsReplyWhenConsolidationFails(t *testing.T) {
 }
 
 func TestASeedConsolidatesOnItsOwnBudget(t *testing.T) {
-	backend := func(context.Context, state.Session) (contracts.Backend, error) {
+	newBackend := func(context.Context, state.Session) (backend.Backend, error) {
 		return seedBackend{}, nil
 	}
 
 	sess := state.Session{Person: authz.LocalPersonID, Name: "solo", ChannelID: "channel"}
-	const turn = 10 * time.Second
+	const turnLimit = 10 * time.Second
 	spy := &consolidateSpy{}
-	if _, err := runOneShotSeedWithIDRuntime(context.Background(), sess, "tâche", newTurnID(), spy,
-		oneShotSeedRuntime{asked: seedDesk(t), persists: newPersistWrites(), messages: clitext.NewMessages(), backend: backend, timeout: turn}); err != nil {
+	if _, err := runOneShotSeedWithIDRuntime(context.Background(), sess, "tâche", turn.NewID(), spy,
+		oneShotSeedRuntime{asked: seedDesk(t), persists: newPersistWrites(), messages: clitext.NewMessages(), backend: newBackend, timeout: turnLimit}); err != nil {
 		t.Fatalf("runOneShotSeedWithIDRuntime: %v", err)
 	}
 	if !spy.called {
@@ -305,19 +181,19 @@ func TestASeedConsolidatesOnItsOwnBudget(t *testing.T) {
 	if spy.ctxErr != nil {
 		t.Fatalf("consolidation ran on the turn's spent budget: %v", spy.ctxErr)
 	}
-	if !spy.hasDeadline || time.Until(spy.deadline) <= turn {
-		t.Fatalf("consolidation budget = %v left (deadline set %v), want more than the turn's %v", time.Until(spy.deadline), spy.hasDeadline, turn)
+	if !spy.hasDeadline || time.Until(spy.deadline) <= turnLimit {
+		t.Fatalf("consolidation budget = %v left (deadline set %v), want more than the turn's %v", time.Until(spy.deadline), spy.hasDeadline, turnLimit)
 	}
 }
 
 func TestASeedWithACadenceDoesNotConsolidateTwice(t *testing.T) {
-	backend := func(context.Context, state.Session) (contracts.Backend, error) {
+	newBackend := func(context.Context, state.Session) (backend.Backend, error) {
 		return seedBackend{}, nil
 	}
 
 	sess := state.Session{Person: authz.LocalPersonID, Name: "solo", ChannelID: "channel", ConsolidateEvery: 1}
 	spy := &consolidateSpy{}
-	if _, err := runOneShotSeedWithIDRuntime(context.Background(), sess, "tâche", newTurnID(), spy, oneShotSeedRuntime{asked: seedDesk(t), persists: newPersistWrites(), messages: clitext.NewMessages(), backend: backend}); err != nil {
+	if _, err := runOneShotSeedWithIDRuntime(context.Background(), sess, "tâche", turn.NewID(), spy, oneShotSeedRuntime{asked: seedDesk(t), persists: newPersistWrites(), messages: clitext.NewMessages(), backend: newBackend}); err != nil {
 		t.Fatalf("runOneShotSeedWith: %v", err)
 	}
 	if spy.called {
@@ -326,13 +202,13 @@ func TestASeedWithACadenceDoesNotConsolidateTwice(t *testing.T) {
 }
 
 func TestASeedWhoseCadenceNeverFallsInOneTurnStillConsolidates(t *testing.T) {
-	backend := func(context.Context, state.Session) (contracts.Backend, error) {
+	newBackend := func(context.Context, state.Session) (backend.Backend, error) {
 		return seedBackend{}, nil
 	}
 
 	sess := state.Session{Person: authz.LocalPersonID, Name: "solo", ChannelID: "channel", ConsolidateEvery: 10}
 	spy := &consolidateSpy{}
-	if _, err := runOneShotSeedWithIDRuntime(context.Background(), sess, "tâche", newTurnID(), spy, oneShotSeedRuntime{asked: seedDesk(t), persists: newPersistWrites(), messages: clitext.NewMessages(), backend: backend}); err != nil {
+	if _, err := runOneShotSeedWithIDRuntime(context.Background(), sess, "tâche", turn.NewID(), spy, oneShotSeedRuntime{asked: seedDesk(t), persists: newPersistWrites(), messages: clitext.NewMessages(), backend: newBackend}); err != nil {
 		t.Fatalf("runOneShotSeedWith: %v", err)
 	}
 	if !spy.called {
@@ -340,89 +216,26 @@ func TestASeedWhoseCadenceNeverFallsInOneTurnStillConsolidates(t *testing.T) {
 	}
 }
 
-func TestSeedBackendUsesTheStoredAccountThroughTheProxy(t *testing.T) {
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
-	contracts.Default = contracts.Registry{}
-	backendfixture.Declare(&contracts.Default)
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	store := accounts.Store{Root: accounts.DefaultRoot(home)}
-	name, err := contracts.ParseProfileName("perso")
-	if err != nil {
-		t.Fatal(err)
-	}
-	profileDir, err := store.Create(backendfixture.Kind, name)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	var seenKey atomic.Value
-	upstream := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		seenKey.Store(request.Header.Get("Authorization"))
-		writer.WriteHeader(http.StatusOK)
-	}))
-	t.Cleanup(upstream.Close)
-	keys := keysWithUpstream(t, upstream.URL, map[string]string{"KEY_MAIN": "sk-main"})
-
-	settings := registerBackendWithSettings(t, func() (contracts.Backend, error) { return seedBackend{}, nil })
-	if _, err := newSeedBackend(context.Background(), clitext.NewMessages(), state.Session{Vendor: backendfixture.Kind, Account: "perso"}, keys); err != nil {
-		t.Fatalf("newSeedBackend: %v", err)
-	}
-	env := contracts.ParseEnvSetting(settings()["env"])
-	if got, want := env[backendfixture.SessionConfigEnv], filepath.Join(profileDir, "herrscher-proxy", backendfixture.SessionConfigFile); got != want {
-		t.Fatalf("%s = %q, want the config file in the stored account's proxy home %q", backendfixture.SessionConfigEnv, got, want)
-	}
-	token := env["TESTBACKEND_API_KEY"]
-	if token == "" || token == "sk-main" {
-		t.Fatalf("seed carries %q, want a grant token and never the real key", token)
-	}
-	if status := askProxy(t, env["TESTBACKEND_BASE_URL"], token); status != http.StatusOK {
-		t.Fatalf("grant token status %d, want 200 through the proxy", status)
-	}
-	if got := seenKey.Load(); got != "Bearer sk-main" {
-		t.Fatalf("upstream got key %v, want the real key injected by the proxy", got)
-	}
-}
-
-func TestSeedBackendNeverCarriesTheGatewayTokenWithAProxy(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
-	t.Setenv("HERRSCHER_ROUTE_POLICY", "")
-	t.Setenv("NEUBLOX_GATEWAY_URL", "https://gateway.example")
-	t.Setenv("NEUBLOX_GATEWAY_TOKEN", "gateway-secret")
-	keys := keysWithUpstream(t, "https://api.orchard.example", map[string]string{"KEY_MAIN": "sk-orchard"})
-
-	var settings map[string]string
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
-	contracts.Default = contracts.Registry{}
-	backendfixture.DeclareWith(&contracts.Default, nil, func(_ context.Context, cfg contracts.PluginConfig) (contracts.Backend, error) {
-		settings = cfg.Settings
-		return seedBackend{}, nil
-	})
-	if _, err := newSeedBackendOn(context.Background(), clitext.NewMessages(), state.Session{Vendor: backendfixture.Kind, ModelID: "gum-gateway"}, keys, listedModels(t, contracts.Default.Backends())); err != nil {
-		t.Fatalf("newSeedBackend: %v", err)
-	}
-	for name, value := range contracts.ParseEnvSetting(settings["env"]) {
-		if strings.Contains(value, "gateway-secret") {
-			t.Fatalf("seed env %s carries the gateway token", name)
-		}
-	}
-	if base := contracts.ParseEnvSetting(settings["env"])[backendfixture.BaseURLEnv]; !strings.HasPrefix(base, "http://127.0.0.1") {
-		t.Fatalf("gateway base = %q, want the local key proxy", base)
-	}
-}
-
 func TestConsolidationFailureIsWarnedInTheSessionLanguage(t *testing.T) {
 	spy := &consolidateSpy{err: errors.New("disque plein")}
 	var printed bytes.Buffer
-	consolidateOneShot(context.Background(), spy, newSeedGate(clitext.NewMessages(), "solo", &printed, fixedLanguageSource(i18n.French)), state.Session{Person: authz.LocalPersonID, Name: "solo"}, clitext.NewMessages(), &printed, fixedLanguageSource(i18n.French))
+	runtime := oneShotSeedRuntime{
+		asked:           seedDesk(t),
+		persists:        newPersistWrites(),
+		messages:        clitext.NewMessages(),
+		warnings:        &printed,
+		sessionLanguage: func(string) languageSource { return fixedLanguageSource(i18n.French) },
+		backend:         func(context.Context, state.Session) (backend.Backend, error) { return seedBackend{}, nil },
+	}
+	if _, err := runOneShotSeedWithIDRuntime(t.Context(), state.Session{Person: authz.LocalPersonID, Name: "solo", ChannelID: "channel"}, "tâche", turn.NewID(), spy, runtime); err != nil {
+		t.Fatal(err)
+	}
 	if !spy.called {
 		t.Fatal("consolidation was not attempted")
 	}
 	got := printed.String()
-	if !strings.Contains(got, `session "solo" : consolidation après`) {
-		t.Fatalf("consolidation failure printed %q, want the french warning", got)
+	if !strings.Contains(got, `session "solo" : consolidation après`) || !strings.Contains(got, "disque plein") {
+		t.Fatalf("consolidation failure printed %q, want the french warning and its cause", got)
 	}
 	if strings.Contains(got, "consolidate after") {
 		t.Fatalf("consolidation failure fell back to english: %q", got)

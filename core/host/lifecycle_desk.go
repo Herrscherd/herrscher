@@ -19,8 +19,10 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/sessioncmd"
 	"github.com/Herrscherd/herrscher/core/internal/session/workplace"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
+	"github.com/Herrscherd/herrscher/core/internal/sessionforge/forgecmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/state/sessionstore"
+	"github.com/Herrscherd/herrscher/core/internal/state/skillview"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
@@ -49,7 +51,7 @@ type machineHosts interface {
 
 func newLifecycleDesk(ctx context.Context, assembly lifecycleAssembly) *lifecycle.Desk {
 	log, lang := operatorLogger(assembly.warnings), assembly.options.live.Get
-	records := sessionstore.Records{Store: assembly.store, Writes: persistTracker{persists: assembly.sessions.persists}}
+	records := sessionstore.Records{Store: assembly.store, Writes: assembly.sessions.persists}
 	files := sessionstore.Files{Records: records, Folder: filepath.Dir(assembly.options.StatePath), Folds: assembly.folds, Now: time.Now, Log: log}
 	owned := sessionstore.Projects{
 		Records: records,
@@ -65,8 +67,8 @@ func newLifecycleDesk(ctx context.Context, assembly lifecycleAssembly) *lifecycl
 		Traces:           sessionstore.Traces{Files: files},
 		Claims:           sessionClaims{table: assembly.sessions},
 		Courier:          courierOf(assembly.sessions),
-		PlanRetirement:   sessionRetirement(assembly.forge, assembly.store, assembly.messages, lang),
-		RetireProjection: skillProjectionRetirer(assembly.options.StatePath),
+		PlanRetirement:   forgecmd.Retirements{Messages: assembly.messages, Desk: assembly.forge, Language: lang, Wanted: records.RetiresAfterMerge, Log: log}.Plan,
+		RetireProjection: skillview.ProjectionRetirer(assembly.options.StatePath),
 		ProjectChanged:   projectChangesOf(ctx, assembly.sessions).ProjectChanged,
 		Agents:           sessionstore.Agents{Profiles: assembly.agents},
 		Projects:         owned,
@@ -93,10 +95,6 @@ func courierOf(sessions *sessionTable) lifecycle.Courier {
 	return lifecycle.Courier{Seed: sessions.attemptSeeder(), Refuse: sessions.refuser(), After: time.After}
 }
 
-func resumedWorkdirClaim(desk *lifecycle.Desk) func(session state.Session) (func(), error) {
-	return func(session state.Session) (func(), error) { return desk.Reserve(sessionstore.SessionOf(session)) }
-}
-
 func projectChangesOf(ctx context.Context, sessions *sessionTable) projectChanges {
 	return projectChanges{
 		notices: sessions.notices,
@@ -119,14 +117,6 @@ func (c sessionClaims) Start(session string) (func(), bool) {
 
 func defaultGatewaysOf(assembly lifecycleAssembly) func() []string {
 	return func() []string {
-		chosen, saved := assembly.store.DefaultGatewaySurfaces()
-		if !saved {
-			return assembly.options.DefaultGateways
-		}
-		return pluggedOnly(chosen, kindsOf(assembly.sessions.gateways))
+		return surfacesForNewSession(assembly.store, assembly.options.DefaultGateways, kindsOf(assembly.sessions.gateways))
 	}
-}
-
-func pluggedOnly(names, plugged []string) []string {
-	return slices.DeleteFunc(slices.Clone(names), func(name string) bool { return !slices.Contains(plugged, name) })
 }

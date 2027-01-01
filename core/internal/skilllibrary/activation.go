@@ -8,12 +8,15 @@ import (
 	"path"
 	"slices"
 	"strings"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 // Errors of a skill activation, matched with errors.Is.
 var (
-	ErrNoActivationName = errors.New("a skill activation names the skill it activates")
-	ErrCondition        = errors.New("a skill condition is a relative path inside the session directory, with optional glob wildcards")
+	ErrNoActivationName = localized.NewSentinel(clitext.StateFaultNoSkillName, "a skill activation names the skill it activates")
+	ErrCondition        = localized.NewSentinel(clitext.StateFaultSkillCondition, "a skill condition is a relative path inside the session directory, with optional glob wildcards")
 )
 
 // Activation puts one skill of the library in a set. A non-empty Condition is a clean relative path, possibly with glob wildcards, that must match something in the session directory for the skill to be active there.

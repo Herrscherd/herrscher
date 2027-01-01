@@ -7,17 +7,17 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
 	"github.com/Herrscherd/herrscher/core/internal/session/roster"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/livetest"
-	"github.com/Herrscherd/herrscher/core/probewire"
 )
 
 const stageKind = "oak"
@@ -26,9 +26,9 @@ type instructedStage struct {
 	last string
 }
 
-func (s *instructedStage) Compact(_ context.Context, req contracts.CompactRequest, _ func(contracts.BackendEvent)) (contracts.CompactResult, error) {
+func (s *instructedStage) Compact(_ context.Context, req backend.CompactRequest, _ func(backend.Event)) (backend.CompactResult, error) {
 	s.last = req.Instruction
-	return contracts.CompactResult{}, nil
+	return backend.CompactResult{}, nil
 }
 
 type steered struct {
@@ -43,14 +43,14 @@ func steering(t *testing.T, vendor string) steered {
 		Messages: clitext.NewMessages(),
 		Percent:  new(compaction.DefaultPercent),
 		Stack:    []string{stageKind},
-		Backends: []contracts.Plugin{{Manifest: contracts.Manifest{
+		Backends: []plugin.Plugin{{Manifest: contracts.Manifest{
 			Kind:         backendfixture.Kind,
 			Category:     contracts.CategoryBackend,
 			Capabilities: contracts.Capabilities{Compactor: true, HistoryEditor: true},
 		}}},
-		Compactors: []contracts.Plugin{{
+		Compactors: []plugin.Plugin{{
 			Manifest:  contracts.Manifest{Kind: stageKind, Category: contracts.CategoryCompactor},
-			Compactor: func(context.Context, contracts.PluginConfig) (contracts.Compactor, error) { return stage, nil },
+			Compactor: func(context.Context, contracts.PluginConfig) (backend.Compactor, error) { return stage, nil },
 		}},
 		Getenv: func(string) string { return "" },
 		Warn:   func(error, clitext.Key, map[string]any) {},
@@ -75,8 +75,8 @@ func (s steered) steer(t *testing.T, args ...string) (string, error) {
 		Live:        livetest.Table(s.session),
 		RunsGateway: func(string) bool { return false },
 	}
-	return dispatch(t.Context(), t, func(_ *clitext.Messages, name naming) []contracts.Command {
-		return []contracts.Command{Interrupt(name, needs), Compact(name, needs), Context(name("context"), needs)}
+	return dispatch(t.Context(), t, func(_ *clitext.Messages, name naming) []command.Command {
+		return []command.Command{Interrupt(name, needs), Compact(name, needs), Context(name("context"), needs)}
 	}, i18n.French, args...)
 }
 
@@ -95,8 +95,8 @@ func TestCompactQueuesACompactionWithItsInstruction(t *testing.T) {
 		t.Fatal(err)
 	}
 	queued, _ := api.session.Backlog.Next()
-	if queued.Event.T != eventwire.EventCompactNow || queued.Origin.Gateway != "terminal" {
-		t.Fatalf("queued %q from %q, want a compaction from the terminal", queued.Event.T, queued.Origin.Gateway)
+	if queued.Event.Body.Type() != contracts.EventCompactNow || queued.Origin.Gateway != "terminal" {
+		t.Fatalf("queued %q from %q, want a compaction from the terminal", queued.Event.Body.Type(), queued.Origin.Gateway)
 	}
 	api.session.Compaction.Manual(t.Context())
 	if api.stage.last != "garde les décisions" {
@@ -181,7 +181,7 @@ func TestInterruptSaysWhenNoTurnIsInFlight(t *testing.T) {
 
 func picking(t *testing.T, answer func(name, value string) (bool, error), choose func(name, value string) bool) (string, error) {
 	t.Helper()
-	return run(t, func(messages *clitext.Messages, name func(string) contracts.Name) contracts.LeafNode {
+	return run(t, func(messages *clitext.Messages, name func(string) command.Name) command.LeafNode {
 		return Pick(name, PickNeeds{
 			Messages: messages,
 			Language: speaking(i18n.English),
@@ -228,7 +228,7 @@ func TestContextWritesTheSizesTheBridgeReports(t *testing.T) {
 	api := steered{session: livetest.Session("api", func(needs *live.Needs) { needs.Link = link })}
 	go func() {
 		probe := <-toBridge
-		fromBridge <- probewire.Answer(probe, contracts.Event{T: probewire.EventSizes, Injected: reported})
+		fromBridge <- contracts.Event{Body: contracts.ContextSizesEvent{CallID: bridgelink.CallIDOf(probe.Body), Injected: reported}}
 	}()
 	raw, err := api.steer(t, "context", "--name", "api")
 	if err != nil {

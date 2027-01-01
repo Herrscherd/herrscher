@@ -5,6 +5,7 @@ import (
 	"unicode/utf8"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 // Compaction is what one stage of a compaction did, as the host records it once the
@@ -237,7 +238,7 @@ func behindTallies(kept []*Record) map[string]behindTally {
 	tallies := make(map[string]behindTally)
 	for _, record := range kept {
 		entry := record.Compaction
-		if entry.Stage == contracts.CompactStageBackend || !attempted(entry.Outcome) {
+		if entry.Stage == backend.CompactStageBackend || !attempted(entry.Outcome) {
 			continue
 		}
 		tally, ok := tallies[entry.Stage]
@@ -257,7 +258,7 @@ func backendPassages(kept []*Record) map[passage]bool {
 	ran := make(map[passage]bool)
 	for _, record := range kept {
 		entry := record.Compaction
-		if entry.Stage == contracts.CompactStageBackend && entry.Outcome != contracts.CompactSkipped && entry.Passage != "" {
+		if entry.Stage == backend.CompactStageBackend && entry.Outcome != contracts.CompactSkipped && entry.Passage != "" {
 			ran[passageOf(record)] = true
 		}
 	}

@@ -9,9 +9,15 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
+	"github.com/Herrscherd/herrscher/core/agentlaunch"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/sessioncmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/memorylink"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
 
@@ -21,10 +27,10 @@ func TestALocalOneShotSeedKnowsTheListedModels(t *testing.T) {
 	t.Setenv("HERRSCHER_BACKEND", "")
 	model := nativeModel("a-1")
 	served := servingPlugin("alpha", model)
-	served.Backend = func(context.Context, contracts.PluginConfig) (contracts.Backend, error) {
+	served.Backend = func(context.Context, contracts.PluginConfig) (backend.Backend, error) {
 		return nil, errBackendReached
 	}
-	registerPlugins(t, []contracts.Plugin{served})
+	registerPlugins(t, []plugin.Plugin{served})
 	dir := t.TempDir()
 	statePath := filepath.Join(dir, "state.json")
 	store := state.NewState(statePath)
@@ -32,19 +38,18 @@ func TestALocalOneShotSeedKnowsTheListedModels(t *testing.T) {
 		t.Fatal(err)
 	}
 	messages := clitext.NewMessages()
-	sessions := newSessionTable(messages, nil, nil)
-	sessions.memories = localMemory{messages: messages}
-	models := modelDiscoveryAt(messages, statePath)
+	sessions := newSessionTable(tableNeeds{messages: messages, memories: memorylink.NewLocal(messages)})
+	models := agentlaunch.ModelDiscoveryAt(messages, statePath)
 	ledger := localUsageLedger(dir, store, messages, io.Discard, slog.New(slog.DiscardHandler))
-	layout := RuntimeLayout{}
-	reg := sessionLeafRegistry(t, seedLeaf(testLeafNames(t), sessions, store, layout, "", &coordinatorSlot{}, models, ledger))
+	desk := oneShotDesk{sessions: sessions, store: store, models: models, ledger: ledger}
+	reg := sessionLeafRegistry(t, sessioncmd.Seed(testLeafNames(t), desk.needs()))
 	paths := map[string]func() error{
 		"seed": func() error {
-			_, err := reg.Run(principalCtx(t, authz.LocalPrincipal), []string{nsSession, verbSeed}, contracts.Input{Args: map[string]string{paramName: "alpha", "task": "hello"}})
+			_, err := reg.Run(principalCtx(t, authz.LocalPrincipal), []string{nsSession, verbSeed}, command.Input{Args: map[string]string{paramName: "alpha", "task": "hello"}})
 			return err
 		},
 		"handoff brief": func() error {
-			_, err := oneShotAsk(store, sessions, layout, "", &coordinatorSlot{}, models, ledger)(t.Context(), "alpha", "brief")
+			_, err := desk.brief(t.Context(), "alpha", "brief")
 			return err
 		},
 	}

@@ -11,12 +11,11 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/eventwire"
-	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
-	"github.com/Herrscherd/herrscher/core/modelcatalog"
-
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
+	"github.com/Herrscherd/herrscher/core/modelcatalog"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
@@ -163,8 +162,8 @@ func TestCompactionStatsReachTheUsageLedgerThroughTheBridge(t *testing.T) {
 	askCompaction(t, f.driver)
 	nextFrame(t, f)
 	stats := stageStats("backend", contracts.CompactShort)
-	f.from <- mustAnswer(t, contracts.CompactResult{TokensAfter: 30_000, TokensMeasured: true, Note: "compacté", Stats: &stats})
-	waitEmitted(t, f, eventwire.EventCompactionDone)
+	f.from <- mustAnswer(t, backend.CompactResult{TokensAfter: 30_000, TokensMeasured: true, Note: "compacté", Stats: &stats})
+	waitEmitted(t, f, contracts.EventCompactionDone)
 	records := capture.all()
 	if len(records) != 1 || !sameEntry(t, records[0].Compaction, recordedCompaction("backend", contracts.CompactShort)) {
 		t.Fatalf("records = %+v, want the bridge stage recorded as short", records)
@@ -176,8 +175,8 @@ type measuredStage struct {
 	err   error
 }
 
-func (s measuredStage) Compact(context.Context, contracts.CompactRequest, func(contracts.BackendEvent)) (contracts.CompactResult, error) {
-	return contracts.CompactResult{Stats: s.stats}, s.err
+func (s measuredStage) Compact(context.Context, backend.CompactRequest, func(backend.Event)) (backend.CompactResult, error) {
+	return backend.CompactResult{Stats: s.stats}, s.err
 }
 
 func TestCompactionStageOutcomeReachesTheUsageLedger(t *testing.T) {
@@ -185,17 +184,17 @@ func TestCompactionStageOutcomeReachesTheUsageLedger(t *testing.T) {
 		name    string
 		err     error
 		outcome contracts.CompactOutcome
-		kind    string
+		kind    contracts.EventType
 		note    string
 	}{
-		{name: "a successful stage", outcome: contracts.CompactDone, kind: eventwire.EventCompactionDone},
-		{name: "a failed stage", err: errors.New("boom"), outcome: contracts.CompactFailed, kind: eventwire.EventCompactionFailed, note: "compaction.unknown_failure"},
+		{name: "a successful stage", outcome: contracts.CompactDone, kind: contracts.EventCompactionDone},
+		{name: "a failed stage", err: errors.New("boom"), outcome: contracts.CompactFailed, kind: contracts.EventCompactionFailed, note: "compaction.unknown_failure"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			var capture usageCapture
 			stats := stageStats("custom", tc.outcome)
-			settings := withStage(compactSettings(92, "custom", contracts.CompactStageBackend), "custom", measuredStage{stats: &stats, err: tc.err})
+			settings := withStage(compactSettings(92, "custom", backend.CompactStageBackend), "custom", measuredStage{stats: &stats, err: tc.err})
 			f := newConfiguredCompactFixture(t, backendfixture.Kind, policyOf(t, settings), func(needs *driverNeeds) {
 				needs.sink.Usage = capture.add
 			})

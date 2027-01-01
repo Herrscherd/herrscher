@@ -7,8 +7,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/noticeroute"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
@@ -62,7 +62,7 @@ type Needs struct {
 	Quiet   Quiet
 	Routing func() noticeroute.Policy
 	Files   *outfiles.Box
-	Senders map[string]contracts.FileSender
+	Senders map[string]gateway.FileSender
 
 	Capacity  int
 	Patience  time.Duration
@@ -71,16 +71,16 @@ type Needs struct {
 	Allowance func() turn.Allowance
 
 	Cursors Cursors
-	Relay   func(ctx context.Context, inbound contracts.Inbound) (child string, relayed bool, err error)
+	Relay   func(ctx context.Context, inbound gateway.Inbound) (child string, relayed bool, err error)
 
 	Compaction Compaction
 	SignIns    func(speaking *voice.Voice, tongue *voice.Tongue) *signinwait.Gate
 
 	Book        *record.Book
 	KeepsAccess func() bool
-	Attachments func(ctx context.Context, message contracts.Message, hosts map[string]bool) []string
-	Recalled    func(event contracts.Event) contracts.Event
-	Mentions    func(ctx context.Context, inbound contracts.Inbound) []contracts.TurnMention
+	Attachments func(ctx context.Context, message gateway.Message, hosts map[string]bool) []string
+	Recalled    func(event contracts.Event, reply contracts.ReplyEvent) contracts.ReplyEvent
+	Mentions    func(ctx context.Context, inbound gateway.Inbound) []contracts.TurnMention
 	Project     func(project string)
 	Begun       func()
 	Identify    func() string
@@ -206,7 +206,7 @@ func (s *Session) engine() *turn.Engine {
 		Files:       s.needs.Files,
 		Allowance:   s.needs.Allowance,
 		KeepsAccess: s.needs.KeepsAccess,
-		Attachments: func(ctx context.Context, message contracts.Message) []string {
+		Attachments: func(ctx context.Context, message gateway.Message) []string {
 			return s.needs.Attachments(ctx, message, s.Audience.AttachmentHosts())
 		},
 		Recalled: s.needs.Recalled,

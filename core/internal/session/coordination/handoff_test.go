@@ -5,8 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 )
 
@@ -16,7 +15,7 @@ func TestHandoffCreatesBOnABranchAndSeeds(t *testing.T) {
 	c := newTestCoordinator(cr, []string{"scripter"}, true,
 		[]Session{{Name: "alpha", Project: "game", Worktree: "/wt/alpha"}}, &seeded)
 
-	name, err := c.Handoff(t.Context(), contracts.HandoffRequest{
+	name, err := c.Handoff(t.Context(), gateway.HandoffRequest{
 		FromSession: "alpha", ToAgent: "scripter", Task: "finir le module",
 	})
 	if err != nil {
@@ -43,7 +42,7 @@ func TestHandoffStartsFromTheBranchChosenForTheSource(t *testing.T) {
 		[]Session{{Name: "alpha", Project: "game", Worktree: "/wt/alpha"}}, &seeded)
 	worktreesOf(t, c).branchAt = map[string]string{"/wt/alpha": "feat/custom"}
 
-	if _, err := c.Handoff(t.Context(), contracts.HandoffRequest{FromSession: "alpha", ToAgent: "scripter", Task: "finir le module"}); err != nil {
+	if _, err := c.Handoff(t.Context(), gateway.HandoffRequest{FromSession: "alpha", ToAgent: "scripter", Task: "finir le module"}); err != nil {
 		t.Fatalf("handoff: %v", err)
 	}
 	if cr.spec.Base != "feat/custom" {
@@ -56,7 +55,7 @@ func TestHandoffUnknownAgent(t *testing.T) {
 	var seeded []string
 	c := newTestCoordinator(cr, nil, true,
 		[]Session{{Name: "alpha", Worktree: "/wt/alpha"}}, &seeded)
-	if _, err := c.Handoff(t.Context(), contracts.HandoffRequest{
+	if _, err := c.Handoff(t.Context(), gateway.HandoffRequest{
 		FromSession: "alpha", ToAgent: "ghost", Task: "x",
 	}); err == nil {
 		t.Fatal("expected error for unknown agent")
@@ -71,7 +70,7 @@ func TestHandoffDirtySourceRefused(t *testing.T) {
 	var seeded []string
 	c := newTestCoordinator(cr, []string{"scripter"}, false,
 		[]Session{{Name: "alpha", Worktree: "/wt/alpha"}}, &seeded)
-	if _, err := c.Handoff(t.Context(), contracts.HandoffRequest{
+	if _, err := c.Handoff(t.Context(), gateway.HandoffRequest{
 		FromSession: "alpha", ToAgent: "scripter", Task: "x",
 	}); err == nil {
 		t.Fatal("expected refusal for dirty source worktree")
@@ -85,7 +84,7 @@ func TestHandoffUnknownSource(t *testing.T) {
 	cr := &fakeCreator{}
 	var seeded []string
 	c := newTestCoordinator(cr, []string{"scripter"}, true, nil, &seeded)
-	if _, err := c.Handoff(t.Context(), contracts.HandoffRequest{
+	if _, err := c.Handoff(t.Context(), gateway.HandoffRequest{
 		FromSession: "ghost", ToAgent: "scripter", Task: "x",
 	}); err == nil {
 		t.Fatal("expected error for missing source session")
@@ -102,7 +101,7 @@ func TestHandoffPicksFreeNameWhenBranchExists(t *testing.T) {
 	c := newTestCoordinatorFull(cr, []string{"scripter"}, true,
 		[]Session{{Name: "alpha", Project: "game", Worktree: "/wt/alpha"}}, &seeded, branches, &fakeCloser{})
 
-	name, err := c.Handoff(t.Context(), contracts.HandoffRequest{
+	name, err := c.Handoff(t.Context(), gateway.HandoffRequest{
 		FromSession: "alpha", ToAgent: "scripter", Task: "finir le module",
 	})
 	if err != nil {
@@ -131,7 +130,7 @@ func TestHandoffRollsBackOnSeedTimeout(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 
-	name, err := c.Handoff(ctx, contracts.HandoffRequest{
+	name, err := c.Handoff(ctx, gateway.HandoffRequest{
 		FromSession: "alpha", ToAgent: "scripter", Task: "finir le module",
 	})
 	if err == nil {

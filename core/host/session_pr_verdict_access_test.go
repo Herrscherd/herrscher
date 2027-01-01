@@ -4,7 +4,8 @@ import (
 	"context"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	contractsforge "github.com/Herrscherd/herrscher-contracts/forge"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
@@ -23,16 +24,16 @@ func TestTheReviewerGivesItsVerdictOnItsOwnSessionThroughTheAccessDecision(t *te
 	st := reviewedState(t)
 	addChildSession(t, st, "other")
 	pull := forgefake.OpenPull(t)
-	head, err := contracts.ParseCommitSHA(reviewedHead)
+	head, err := contractsforge.ParseCommitSHA(reviewedHead)
 	if err != nil {
 		t.Fatal(err)
 	}
 	pull.HeadSHA = head
 	needs := sessionforgetest.Needs(st, &forgefake.Fake{Pull: pull})
-	needs.Delegate = func(_ context.Context, _ contracts.DelegateRequest, beforeSeed func(string) error) (string, error) {
+	delegate := func(_ context.Context, _ gateway.DelegateRequest, beforeSeed func(string) error) (string, error) {
 		return reviewerSession, beforeSeed(reviewerSession)
 	}
-	h := authzHubOver(t, st, deskRegistry(t, st, needs))
+	h := authzHubOver(t, st, deskRegistry(t, st, needs, delegate))
 	request := []string{"session", "pr", "review", "--name", "alpha", "--agent", "reviewer"}
 	if _, err := h.Dispatch(WithLocalOperator(t.Context()), request); err != nil {
 		t.Fatalf("the review request was refused: %v", err)
@@ -45,7 +46,7 @@ func TestTheReviewerGivesItsVerdictOnItsOwnSessionThroughTheAccessDecision(t *te
 		}
 	}
 	ctx := authz.WithPrincipal(t.Context(), authz.SessionPrincipal(reviewerSession))
-	if _, err := h.authorize(ctx, verdict); err != nil {
+	if _, err := h.door.authorize(ctx, verdict); err != nil {
 		t.Fatalf("the reviewer's own verdict refused by the access decision: %v", err)
 	}
 	if _, err := h.Dispatch(ctx, verdict); err != nil {

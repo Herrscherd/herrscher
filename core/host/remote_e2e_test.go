@@ -17,27 +17,26 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/backendfixture"
-	"github.com/Herrscherd/herrscher/core/daemonproxy"
-	"github.com/Herrscherd/herrscher/core/envx"
-
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/daemonproxy"
 	"github.com/Herrscherd/herrscher/core/declaration"
+	"github.com/Herrscherd/herrscher/core/envx"
+	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/hostview"
 	"github.com/Herrscherd/herrscher/core/internal/state/sessionstore"
 	"github.com/Herrscherd/herrscher/core/internal/state/workplaceview"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/daemontest"
 	"github.com/Herrscherd/herrscher/core/service"
-
-	"github.com/Herrscherd/herrscher/core/gitenv"
-	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
 const (
@@ -62,7 +61,7 @@ func e2eBackend(t *testing.T) string {
 		t.Fatal("set HERRSCHER_E2E_BACKEND to the kind of a backend installed in herrscher that keeps conversations")
 	}
 	if _, declared := declaration.Of(kind); !declared {
-		backendfixture.DeclareOwning(&contracts.Default, kind)
+		backendfixture.DeclareOwning(&plugin.Default, kind)
 	}
 	return kind
 }
@@ -116,7 +115,7 @@ func TestE2ERemoteProvisionAndWorktree(t *testing.T) {
 	provisioned := provisionE2EHost(ctx, t, st, target, src)
 	initE2EProject(t, local)
 
-	p := placerOver(st, newPlacement(st, testHostDialer(noMultiplexingLayout()), func() string { return service.SourceVersion(ctx, src) }))
+	p := placerOver(st, hostview.NewPlacement(st, testHostDialer(noMultiplexingLayout()), func() string { return service.SourceVersion(ctx, src) }))
 	repo := provisioned.Workspace + "/app"
 	t.Cleanup(func() {
 		_, rmErr := captureOn(context.Background(), runnerForTest(t, provisioned), "rm", "-rf", repo)
@@ -190,7 +189,7 @@ func initE2EProject(t *testing.T, local string) {
 	mustGit(t, project, "push", "-q", "origin", "HEAD:master")
 }
 
-func assertProjectEnsuredTwice(ctx context.Context, t *testing.T, p hostPlacer, repo string) {
+func assertProjectEnsuredTwice(ctx context.Context, t *testing.T, p hostview.Placer, repo string) {
 	t.Helper()
 	if ensureErr := p.EnsureProject(ctx, "e2e", "app", repo); ensureErr != nil {
 		t.Fatalf("clone onto the host: %v", ensureErr)
@@ -219,7 +218,7 @@ func createE2EWorktree(ctx context.Context, t *testing.T, wt workplaceview.Workt
 	return path
 }
 
-func assertE2EMaterialized(ctx context.Context, t *testing.T, p hostPlacer, st *state.State, provisioned fleet.Host, path string) {
+func assertE2EMaterialized(ctx context.Context, t *testing.T, p hostview.Placer, st *state.State, provisioned fleet.Host, path string) {
 	t.Helper()
 	a, err := agent.NewStore(t.TempDir()).Create(agent.CreateSpec{Name: "e2e", Soul: "# E2E\n"})
 	if err != nil {
@@ -609,4 +608,8 @@ func TestE2EEphemeralRunnerLeavesNoSocketBehind(t *testing.T) {
 	if !remotePathPresent(ctx, t, bare, other) {
 		t.Fatal("the post-run cleanup removed another session's socket on the same host")
 	}
+}
+
+func noMCPRegistry() agent.MCPSource {
+	return func() ([]agent.MCPServer, error) { return nil, nil }
 }

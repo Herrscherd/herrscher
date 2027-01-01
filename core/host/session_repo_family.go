@@ -4,22 +4,23 @@ import (
 	"errors"
 	"slices"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/checkpoint/checkpointcmd"
+	"github.com/Herrscherd/herrscher/core/internal/checkpoint/rewind"
 	"github.com/Herrscherd/herrscher/core/internal/localreview/localreviewcmd"
+	"github.com/Herrscherd/herrscher/core/internal/session/backstage"
+	"github.com/Herrscherd/herrscher/core/internal/session/roster"
 	"github.com/Herrscherd/herrscher/core/internal/session/sessioncmd"
 	"github.com/Herrscherd/herrscher/core/internal/sessiongit/gitcmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
 
-func sessionRepoCommands(messages *clitext.Messages, lang languageSource, store *state.State, partDir string, sessions *sessionTable, models *modelcatalog.Discovery) ([]contracts.Command, error) {
+func sessionRepoCommands(messages *clitext.Messages, lang languageSource, store *state.State, rewinds *rewind.Desk, shown *backstage.Reader) ([]command.Command, error) {
 	checkpoints, err := checkpointcmd.SessionCommands(checkpointcmd.Needs{
-		Messages:    sessions.messages,
-		Desk:        newRewindDesk(store, sessions, models),
+		Messages:    messages,
+		Desk:        rewinds,
 		Language:    languageOfSessions(store, lang),
 		RewindLimit: sessionGitLimit,
 		ForkLimit:   sessionSpawnLimit,
@@ -28,7 +29,7 @@ func sessionRepoCommands(messages *clitext.Messages, lang languageSource, store 
 		return nil, err
 	}
 	reviews := newLocalReviews(store)
-	unknownSession := func(session string) error { return &NotFoundError{Kind: kindSession, Name: session} }
+	unknownSession := func(session string) error { return &roster.NotFoundError{Name: session} }
 	checkouts, err := gitcmd.SessionCommands(gitcmd.Needs{
 		Messages:       messages,
 		Language:       lang,
@@ -46,10 +47,10 @@ func sessionRepoCommands(messages *clitext.Messages, lang languageSource, store 
 		return nil, err
 	}
 	var failures []error
-	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
-	backstage := sessioncmd.Backstage(name, newBackstage(store, partDir, sessions))
+	name := func(text string) command.Name { return cli.TreeName(text, &failures) }
+	told := sessioncmd.Backstage(name, shown)
 	if len(failures) > 0 {
 		return nil, errors.Join(failures...)
 	}
-	return slices.Concat(checkouts, reviewed, []contracts.Command{backstage}, checkpoints), nil
+	return slices.Concat(checkouts, reviewed, []command.Command{told}, checkpoints), nil
 }

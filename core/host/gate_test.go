@@ -7,7 +7,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/instance"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
@@ -17,16 +17,16 @@ import (
 
 func gateRegistry(t *testing.T) {
 	t.Helper()
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
-	contracts.Default = contracts.Registry{}
-	contracts.Default.Register(contracts.Plugin{
+	saved := plugin.Default
+	t.Cleanup(func() { plugin.Default = saved })
+	plugin.Default = plugin.Registry{}
+	plugin.Default.Register(plugin.Plugin{
 		Manifest: contracts.Manifest{
 			Kind: "banyan", Category: contracts.CategoryBackend,
 			Capabilities: contracts.Capabilities{Gate: contracts.GrainTool},
 		},
 	})
-	contracts.Default.Register(contracts.Plugin{
+	plugin.Default.Register(plugin.Plugin{
 		Manifest: contracts.Manifest{
 			Kind: "cypress", Category: contracts.CategoryBackend,
 			Capabilities: contracts.Capabilities{
@@ -39,7 +39,7 @@ func gateRegistry(t *testing.T) {
 
 func TestABackendIsGatedOnlyWhenItsManifestShowsEveryCall(t *testing.T) {
 	gateRegistry(t)
-	contracts.Default.Register(contracts.Plugin{Manifest: contracts.Manifest{Kind: "acacia", Category: contracts.CategoryBackend}})
+	plugin.Default.Register(plugin.Plugin{Manifest: contracts.Manifest{Kind: "acacia", Category: contracts.CategoryBackend}})
 
 	if why := ungatedBackend("banyan"); why != nil {
 		t.Fatalf("banyan shows every call, got %v", why)

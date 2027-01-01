@@ -9,6 +9,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/sessionstore"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
@@ -19,8 +20,8 @@ func abandonNeeds(h *hub, agent standInAgent) driverNeeds {
 		name: "main",
 		link: agent.link(),
 		sink: sessionSink{
-			Transcript: func(e transcripts.Entry) error { return h.appendTranscript("main", e) },
-			Marks:      liveMarks{hub: h, session: state.Session{Person: authz.LocalPersonID, Name: "main"}},
+			Transcript: func(e transcripts.Entry) error { return h.records.trail.Write("main", e) },
+			Marks:      liveMarks{records: h.records, session: state.Session{Person: authz.LocalPersonID, Name: "main"}},
 		},
 	}
 }
@@ -104,7 +105,7 @@ func TestTurnAbandonedByHostStopLeavesItsMarkForTheNextStart(t *testing.T) {
 	if sess.InterruptedTurn != event.TurnID {
 		t.Fatalf("mark = %q, want %q kept for the next start", sess.InterruptedTurn, event.TurnID)
 	}
-	h.announceInterruptedTurn(sess)
+	h.records.trail.Announce(sess.Name, sessionstore.MarksOf(sess))
 	if entries := transcripts.Read(discardLogger(), transcripts.Path(partDir, "main"), 10); len(entries) != 2 || entries[1].Kind != transcripts.KindTurnInterrupted {
 		t.Fatalf("transcript = %+v, want the notice written at the next start", entries)
 	}

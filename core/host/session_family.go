@@ -4,13 +4,13 @@ import (
 	"errors"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/cli"
 )
 
-func mountSessionFamily(reg *cli.Registry, commands ...contracts.Command) error {
+func mountSessionFamily(reg *cli.Registry, commands ...command.Command) error {
 	var failures []error
-	node := contracts.Family(cli.TreeName(nsSession, &failures), contracts.RoleMember, commands...).Daemon(contracts.DaemonIfRunning)
+	node := command.Family(cli.TreeName(nsSession, &failures), contracts.RoleMember, commands...).Daemon(command.DaemonIfRunning)
 	if len(failures) > 0 {
 		return errors.Join(failures...)
 	}

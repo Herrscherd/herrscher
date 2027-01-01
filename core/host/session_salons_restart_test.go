@@ -5,15 +5,15 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/turn"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func TestASessionBroughtBackListensInTheSalonOfItsGateway(t *testing.T) {
 	const salon = "S1"
-	name := "salon-restart-" + newTurnID()
+	name := "salon-restart-" + turn.NewID()
 	sess := state.Session{
 		Person:      authz.LocalPersonID,
 		Name:        name,
@@ -27,13 +27,8 @@ func TestASessionBroughtBackListensInTheSalonOfItsGateway(t *testing.T) {
 	}
 	reader := newCursorReader(1)
 	gateways := []Deps{{Gateway: kindedGateway{kind: followProbeKind}, Reader: reader}}
-	h := newHub(store, nil, gateways, t.TempDir(), nil, nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow)
-	h.runtime = isolatedRuntimeDir(t)
-	t.Cleanup(func() { h.goDead(name) })
-
-	if err := h.goLive(t.Context(), sess); err != nil {
-		t.Fatal(err)
-	}
+	h := newHub(hubNeeds{store: store, bridges: &stubBridges{}, gateways: gateways, partDir: t.TempDir(), approvals: testApprovals(t), sessions: idleTable(), writes: config.PluginWritesAllow, runtime: isolatedRuntimeDir(t)})
+	occupyRoom(t, h, sess)
 	awaitStopped(t, reader)
 
 	if got := reader.readCalls()[0].channel; got != salon {

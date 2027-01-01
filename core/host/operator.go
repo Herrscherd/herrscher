@@ -4,6 +4,7 @@ import (
 	"context"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/daemonlink"
 )
@@ -16,12 +17,12 @@ func forwarderFor(layout RuntimeLayout) seedCommandForwarder {
 
 func forwardDaemonOwnedCommands(reg *cli.Registry, layout RuntimeLayout, instID string, forward seedCommandForwarder, ownsState bool) {
 	open := reg.Index().OpenFamilies()
-	reg.Intercept(nil, func(facts contracts.Facts, next cli.Runner) cli.Runner {
+	reg.Intercept(nil, func(facts command.Facts, next cli.Runner) cli.Runner {
 		borrowsMemory := facts.Contributed && open[facts.Path[0]]
-		if facts.Daemon == contracts.DaemonNone && !borrowsMemory {
+		if facts.Daemon == command.DaemonNone && !borrowsMemory {
 			return next
 		}
-		return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+		return func(ctx context.Context, input command.Input) (contracts.Result, error) {
 			target := daemonlink.CommandTarget(layout, instID)
 			out, handled, err := forward(ctx, target, argvOf(facts, input))
 			if handled {
@@ -35,9 +36,9 @@ func forwardDaemonOwnedCommands(reg *cli.Registry, layout RuntimeLayout, instID 
 	})
 }
 
-func localRunRefusal(facts contracts.Facts, ownsState bool) error {
+func localRunRefusal(facts command.Facts, ownsState bool) error {
 	switch {
-	case facts.Daemon == contracts.DaemonRequired:
+	case facts.Daemon == command.DaemonRequired:
 		return errDaemonRequired
 	case !ownsState && facts.StateLocked:
 		return ErrStateLockBusy
@@ -45,7 +46,7 @@ func localRunRefusal(facts contracts.Facts, ownsState bool) error {
 	return nil
 }
 
-func argvOf(facts contracts.Facts, input contracts.Input) []string {
+func argvOf(facts command.Facts, input command.Input) []string {
 	argv := append([]string(nil), facts.Path...)
 	for _, param := range facts.Params {
 		value, ok := input.Args[param.Name]

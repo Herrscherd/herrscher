@@ -93,9 +93,9 @@ func TestControlPathFailureWarnsOnceAndKeepsGoingWithoutMultiplexing(t *testing.
 
 func TestAnOptionShapedHostIsRefusedBeforeAnySSHCommand(t *testing.T) {
 	s := remoteSupervisor(t)
-	s.SetHostLookup(func(string) (Placement, bool) {
+	s.needs.Hosts = func(string) (Placement, bool) {
 		return Placement{SSH: "-oProxyCommand=sh", Bin: "/home/me/.herrscher/bin/herrscher"}, true
-	})
+	}
 	s.remoteDirOf = func(context.Context, runner.SSH) (string, error) {
 		t.Fatal("the remote directory was probed for a target ssh would read as an option")
 		return "", nil

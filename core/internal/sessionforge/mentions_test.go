@@ -8,32 +8,33 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/forge"
 )
 
 type mentionForge struct {
-	contracts.Forge
+	forge.Forge
 
-	issue   contracts.Issue
-	pull    contracts.PullRequest
-	checks  []contracts.Check
+	issue   forge.Issue
+	pull    forge.PullRequest
+	checks  []forge.Check
 	failure error
 }
 
-func (f mentionForge) Issue(context.Context, contracts.IssueRef) (contracts.Issue, error) {
+func (f mentionForge) Issue(context.Context, forge.IssueRef) (forge.Issue, error) {
 	return f.issue, f.failure
 }
 
-func (f mentionForge) PullRequest(context.Context, contracts.PullRequestRef, contracts.Revision) (contracts.PullRequest, error) {
+func (f mentionForge) PullRequest(context.Context, forge.PullRequestRef, forge.Revision) (forge.PullRequest, error) {
 	return f.pull, f.failure
 }
 
-func (f mentionForge) Checks(context.Context, contracts.ForgeRepoRef, contracts.CommitSHA, contracts.PageRequest) (contracts.Page[contracts.Check], error) {
-	return contracts.Page[contracts.Check]{Items: f.checks}, nil
+func (f mentionForge) Checks(context.Context, forge.RepoRef, forge.CommitSHA, forge.PageRequest) (forge.Page[forge.Check], error) {
+	return forge.Page[forge.Check]{Items: f.checks}, nil
 }
 
-func mentionRepo(t *testing.T) contracts.ForgeRepoRef {
+func mentionRepo(t *testing.T) forge.RepoRef {
 	t.Helper()
-	repo, err := contracts.ParseRepoRef("forge.example/herrscherd/herrscher")
+	repo, err := forge.ParseRepoRef("forge.example/herrscherd/herrscher")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,9 +85,9 @@ func TestDistinctFactsKeepsTheFirstReadingOfAnItemWrittenTwoWays(t *testing.T) {
 func TestMentionOfReadsAnOpenPullRequestWithItsChecks(t *testing.T) {
 	repo := mentionRepo(t)
 	fake := mentionForge{
-		issue:  contracts.Issue{IsPullRequest: true, Body: "corps"},
-		pull:   contracts.PullRequest{Title: "Ajoute le lien", State: contracts.PullRequestOpen},
-		checks: []contracts.Check{{Name: "ci", Status: contracts.CheckCompleted, Conclusion: contracts.ConclusionFailure}, {Name: "lint", Status: contracts.CheckCompleted, Conclusion: contracts.ConclusionSuccess}},
+		issue:  forge.Issue{IsPullRequest: true, Body: "corps"},
+		pull:   forge.PullRequest{Title: "Ajoute le lien", State: contracts.PullRequestOpen},
+		checks: []forge.Check{{Name: "ci", Status: forge.CheckCompleted, Conclusion: forge.ConclusionFailure}, {Name: "lint", Status: forge.CheckCompleted, Conclusion: forge.ConclusionSuccess}},
 	}
 	fact, ok := origin{forge: fake, repo: repo}.mentionOf(context.Background(), 5)
 	if !ok {
@@ -102,9 +103,9 @@ func TestMentionOfReadsAnOpenPullRequestWithItsChecks(t *testing.T) {
 
 func TestMentionOfReadsNoChecksOfAClosedPullRequest(t *testing.T) {
 	fake := mentionForge{
-		issue:  contracts.Issue{IsPullRequest: true},
-		pull:   contracts.PullRequest{Title: "Ancien", State: contracts.PullRequestMerged},
-		checks: []contracts.Check{{Name: "ci", Status: contracts.CheckCompleted, Conclusion: contracts.ConclusionFailure}},
+		issue:  forge.Issue{IsPullRequest: true},
+		pull:   forge.PullRequest{Title: "Ancien", State: contracts.PullRequestMerged},
+		checks: []forge.Check{{Name: "ci", Status: forge.CheckCompleted, Conclusion: forge.ConclusionFailure}},
 	}
 	fact, ok := origin{forge: fake, repo: mentionRepo(t)}.mentionOf(context.Background(), 6)
 	if !ok || fact.State != contracts.MentionMerged || fact.Checks != nil {
@@ -113,7 +114,7 @@ func TestMentionOfReadsNoChecksOfAClosedPullRequest(t *testing.T) {
 }
 
 func TestMentionOfReadsAClosedIssueWithItsBody(t *testing.T) {
-	fake := mentionForge{issue: contracts.Issue{Title: "Bug", Body: "corps", State: contracts.IssueClosed}}
+	fake := mentionForge{issue: forge.Issue{Title: "Bug", Body: "corps", State: forge.IssueClosed}}
 	fact, ok := origin{forge: fake, repo: mentionRepo(t)}.mentionOf(context.Background(), 9)
 	if !ok || fact.Kind != contracts.MentionIssue || fact.State != contracts.MentionClosed || fact.Body != "corps" {
 		t.Fatalf("issue fact = %+v, ok %t", fact, ok)
@@ -121,7 +122,7 @@ func TestMentionOfReadsAClosedIssueWithItsBody(t *testing.T) {
 }
 
 func TestMentionOfClipsTheBodyToItsBound(t *testing.T) {
-	fake := mentionForge{issue: contracts.Issue{Body: strings.Repeat("a", mentionBodyBytes+10), State: contracts.IssueOpen}}
+	fake := mentionForge{issue: forge.Issue{Body: strings.Repeat("a", mentionBodyBytes+10), State: forge.IssueOpen}}
 	fact, ok := origin{forge: fake, repo: mentionRepo(t)}.mentionOf(context.Background(), 9)
 	if !ok || len(fact.Body) != mentionBodyBytes {
 		t.Fatalf("body of %d bytes, want %d", len(fact.Body), mentionBodyBytes)

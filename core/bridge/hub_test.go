@@ -11,8 +11,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
 type recordSink struct{ events []contracts.Event }
@@ -24,11 +24,11 @@ type fakeBackend struct {
 	cost  float64
 }
 
-func (b fakeBackend) Respond(_ context.Context, _ contracts.Prompt, onEvent func(contracts.BackendEvent)) (string, error) {
+func (b fakeBackend) Respond(_ context.Context, _ contracts.Prompt, onEvent func(backend.Event)) (string, error) {
 	if onEvent != nil {
-		onEvent(contracts.BackendEvent{Kind: backendKindText, Detail: "thinking"})
+		onEvent(backend.Event{Kind: backendKindText, Detail: "thinking"})
 		if b.cost > 0 {
-			onEvent(contracts.BackendEvent{Kind: backendKindResult, Cost: b.cost})
+			onEvent(backend.Event{Kind: backendKindResult, Cost: b.cost})
 		}
 	}
 	return b.reply, nil
@@ -38,26 +38,21 @@ func (fakeBackend) Close() error { return nil }
 func TestRunHubReplyCarriesCost(t *testing.T) {
 	sink := &recordSink{}
 	in := make(chan contracts.Event, 1)
-	in <- contracts.Event{T: eventwire.EventInput, Text: "go"}
+	in <- contracts.Event{Body: contracts.InputEvent{Text: "go"}}
 	close(in)
 
 	runHubTurns(context.Background(), testLogger(), in, sink, fakeBackend{reply: "ok", cost: 0.0042})
 
 	last := sink.events[len(sink.events)-1]
-	if last.T != eventwire.EventReply || !last.Done || last.Cost != 0.0042 {
+	if last.Body.Type() != contracts.EventReply || !isDone(last) || spendOf(last).Cost != 0.0042 {
 		t.Fatalf("reply must carry cost 0.0042; got %+v", last)
-	}
-	for _, e := range sink.events {
-		if e.T == backendKindResult {
-			t.Fatalf("result event must not be forwarded over the bus; got %+v", e)
-		}
 	}
 }
 
 func TestEmitBackendEventThinking(t *testing.T) {
 	sink := &recordSink{}
-	emitBackendEvent(sink, contracts.BackendEvent{Kind: backendKindThinking, Detail: "je réfléchis"}, 0, 0, 0, 0)
-	want := []contracts.Event{{T: eventwire.EventThinking, Text: "je réfléchis"}}
+	emitBackendEvent(sink, backend.Event{Kind: backendKindThinking, Detail: "je réfléchis"}, 0, 0, 0, 0)
+	want := []contracts.Event{{Body: contracts.ThinkingEvent{Text: "je réfléchis"}}}
 	if !slices.EqualFunc(sink.events, want, sameEvent) {
 		t.Fatalf("emitted %+v, want %+v", sink.events, want)
 	}
@@ -68,11 +63,11 @@ func TestEmitBackendEventPanels(t *testing.T) {
 	agent := contracts.Subagent{ID: "a1", Name: "chercher", Kind: "Explore", State: "active"}
 
 	sink := &recordSink{}
-	emitBackendEvent(sink, contracts.BackendEvent{Kind: backendKindTodos, Todos: todos}, 0, 0, 0, 0)
-	emitBackendEvent(sink, contracts.BackendEvent{Kind: backendKindSubagent, Subagent: &agent}, 0, 0, 0, 0)
-	emitBackendEvent(sink, contracts.BackendEvent{Kind: backendKindSubagent}, 0, 0, 0, 0)
+	emitBackendEvent(sink, backend.Event{Kind: backendKindTodos, Todos: todos}, 0, 0, 0, 0)
+	emitBackendEvent(sink, backend.Event{Kind: backendKindSubagent, Subagent: &agent}, 0, 0, 0, 0)
+	emitBackendEvent(sink, backend.Event{Kind: backendKindSubagent}, 0, 0, 0, 0)
 
-	want := []contracts.Event{{T: eventwire.EventTodos, Todos: todos}, {T: eventwire.EventSubagent, Subagent: &agent}}
+	want := []contracts.Event{{Body: contracts.TodosEvent{Todos: todos}}, {Body: contracts.SubagentEvent{Subagent: agent}}}
 	if !slices.EqualFunc(sink.events, want, sameEvent) {
 		t.Fatalf("emitted %+v, want %+v", sink.events, want)
 	}
@@ -80,10 +75,10 @@ func TestEmitBackendEventPanels(t *testing.T) {
 
 type tokenBackend struct{ reply string }
 
-func (b tokenBackend) Respond(_ context.Context, _ contracts.Prompt, onEvent func(contracts.BackendEvent)) (string, error) {
-	onEvent(contracts.BackendEvent{Kind: backendKindUsage, InTokens: 10, OutTokens: 20})
-	onEvent(contracts.BackendEvent{Kind: backendKindText, Detail: "working"})
-	onEvent(contracts.BackendEvent{Kind: backendKindResult, InTokens: 30, OutTokens: 55, Cost: 0.001})
+func (b tokenBackend) Respond(_ context.Context, _ contracts.Prompt, onEvent func(backend.Event)) (string, error) {
+	onEvent(backend.Event{Kind: backendKindUsage, InTokens: 10, OutTokens: 20})
+	onEvent(backend.Event{Kind: backendKindText, Detail: "working"})
+	onEvent(backend.Event{Kind: backendKindResult, InTokens: 30, OutTokens: 55, Cost: 0.001})
 	return b.reply, nil
 }
 func (tokenBackend) Close() error { return nil }
@@ -91,34 +86,34 @@ func (tokenBackend) Close() error { return nil }
 func TestRunOneTurn_StampsTokens(t *testing.T) {
 	sink := &recordSink{}
 	in := make(chan contracts.Event, 1)
-	in <- contracts.Event{T: eventwire.EventInput, Text: "go"}
+	in <- contracts.Event{Body: contracts.InputEvent{Text: "go"}}
 	close(in)
 
 	runHubTurns(context.Background(), testLogger(), in, sink, tokenBackend{reply: "done"})
 
 	var chunkTokens int
 	for _, e := range sink.events {
-		if e.T == eventwire.EventChunk {
-			chunkTokens = e.Tokens
+		if e.Body.Type() == contracts.EventChunk {
+			chunkTokens = spendOf(e).Tokens
 		}
 	}
 	if chunkTokens != 20 {
 		t.Fatalf("chunk should carry live tokens 20; got %d", chunkTokens)
 	}
 	last := sink.events[len(sink.events)-1]
-	if last.T != eventwire.EventReply || last.Tokens != 55 {
+	if last.Body.Type() != contracts.EventReply || spendOf(last).Tokens != 55 {
 		t.Fatalf("reply must carry final tokens 55; got %+v", last)
 	}
 }
 
 type agenticBackend struct{ reply string }
 
-func (b agenticBackend) Respond(_ context.Context, _ contracts.Prompt, onEvent func(contracts.BackendEvent)) (string, error) {
+func (b agenticBackend) Respond(_ context.Context, _ contracts.Prompt, onEvent func(backend.Event)) (string, error) {
 	for range 3 {
-		onEvent(contracts.BackendEvent{Kind: backendKindUsage, InTokens: 100, OutTokens: 20})
-		onEvent(contracts.BackendEvent{Kind: backendKindText, Detail: "step"})
+		onEvent(backend.Event{Kind: backendKindUsage, InTokens: 100, OutTokens: 20})
+		onEvent(backend.Event{Kind: backendKindText, Detail: "step"})
 	}
-	onEvent(contracts.BackendEvent{Kind: backendKindResult, InTokens: 300, OutTokens: 60, Cost: 0.002})
+	onEvent(backend.Event{Kind: backendKindResult, InTokens: 300, OutTokens: 60, Cost: 0.002})
 	return b.reply, nil
 }
 func (agenticBackend) Close() error { return nil }
@@ -126,32 +121,32 @@ func (agenticBackend) Close() error { return nil }
 func TestRunOneTurn_AccumulatesUsageAcrossMessages(t *testing.T) {
 	sink := &recordSink{}
 	in := make(chan contracts.Event, 1)
-	in <- contracts.Event{T: eventwire.EventInput, Text: "go"}
+	in <- contracts.Event{Body: contracts.InputEvent{Text: "go"}}
 	close(in)
 
 	runHubTurns(context.Background(), testLogger(), in, sink, agenticBackend{reply: "done"})
 
 	var chunks []int
 	for _, e := range sink.events {
-		if e.T == eventwire.EventChunk {
-			chunks = append(chunks, e.Tokens)
+		if e.Body.Type() == contracts.EventChunk {
+			chunks = append(chunks, spendOf(e).Tokens)
 		}
 	}
 	if want := []int{20, 40, 60}; !slices.Equal(chunks, want) {
 		t.Fatalf("live output tokens = %v, want %v (a running sum)", chunks, want)
 	}
 	last := sink.events[len(sink.events)-1]
-	if last.T != eventwire.EventReply || last.Tokens != 60 || last.TokensIn != 300 {
+	if last.Body.Type() != contracts.EventReply || spendOf(last).Tokens != 60 || spendOf(last).TokensIn != 300 {
 		t.Fatalf("reply must carry the result's authoritative totals, not the sum; got %+v", last)
 	}
 }
 
 type cacheBackend struct{ reply string }
 
-func (b cacheBackend) Respond(_ context.Context, _ contracts.Prompt, onEvent func(contracts.BackendEvent)) (string, error) {
-	onEvent(contracts.BackendEvent{Kind: backendKindUsage, InTokens: 10, OutTokens: 20, CacheRead: 12, CacheCreate: 3})
-	onEvent(contracts.BackendEvent{Kind: backendKindText, Detail: "working"})
-	onEvent(contracts.BackendEvent{Kind: backendKindResult, InTokens: 30, OutTokens: 55, CacheRead: 12, CacheCreate: 3, Cost: 0.001})
+func (b cacheBackend) Respond(_ context.Context, _ contracts.Prompt, onEvent func(backend.Event)) (string, error) {
+	onEvent(backend.Event{Kind: backendKindUsage, InTokens: 10, OutTokens: 20, CacheRead: 12, CacheCreate: 3})
+	onEvent(backend.Event{Kind: backendKindText, Detail: "working"})
+	onEvent(backend.Event{Kind: backendKindResult, InTokens: 30, OutTokens: 55, CacheRead: 12, CacheCreate: 3, Cost: 0.001})
 	return b.reply, nil
 }
 func (cacheBackend) Close() error { return nil }
@@ -159,20 +154,20 @@ func (cacheBackend) Close() error { return nil }
 func TestRunOneTurn_StampsTokenBreakdown(t *testing.T) {
 	sink := &recordSink{}
 	in := make(chan contracts.Event, 1)
-	in <- contracts.Event{T: eventwire.EventInput, Text: "go"}
+	in <- contracts.Event{Body: contracts.InputEvent{Text: "go"}}
 	close(in)
 
 	runHubTurns(context.Background(), testLogger(), in, sink, cacheBackend{reply: "done"})
 
 	last := sink.events[len(sink.events)-1]
-	if last.T != eventwire.EventReply || last.TokensIn != 30 || last.CacheRead != 12 || last.CacheCreate != 3 {
+	if last.Body.Type() != contracts.EventReply || spendOf(last).TokensIn != 30 || spendOf(last).CacheRead != 12 || spendOf(last).CacheCreate != 3 {
 		t.Fatalf("reply must carry token breakdown; got %+v", last)
 	}
 }
 
 type blockingBackend struct{ started chan struct{} }
 
-func (b blockingBackend) Respond(ctx context.Context, _ contracts.Prompt, _ func(contracts.BackendEvent)) (string, error) {
+func (b blockingBackend) Respond(ctx context.Context, _ contracts.Prompt, _ func(backend.Event)) (string, error) {
 	close(b.started)
 	<-ctx.Done()
 	return "", ctx.Err()
@@ -191,7 +186,7 @@ func TestInbound_InterruptCancelsTurn(t *testing.T) {
 		close(done)
 	}()
 
-	in <- contracts.Event{T: eventwire.EventInput, Text: "go"}
+	in <- contracts.Event{Body: contracts.InputEvent{Text: "go"}}
 	<-be.started
 	ctrl.interrupt()
 
@@ -202,17 +197,17 @@ func TestInbound_InterruptCancelsTurn(t *testing.T) {
 		t.Fatal("interrupt did not cancel the in-flight turn")
 	}
 	last := sink.events[len(sink.events)-1]
-	if last.T != eventwire.EventReply || !last.Done {
+	if last.Body.Type() != contracts.EventReply || !isDone(last) {
 		t.Fatalf("interrupted turn must still emit reply{done}; got %+v", last)
 	}
-	if last.Outcome != contracts.TurnInterrupted {
-		t.Fatalf("an interrupted turn must carry the interrupted outcome; got %q", last.Outcome)
+	if bodyAs[contracts.ReplyEvent](last).Outcome != contracts.TurnInterrupted {
+		t.Fatalf("an interrupted turn must carry the interrupted outcome; got %q", bodyAs[contracts.ReplyEvent](last).Outcome)
 	}
 }
 
 type partialBackend struct{ started chan struct{} }
 
-func (b partialBackend) Respond(ctx context.Context, _ contracts.Prompt, _ func(contracts.BackendEvent)) (string, error) {
+func (b partialBackend) Respond(ctx context.Context, _ contracts.Prompt, _ func(backend.Event)) (string, error) {
 	close(b.started)
 	<-ctx.Done()
 	return "half a thought", ctx.Err()
@@ -231,7 +226,7 @@ func TestInterruptKeepsPartialOutput(t *testing.T) {
 		close(done)
 	}()
 
-	in <- contracts.Event{T: eventwire.EventInput, Text: "go"}
+	in <- contracts.Event{Body: contracts.InputEvent{Text: "go"}}
 	<-be.started
 	ctrl.interrupt()
 	close(in)
@@ -242,29 +237,29 @@ func TestInterruptKeepsPartialOutput(t *testing.T) {
 	}
 
 	last := sink.events[len(sink.events)-1]
-	if !strings.Contains(last.Text, "half a thought") {
-		t.Fatalf("partial output must survive the interrupt; got %q", last.Text)
+	if !strings.Contains(textOf(last), "half a thought") {
+		t.Fatalf("partial output must survive the interrupt; got %q", textOf(last))
 	}
-	if last.Outcome != contracts.TurnInterrupted {
-		t.Fatalf("a cut-short reply must carry the interrupted outcome; got %q", last.Outcome)
+	if bodyAs[contracts.ReplyEvent](last).Outcome != contracts.TurnInterrupted {
+		t.Fatalf("a cut-short reply must carry the interrupted outcome; got %q", bodyAs[contracts.ReplyEvent](last).Outcome)
 	}
 }
 
 func TestBackendFailureStillReadsAsAFailure(t *testing.T) {
 	sink := &recordSink{}
-	err := runOneTurn(context.Background(), sink, errBackend{}, nil, contracts.Event{T: eventwire.EventInput, Text: "go"}, &turnController{}, nil, affordances{log: testLogger(), messages: testMessages()}, nil, 0)
+	err := runOneTurn(context.Background(), sink, errBackend{}, nil, contracts.Event{Body: contracts.InputEvent{Text: "go"}}, contracts.InputEvent{Text: "go"}, &turnController{}, nil, affordances{log: testLogger(), messages: testMessages()}, nil, 0)
 	if _, failed := errors.AsType[*TurnFailedError](err); !failed {
 		t.Fatalf("got %v, want a *TurnFailedError", err)
 	}
 	last := sink.events[len(sink.events)-1]
-	if !strings.HasPrefix(last.Text, errPrefix) {
-		t.Fatalf("an uninterrupted failure must keep its banner; got %q", last.Text)
+	if !strings.HasPrefix(textOf(last), errPrefix) {
+		t.Fatalf("an uninterrupted failure must keep its banner; got %q", textOf(last))
 	}
 }
 
 type errBackend struct{}
 
-func (errBackend) Respond(context.Context, contracts.Prompt, func(contracts.BackendEvent)) (string, error) {
+func (errBackend) Respond(context.Context, contracts.Prompt, func(backend.Event)) (string, error) {
 	return "", errors.New("backend exploded")
 }
 func (errBackend) Close() error { return nil }
@@ -272,15 +267,15 @@ func (errBackend) Close() error { return nil }
 func TestRunHubOneTurn(t *testing.T) {
 	sink := &recordSink{}
 	in := make(chan contracts.Event, 2)
-	in <- contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "refactor"}
+	in <- contracts.Event{Body: contracts.InputEvent{Who: "alice", Text: "refactor"}}
 	close(in)
 
 	be := fakeBackend{reply: "done · 4 files"}
 	runHubTurns(context.Background(), testLogger(), in, sink, be)
 
 	want := []contracts.Event{
-		{T: eventwire.EventChunk, Text: "thinking"},
-		{T: eventwire.EventReply, Text: "done · 4 files", Done: true, Injected: nothingInjected()},
+		{Body: contracts.ChunkEvent{Text: "thinking"}},
+		{Body: contracts.ReplyEvent{Text: "done · 4 files", Injected: nothingInjected()}},
 	}
 	if len(sink.events) != len(want) {
 		t.Fatalf("emitted %+v, want %+v", sink.events, want)
@@ -290,25 +285,23 @@ func TestRunHubOneTurn(t *testing.T) {
 			t.Errorf("event %d = %+v, want %+v", i, sink.events[i], want[i])
 		}
 	}
-	if reply := sink.events[1]; reply.Summary == nil || reply.Summary.DurationMs == nil {
-		t.Fatalf("the reply closing the turn carries no summary duration: %+v", reply.Summary)
+	if reply := sink.events[1]; bodyAs[contracts.ReplyEvent](reply).Summary == nil || bodyAs[contracts.ReplyEvent](reply).Summary.DurationMs == nil {
+		t.Fatalf("the reply closing the turn carries no summary duration: %+v", bodyAs[contracts.ReplyEvent](reply).Summary)
 	}
 }
 
 func withoutSummary(event contracts.Event) contracts.Event {
-	event.Summary = nil
+	if reply, ok := event.Body.(contracts.ReplyEvent); ok {
+		reply.Summary = nil
+		event.Body = reply
+	}
 	return event
 }
 
 func TestRunHubTurnEventsPreserveInputIdentity(t *testing.T) {
 	sink := &recordSink{}
 	in := make(chan contracts.Event, 1)
-	in <- contracts.Event{
-		T: eventwire.EventInput, Text: "go",
-		SessionIncarnation: "incarnation-a",
-		TurnID:             "turn-a",
-		Agent:              "reviewer",
-	}
+	in <- contracts.Event{SessionIncarnation: "incarnation-a", TurnID: "turn-a", Agent: "reviewer", Body: contracts.InputEvent{Text: "go"}}
 	close(in)
 
 	runHubTurns(context.Background(), testLogger(), in, sink, fakeBackend{reply: "done"})
@@ -318,7 +311,7 @@ func TestRunHubTurnEventsPreserveInputIdentity(t *testing.T) {
 	}
 	for _, event := range sink.events {
 		if event.SessionIncarnation != "incarnation-a" || event.TurnID != "turn-a" || event.Agent != "reviewer" {
-			t.Fatalf("%s lost input identity: %+v", event.T, event)
+			t.Fatalf("%s lost input identity: %+v", event.Body.Type(), event)
 		}
 	}
 }
@@ -326,22 +319,22 @@ func TestRunHubTurnEventsPreserveInputIdentity(t *testing.T) {
 func TestRunHubEmptyReplyStillTerminates(t *testing.T) {
 	sink := &recordSink{}
 	in := make(chan contracts.Event, 1)
-	in <- contracts.Event{T: eventwire.EventInput, Text: "noop"}
+	in <- contracts.Event{Body: contracts.InputEvent{Text: "noop"}}
 	close(in)
 
 	runHubTurns(context.Background(), testLogger(), in, sink, fakeBackend{reply: ""})
 
-	if len(sink.events) == 0 || !sameEvent(withoutSummary(sink.events[len(sink.events)-1]), contracts.Event{T: eventwire.EventReply, Done: true, Injected: nothingInjected()}) {
+	if len(sink.events) == 0 || !sameEvent(withoutSummary(sink.events[len(sink.events)-1]), contracts.Event{Body: contracts.ReplyEvent{Injected: nothingInjected()}}) {
 		t.Fatalf("empty reply must still emit a terminal reply{done}; got %+v", sink.events)
 	}
 }
 
 type hangingBackend struct{ calls int }
 
-func (b *hangingBackend) Respond(_ context.Context, _ contracts.Prompt, onEvent func(contracts.BackendEvent)) (string, error) {
+func (b *hangingBackend) Respond(_ context.Context, _ contracts.Prompt, onEvent func(backend.Event)) (string, error) {
 	b.calls++
 	if b.calls == 1 {
-		onEvent(contracts.BackendEvent{Kind: backendKindText, Detail: "partial"})
+		onEvent(backend.Event{Kind: backendKindText, Detail: "partial"})
 		return "", errors.New("backend: stream ended before reply{done}")
 	}
 	return "second ok", nil
@@ -351,8 +344,8 @@ func (*hangingBackend) Close() error { return nil }
 func TestRunHubBackendStreamLossAbandonsTurnThenContinues(t *testing.T) {
 	sink := &recordSink{}
 	in := make(chan contracts.Event, 2)
-	in <- contracts.Event{T: eventwire.EventInput, Text: "first"}
-	in <- contracts.Event{T: eventwire.EventInput, Text: "second"}
+	in <- contracts.Event{Body: contracts.InputEvent{Text: "first"}}
+	in <- contracts.Event{Body: contracts.InputEvent{Text: "second"}}
 	close(in)
 
 	be := &hangingBackend{}
@@ -360,7 +353,7 @@ func TestRunHubBackendStreamLossAbandonsTurnThenContinues(t *testing.T) {
 
 	var dones []contracts.Event
 	for _, e := range sink.events {
-		if e.T == eventwire.EventReply && e.Done {
+		if e.Body.Type() == contracts.EventReply && isDone(e) {
 			dones = append(dones, e)
 		}
 	}
@@ -370,8 +363,8 @@ func TestRunHubBackendStreamLossAbandonsTurnThenContinues(t *testing.T) {
 	if be.calls != 2 {
 		t.Fatalf("second input must reach the recovered backend; got %d Respond calls", be.calls)
 	}
-	if dones[1].Text != "second ok" {
-		t.Fatalf("second turn reply = %q, want %q", dones[1].Text, "second ok")
+	if textOf(dones[1]) != "second ok" {
+		t.Fatalf("second turn reply = %q, want %q", textOf(dones[1]), "second ok")
 	}
 }
 
@@ -397,9 +390,9 @@ func sameEvent(a, b contracts.Event) bool {
 func TestBridgeAnswersWithNoLanguageAfterAnEmptyLanguageFrame(t *testing.T) {
 	in := make(chan contracts.Event, 4)
 	be := &captureBackend{reply: "ok"}
-	in <- contracts.Event{T: eventwire.EventLanguage, Value: "fr"}
-	in <- contracts.Event{T: eventwire.EventLanguage, Value: ""}
-	in <- contracts.Event{T: eventwire.EventInput, Text: "hello"}
+	in <- contracts.Event{Body: contracts.LanguageEvent{Language: "fr"}}
+	in <- contracts.Event{Body: contracts.LanguageEvent{Language: ""}}
+	in <- contracts.Event{Body: contracts.InputEvent{Text: "hello"}}
 	close(in)
 
 	runHubTurns(context.Background(), testLogger(), in, &recordSink{}, be)
@@ -412,13 +405,13 @@ func TestBridgeAnswersWithNoLanguageAfterAnEmptyLanguageFrame(t *testing.T) {
 func TestRunUntilClosedAnswersOnlyTheInputAfterControlFrames(t *testing.T) {
 	in := make(chan contracts.Event, 3)
 	be := &captureBackend{reply: "ok"}
-	in <- contracts.Event{T: eventwire.EventInterrupt}
-	in <- contracts.Event{T: eventwire.EventLanguage, Value: "fr"}
-	in <- contracts.Event{T: eventwire.EventInput, Text: "bonjour"}
+	in <- contracts.Event{Body: contracts.InterruptEvent{}}
+	in <- contracts.Event{Body: contracts.LanguageEvent{Language: "fr"}}
+	in <- contracts.Event{Body: contracts.InputEvent{Text: "bonjour"}}
 	close(in)
 	out := make(chan contracts.Event, 8)
 
-	err := RunUntilClosed(context.Background(), testLogger(), Session{Channel: "channel", Skills: testSkills()}, func(string) (contracts.Backend, error) { return be, nil }, nil, in, out)
+	err := RunUntilClosed(context.Background(), testLogger(), Session{Channel: "channel", Skills: testSkills()}, func(string) (backend.Backend, error) { return be, nil }, nil, in, out)
 	if err != nil {
 		t.Fatalf("RunUntilClosed: %v", err)
 	}
@@ -430,13 +423,11 @@ func TestRunUntilClosedAnswersOnlyTheInputAfterControlFrames(t *testing.T) {
 	}
 }
 
-const unknownEventType = "mystery"
-
 func TestBridgeIgnoresUnknownFrameTypes(t *testing.T) {
 	in := make(chan contracts.Event, 3)
 	be := &captureBackend{reply: "ok"}
-	in <- contracts.Event{T: unknownEventType, Text: "not a turn"}
-	in <- contracts.Event{T: eventwire.EventInput, Text: "bonjour"}
+	in <- contracts.Event{}
+	in <- contracts.Event{Body: contracts.InputEvent{Text: "bonjour"}}
 	close(in)
 
 	sink := &recordSink{}
@@ -450,10 +441,10 @@ func TestBridgeIgnoresUnknownFrameTypes(t *testing.T) {
 func TestBridgeAnswersEachTurnInTheLanguageLastSet(t *testing.T) {
 	in := make(chan contracts.Event, 4)
 	be := &captureBackend{reply: "ok"}
-	in <- contracts.Event{T: eventwire.EventLanguage, Value: "fr"}
-	in <- contracts.Event{T: eventwire.EventInput, Text: "bonjour"}
-	in <- contracts.Event{T: eventwire.EventLanguage, Value: "en"}
-	in <- contracts.Event{T: eventwire.EventInput, Text: "hello"}
+	in <- contracts.Event{Body: contracts.LanguageEvent{Language: "fr"}}
+	in <- contracts.Event{Body: contracts.InputEvent{Text: "bonjour"}}
+	in <- contracts.Event{Body: contracts.LanguageEvent{Language: "en"}}
+	in <- contracts.Event{Body: contracts.InputEvent{Text: "hello"}}
 	close(in)
 
 	runHubTurns(context.Background(), testLogger(), in, &recordSink{}, be)

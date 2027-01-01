@@ -14,9 +14,9 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
+	"github.com/Herrscherd/herrscher/core/internal/commandregistry"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
 
 func testApprovals(t *testing.T, change ...func(*approvaldesk.Needs)) *approvaldesk.Desk {
@@ -26,7 +26,7 @@ func testApprovals(t *testing.T, change ...func(*approvaldesk.Needs)) *approvald
 	if err != nil {
 		t.Fatalf("LoadState: %v", err)
 	}
-	needs := approvalNeeds(messages, testLanguage(), io.Discard, store, newSessionTable(messages, nil, nil), cli.NewRegistry(messages).Index())
+	needs := approvalNeeds(messages, testLanguage(), io.Discard, store, newSessionTable(tableNeeds{messages: messages}), cli.NewRegistry(messages).Index())
 	for _, apply := range change {
 		apply(&needs)
 	}
@@ -73,10 +73,44 @@ func remindedAfter(delay time.Duration) func(*approvaldesk.Needs) {
 	}
 }
 
-func buildTestRegistry(ctx context.Context, options Options, hostState *state.State, sup *supervisor.Supervisor, extra []ContributedFamily, approvals *approvaldesk.Desk, sessions *sessionTable) (*cli.Registry, hostDeps, error) {
-	reg := newRegistry(clitext.NewMessages())
-	built, err := buildRegistry(ctx, channelAdmins{}, options, hostState, sup, "", extra, reg, approvals, sessions)
-	return reg, built, err
+func buildTestRegistry(ctx context.Context, options Options, hostState *state.State, approvals *approvaldesk.Desk, sessions *sessionTable) (*cli.Registry, *hostEngines, error) {
+	return servedTestRegistry(ctx, options, hostState, approvals, sessions, serving{})
+}
+
+func servedTestHub(ctx context.Context, t *testing.T, options Options, needs hubNeeds) *hub {
+	t.Helper()
+	giveLocalSources(needs.sessions, options)
+	needs.reg = commandregistry.New(clitext.NewMessages())
+	engines := newHostEngines(ctx, registryAssembly{
+		options:   options,
+		store:     needs.store,
+		registry:  needs.reg,
+		approvals: needs.approvals,
+		sessions:  needs.sessions,
+		line:      offlineLine{},
+		bridges:   idleBridges(options.Runtime),
+	})
+	served := newHub(needs)
+	if err := mountCommandTree(ctx, engines, served.serving(nil, nil, nil)); err != nil {
+		t.Fatal(err)
+	}
+	return served
+}
+
+func servedTestRegistry(ctx context.Context, options Options, hostState *state.State, approvals *approvaldesk.Desk, sessions *sessionTable, live serving) (*cli.Registry, *hostEngines, error) {
+	giveLocalSources(sessions, options)
+	reg := commandregistry.New(clitext.NewMessages())
+	engines := newHostEngines(ctx, registryAssembly{
+		options:   options,
+		store:     hostState,
+		registry:  reg,
+		approvals: approvals,
+		sessions:  sessions,
+		line:      offlineLine{},
+		bridges:   idleBridges(options.Runtime),
+	})
+	err := mountCommandTree(ctx, engines, live)
+	return reg, engines, err
 }
 
 func askDesk(ctx context.Context, approvals *approvaldesk.Desk, session string, req approval.Request, pol approval.Policy, mode approval.Mode, wait time.Duration) (approval.Decision, string) {

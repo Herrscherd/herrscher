@@ -8,25 +8,26 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
 )
 
-func (s Service) kindOf(name string) contracts.ConnectorKind {
+func (s Service) kindOf(name string) connector.Kind {
 	kinds := s.connector.Kinds()
-	index := slices.IndexFunc(kinds, func(kind contracts.ConnectorKind) bool { return kind.Name == name })
+	index := slices.IndexFunc(kinds, func(kind connector.Kind) bool { return kind.Name == name })
 	if index < 0 {
-		return contracts.ConnectorKind{}
+		return connector.Kind{}
 	}
 	return kinds[index]
 }
 
 // Kind returns the kind of the connector named name, and false when it declares none.
-func (s Service) Kind(name string) (contracts.ConnectorKind, bool) {
+func (s Service) Kind(name string) (connector.Kind, bool) {
 	kind := s.kindOf(name)
 	return kind, kind.Name != ""
 }
 
-func storedKeys(kind contracts.ConnectorKind) []string {
+func storedKeys(kind connector.Kind) []string {
 	var keys []string
 	for _, setting := range kind.Settings {
 		if setting.Secret && !setting.SignInOnly {
@@ -36,7 +37,7 @@ func storedKeys(kind contracts.ConnectorKind) []string {
 	return keys
 }
 
-func soleSecret(kind contracts.ConnectorKind) string {
+func soleSecret(kind connector.Kind) string {
 	if keys := storedKeys(kind); len(keys) == 1 {
 		return keys[0]
 	}
@@ -77,7 +78,7 @@ func (s Service) unlisted(name contracts.ConnectorName) error {
 // key its kind stores, and nothing else. An instance whose kind keeps its
 // credential in the connector's own files is forgotten there again when the
 // catalogue refuses it.
-func (s Service) Add(ctx context.Context, instance Instance, secrets map[string]contracts.ConnectorSecret) error {
+func (s Service) Add(ctx context.Context, instance Instance, secrets map[string]connector.Secret) error {
 	release, err := s.reserveInstance(instance)
 	if err != nil {
 		return err
@@ -86,10 +87,10 @@ func (s Service) Add(ctx context.Context, instance Instance, secrets map[string]
 	return s.add(ctx, instance, secrets)
 }
 
-func (s Service) add(ctx context.Context, instance Instance, secrets map[string]contracts.ConnectorSecret) error {
+func (s Service) add(ctx context.Context, instance Instance, secrets map[string]connector.Secret) error {
 	kind := s.kindOf(instance.Kind)
 	if kind.Name == "" {
-		return contracts.ErrUnknownConnectorKind
+		return connector.ErrUnknownKind
 	}
 	stored := make(map[string]string, len(secrets))
 	for key, secret := range secrets {
@@ -212,7 +213,7 @@ const (
 )
 
 // SignInRecorded runs the interactive sign in of instance and records it through guard, holding its name until the recording and its cleanup end.
-func (s Service) SignInRecorded(ctx context.Context, instance Instance, run contracts.SignInRun, guard func(write func() error) error) error {
+func (s Service) SignInRecorded(ctx context.Context, instance Instance, run connector.SignInRun, guard func(write func() error) error) error {
 	release, err := s.reserveInstance(instance)
 	if err != nil {
 		return err
@@ -229,23 +230,23 @@ func (s Service) SignInRecorded(ctx context.Context, instance Instance, run cont
 	return errors.Join(recordErr, s.forgetKept(context.WithoutCancel(ctx), instance))
 }
 
-func (s Service) signIn(ctx context.Context, instance Instance, run contracts.SignInRun) (contracts.ConnectorGrant, error) {
+func (s Service) signIn(ctx context.Context, instance Instance, run connector.SignInRun) (connector.Grant, error) {
 	kind := s.kindOf(instance.Kind)
 	if kind.Interactive == nil {
-		return contracts.ConnectorGrant{}, contracts.ErrUnknownConnectorKind
+		return connector.Grant{}, connector.ErrUnknownKind
 	}
 	config, err := instance.config(s.catalog.dir)
 	if err != nil {
-		return contracts.ConnectorGrant{}, err
+		return connector.Grant{}, err
 	}
 	run.Config = config
 	run.Claim = func() error { return s.Free(ctx, config.Instance) }
 	grant, err := kind.Interactive(ctx, run)
 	if err != nil {
-		return contracts.ConnectorGrant{}, err
+		return connector.Grant{}, err
 	}
 	if err := grantMatches(kind, grant); err != nil {
-		return contracts.ConnectorGrant{}, err
+		return connector.Grant{}, err
 	}
 	return grant, nil
 }
@@ -259,6 +260,6 @@ func (s Service) reserveInstance(instance Instance) (func(), error) {
 }
 
 // Tool checks the command the connector drives, and reports false when it drives none.
-func (s Service) Tool(ctx context.Context) (contracts.ConnectorTool, bool, error) {
+func (s Service) Tool(ctx context.Context) (connector.Tool, bool, error) {
 	return s.connector.Tool(ctx, s.catalog.dir)
 }

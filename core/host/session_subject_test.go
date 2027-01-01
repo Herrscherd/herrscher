@@ -24,7 +24,7 @@ func TestAnIdentityLinkedToAlexIsRefusedOnSamsSessionWhenTextIsMissing(t *testin
 		t.Fatal(err)
 	}
 	ctx := contracts.WithPrincipal(context.Background(), "chat:1")
-	if _, err := h.authorize(ctx, []string{"session", "send", "--name", "revue"}); err == nil {
+	if _, err := h.door.authorize(ctx, []string{"session", "send", "--name", "revue"}); err == nil {
 		t.Fatal("an identity linked to alex was allowed on sam's session because a required param was missing")
 	}
 }
@@ -49,7 +49,7 @@ func TestAnIdentityLinkedToAlexIsRefusedOnSamsSessionWhateverTheFlagOrder(t *tes
 		"text without value":       {"session", "send", "--text", "--name", "revue"},
 	}
 	for label, args := range orders {
-		_, err := h.authorize(ctx, args)
+		_, err := h.door.authorize(ctx, args)
 		if err == nil {
 			t.Fatalf("%s: an identity linked to alex was allowed on sam's session", label)
 		}

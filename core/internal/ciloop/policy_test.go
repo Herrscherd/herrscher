@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/forge"
 )
 
 func TestDecideTable(t *testing.T) {
@@ -37,10 +38,10 @@ func TestDecideTable(t *testing.T) {
 }
 
 func TestLogTailFitsTheForgeLimit(t *testing.T) {
-	if LogTailBytes < 1 || LogTailBytes > contracts.MaxJobLogBytes {
-		t.Fatalf("LogTailBytes = %d, want within 1 to %d", LogTailBytes, contracts.MaxJobLogBytes)
+	if LogTailBytes < 1 || LogTailBytes > forge.MaxJobLogBytes {
+		t.Fatalf("LogTailBytes = %d, want within 1 to %d", LogTailBytes, forge.MaxJobLogBytes)
 	}
-	if err := contracts.ValidateLogLimit(LogTailBytes); err != nil {
+	if err := forge.ValidateLogLimit(LogTailBytes); err != nil {
 		t.Fatal(err)
 	}
 }

@@ -6,8 +6,9 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
+	contractsforge "github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -60,32 +61,32 @@ type issueListing struct {
 	SentInFull bool        `json:"sentInFull,omitempty"`
 }
 
-func (c commands) onIssues(name contracts.Name, effect contracts.Effect, run runner) contracts.LeafNode {
+func (c commands) onIssues(name command.Name, effect contracts.Effect, run runner) command.LeafNode {
 	return c.onSession(name, effect, run).
-		Sessions(contracts.SessionAll).
+		Sessions(command.SessionAll).
 		Param(paramName, clitext.CmdParamSessionIssueName, true)
 }
 
-func (c commands) issues(name naming) contracts.LeafNode {
+func (c commands) issues(name naming) command.LeafNode {
 	return c.onIssues(name(verbIssueList), contracts.EffectRead, c.listIssues).Core(true).Role(contracts.RoleViewer).
 		ValueParam(paramState, clitext.CmdParamSessionIssueState, false).
 		ValueParam(paramLabels, clitext.CmdParamSessionIssueLabels, false).
 		ValueParam(paramLimit, clitext.CmdParamSessionIssueLimit, false)
 }
 
-func (c commands) issue(name naming) contracts.LeafNode {
+func (c commands) issue(name naming) command.LeafNode {
 	return c.onIssues(name(verbIssueShow), contracts.EffectRead, c.showIssue).Core(true).Role(contracts.RoleViewer).
 		ValueParam(paramNumber, clitext.CmdParamSessionIssueNumber, true)
 }
 
-func (c commands) openIssue(name naming) contracts.LeafNode {
+func (c commands) openIssue(name naming) command.LeafNode {
 	return c.onIssues(name(verbIssueOpen), contracts.EffectSend, c.recordIssue).Access(authz.SessionResource).
 		ValueParam(paramTitle, clitext.CmdParamSessionIssueTitle, true).
 		ValueParam(paramBody, clitext.CmdParamSessionIssueBody, false).
 		ValueParam(paramLabels, clitext.CmdParamSessionIssueLabels, false)
 }
 
-func (c commands) commentIssue(name naming) contracts.LeafNode {
+func (c commands) commentIssue(name naming) command.LeafNode {
 	return c.onIssues(name(verbIssueComment), contracts.EffectSend, func(ctx context.Context, asked request) (contracts.Result, error) {
 		number, err := c.Desk.CommentIssue(ctx, asked.session, asked.Get(paramNumber), asked.Get(paramBody))
 		if err != nil {
@@ -191,7 +192,7 @@ func viewOfIssues(list sessionforge.IssueList, template worktreerules.Template) 
 	return issueListing{Issues: views, Truncated: list.Truncated, SentInFull: list.SentInFull}
 }
 
-func viewOfIssue(issue contracts.Issue, viewer string, template worktreerules.Template) issueView {
+func viewOfIssue(issue contractsforge.Issue, viewer string, template worktreerules.Template) issueView {
 	view := issueView{
 		Number:       issue.Ref.Number(),
 		Title:        issue.Title,

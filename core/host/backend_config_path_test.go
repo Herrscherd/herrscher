@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/instance"
@@ -24,7 +24,7 @@ func TestTheConfigOfTheDaemonDecidesWhichBackendIsOff(t *testing.T) {
 	t.Setenv("HERRSCHER_STATE_DIR", defaultDir)
 	custom := filepath.Join(t.TempDir(), "custom.json")
 	statePath := filepath.Join(defaultDir, "state.json")
-	plugins := []contracts.Plugin{servingPlugin("cedar", nativeModel("gum-5-cedar"))}
+	plugins := []plugin.Plugin{servingPlugin("cedar", nativeModel("gum-5-cedar"))}
 	registerPlugins(t, plugins)
 	listedModelsAt(t, statePath, plugins)
 	options := Options{
@@ -44,7 +44,7 @@ func TestTheConfigOfTheDaemonDecidesWhichBackendIsOff(t *testing.T) {
 	list := mountedLeaf(t, reg, []string{"models", "list"})
 	listed := func() string {
 		t.Helper()
-		res, runErr := list.Run(ctx, contracts.Input{JSON: true, Args: map[string]string{"state": statePath}})
+		res, runErr := list.Run(ctx, command.Input{JSON: true, Args: map[string]string{"state": statePath}})
 		if runErr != nil {
 			t.Fatalf("models list --json: %v", runErr)
 		}

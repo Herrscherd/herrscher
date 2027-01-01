@@ -2,8 +2,6 @@ package audience
 
 import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
-	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
 const (
@@ -27,14 +25,15 @@ const (
 
 // ClassOf returns the class of an event of a turn.
 func ClassOf(event contracts.Event) Class {
-	if isFinalReply(event) {
+	if _, isReply := finalReply(event); isReply {
 		return Reply
 	}
 	return Stream
 }
 
-func isFinalReply(event contracts.Event) bool {
-	return event.T == eventwire.EventReply && event.Done
+func finalReply(event contracts.Event) (contracts.ReplyEvent, bool) {
+	reply, isReply := event.Body.(contracts.ReplyEvent)
+	return reply, isReply
 }
 
 func admits(level string, class Class) bool {

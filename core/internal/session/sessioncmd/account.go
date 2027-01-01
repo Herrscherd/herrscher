@@ -5,8 +5,8 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/accountlist"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -30,8 +30,8 @@ type AccountNeeds struct {
 }
 
 // Accounts returns the command that lists the accounts of a session, under the name that name gives it.
-func Accounts(name func(verb string) contracts.Name, needs AccountNeeds) contracts.LeafNode {
-	return contracts.Leaf(name(verbAccounts), contracts.EffectRead, func(_ context.Context, input contracts.Input) (contracts.Result, error) {
+func Accounts(name func(verb string) command.Name, needs AccountNeeds) command.LeafNode {
+	return command.Leaf(name(verbAccounts), contracts.EffectRead, func(_ context.Context, input command.Input) (contracts.Result, error) {
 		listing, err := needs.Accounts.List(input.Get(paramName))
 		if err != nil {
 			return contracts.Result{}, err
@@ -42,8 +42,8 @@ func Accounts(name func(verb string) contracts.Name, needs AccountNeeds) contrac
 }
 
 // SetAccount returns the command that changes the account of a session, under the name that name gives it.
-func SetAccount(name func(verb string) contracts.Name, needs AccountNeeds) contracts.LeafNode {
-	return contracts.Leaf(name(verbSetAccount), contracts.EffectAdmin, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func SetAccount(name func(verb string) command.Name, needs AccountNeeds) command.LeafNode {
+	return command.Leaf(name(verbSetAccount), contracts.EffectAdmin, func(ctx context.Context, input command.Input) (contracts.Result, error) {
 		change := account.Change{Session: input.Get(paramName), Account: strings.TrimSpace(input.Get(paramProfile)), Fresh: input.Get(paramFresh) == freshMarker}
 		if err := needs.Accounts.Set(ctx, change); err != nil {
 			return contracts.Result{}, err

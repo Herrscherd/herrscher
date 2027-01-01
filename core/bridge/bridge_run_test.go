@@ -8,6 +8,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 type startOrch struct{ started atomic.Bool }
@@ -25,7 +26,7 @@ func (noopOrchestrator) Observe(context.Context, contracts.Prompt, string) error
 func (noopOrchestrator) Consolidate(context.Context) error                       { return nil }
 func (noopOrchestrator) Close() error                                            { return nil }
 
-func failBackend(string) (contracts.Backend, error) {
+func failBackend(string) (backend.Backend, error) {
 	return nil, errors.New("no backend in test")
 }
 

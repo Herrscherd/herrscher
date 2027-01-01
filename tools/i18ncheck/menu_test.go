@@ -12,11 +12,11 @@ func TestGatewayMenuPromptAndChoiceLabelAreSinks(t *testing.T) {
 		want   string
 	}{
 		"Menu prompt": {
-			source: "package manage\n\nfunc mutant(g contracts.Gateway) {\n\t_ = g.Menu(ctx, conv, \"\", \"Pick the route to keep\", nil)\n}\n",
+			source: "package manage\n\nfunc mutant(g gateway.Gateway) {\n\t_ = g.Menu(ctx, conv, \"\", \"Pick the route to keep\", nil)\n}\n",
 			want:   "Pick the route to keep",
 		},
 		"RouteMenu prompt": {
-			source: "package manage\n\nfunc mutant(g contracts.MenuRouter) {\n\t_, _ = g.RouteMenu(ctx, \"c\", \"\", \"Pick the route to keep\", \"r\", nil)\n}\n",
+			source: "package manage\n\nfunc mutant(g gateway.MenuRouter) {\n\t_, _ = g.RouteMenu(ctx, \"c\", \"\", \"Pick the route to keep\", \"r\", nil)\n}\n",
 			want:   "Pick the route to keep",
 		},
 		"Choice label": {

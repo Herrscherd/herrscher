@@ -5,7 +5,8 @@ import (
 	"math"
 	"path/filepath"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/internal/launchcmd"
 )
 
@@ -15,7 +16,7 @@ const (
 )
 
 // DefaultCommand is the command a session runs when it names none: the configured one, then the one of the backend of the kind preferred, then the one of the installed backend that comes first in the usage panels.
-func DefaultCommand(configured, preferred string, installed []contracts.Plugin) (string, error) {
+func DefaultCommand(configured, preferred string, installed []plugin.Plugin) (string, error) {
 	if configured != "" {
 		return configured, nil
 	}
@@ -38,26 +39,26 @@ func DefaultCommand(configured, preferred string, installed []contracts.Plugin) 
 	return first, nil
 }
 
-func panelRank(declared *contracts.BackendDeclaration) int {
+func panelRank(declared *backend.Declaration) int {
 	if declared == nil || declared.Usage.Name == "" {
 		return unranked
 	}
 	return declared.Usage.Order
 }
 
-func commandOf(plugin *contracts.Plugin) string {
-	if plugin.Backend == nil {
+func commandOf(declaration *plugin.Plugin) string {
+	if declaration.Backend == nil {
 		return ""
 	}
-	for index := range plugin.Manifest.Config {
-		if setting := &plugin.Manifest.Config[index]; setting.Key == commandSetting {
+	for index := range declaration.Manifest.Config {
+		if setting := &declaration.Manifest.Config[index]; setting.Key == commandSetting {
 			return setting.Default
 		}
 	}
 	return ""
 }
 
-func ownerOf(cmd string, installed []contracts.Plugin) string {
+func ownerOf(cmd string, installed []plugin.Plugin) string {
 	first := launchcmd.Binary(cmd)
 	if first == "" {
 		return ""
@@ -71,7 +72,7 @@ func ownerOf(cmd string, installed []contracts.Plugin) string {
 	return ""
 }
 
-func commandFor(kind, cmd string, installed []contracts.Plugin) string {
+func commandFor(kind, cmd string, installed []plugin.Plugin) string {
 	if owner := ownerOf(cmd, installed); owner != "" && owner != kind {
 		return ""
 	}

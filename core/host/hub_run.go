@@ -14,13 +14,22 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/agentlaunch"
+	"github.com/Herrscherd/herrscher/core/agenttools"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/envx"
+	"github.com/Herrscherd/herrscher/core/errortext"
+	"github.com/Herrscherd/herrscher/core/internal/access/pluginwrites"
+	"github.com/Herrscherd/herrscher/core/internal/agent/provision"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/commandregistry"
+	"github.com/Herrscherd/herrscher/core/internal/connection/hosted"
 	"github.com/Herrscherd/herrscher/core/internal/connection/relay"
 	"github.com/Herrscherd/herrscher/core/internal/connlog"
 	"github.com/Herrscherd/herrscher/core/internal/devicelink"
@@ -29,18 +38,26 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/inflight"
 	"github.com/Herrscherd/herrscher/core/internal/issuetrigger"
 	"github.com/Herrscherd/herrscher/core/internal/issuewebhook"
+	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
+	"github.com/Herrscherd/herrscher/core/internal/session/coordination"
 	"github.com/Herrscherd/herrscher/core/internal/session/outfiles"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/hostview"
+	"github.com/Herrscherd/herrscher/core/internal/state/skillview"
+	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/internal/tailscale"
+	"github.com/Herrscherd/herrscher/core/internal/usagefeed"
 	"github.com/Herrscherd/herrscher/core/internal/warnsink"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
 	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/core/otelexport"
+	"github.com/Herrscherd/herrscher/core/statedir"
 	"github.com/Herrscherd/herrscher/core/usage"
+	"github.com/Herrscherd/herrscher/core/vault"
 )
 
 func startTelemetry(ctx context.Context, messages *clitext.Messages, lang i18n.Language, log *slog.Logger, off bool) (otelexport.Exporter, func()) {
@@ -79,11 +96,11 @@ func telemetryDisabledText(messages *clitext.Messages, lang i18n.Language, err e
 // health/liveness. gws are the gateway sets the daemon owns (built from the
 // registry by the caller). Command dispatch no longer runs here.
 // Session/service commands run through the operator CLI (see NewRegistry).
-func RunHub(ctx context.Context, messages *clitext.Messages, gws []Deps, closers []contracts.Gateway, options Options) error {
+func RunHub(ctx context.Context, messages *clitext.Messages, gws []Deps, closers []gateway.Gateway, options Options) error {
 	clock, tick, settingsErr := schedulerSettings(messages)
 	if settingsErr != nil {
 		closeGateways(ctx, closers, operatorLogger(options.Warnings))
-		return LocalizeError(messages, options.operatorLanguage(), settingsErr)
+		return errortext.Localize(messages, options.operatorLanguage(), settingsErr)
 	}
 	serveErr := serveHub(ctx, messages, gws, closers, options, clock, tick)
 	return localizeServeError(messages, options.operatorLanguage(), serveErr)
@@ -93,7 +110,7 @@ func localizeServeError(messages *clitext.Messages, lang i18n.Language, serveErr
 	if settings, ok := errors.AsType[*compaction.SettingsError](serveErr); ok {
 		return localizeCompactorSettings(messages, lang, settings)
 	}
-	return LocalizeError(messages, lang, serveErr)
+	return errortext.Localize(messages, lang, serveErr)
 }
 
 func localizeCompactorSettings(messages *clitext.Messages, lang i18n.Language, settings *compaction.SettingsError) error {
@@ -120,7 +137,7 @@ func operatorLogger(warnings io.Writer) *slog.Logger {
 	return obs.NewLogger(warnsink.Writer(warnings), obs.ParseLevel(false, os.Getenv(obs.EnvLevel)))
 }
 
-func renderedSpecs(reg *cli.Registry, lang i18n.Language, log *slog.Logger) []contracts.Spec {
+func renderedSpecs(reg *cli.Registry, lang i18n.Language, log *slog.Logger) []command.Spec {
 	specs, err := reg.Specs(lang)
 	if err != nil {
 		log.Warn("command help texts not fully rendered", "err", err)
@@ -135,7 +152,7 @@ type hubSettings struct {
 	compaction   *compaction.Policy
 	issueTargets []issuetrigger.Target
 	devicePlan   devicelink.Plan
-	pluginWrites pluginWritesSetting
+	pluginWrites pluginwrites.Setting
 	ignored      []config.IgnoredValue
 }
 
@@ -160,12 +177,12 @@ func hubSettingsBeforeState(ctx context.Context, messages *clitext.Messages, opt
 		return hubSettings{}, err
 	}
 	warnIgnored(messages, options.Warnings, options.languageSource(), clitext.WarnConfigIgnored, cfg.Ignored)
-	settings := hubSettings{cfg: cfg, pluginWrites: resolvePluginWrites(envx.Getenv, cfg)}
-	if settings.pluginWrites.unknown != "" {
-		warnLive(messages, options.Warnings, options.languageSource(), clitext.WarnPluginWritesUnknown, map[string]any{clitext.ParamName: settings.pluginWrites.from, clitext.ParamValue: strconv.Quote(settings.pluginWrites.unknown)})
+	settings := hubSettings{cfg: cfg, pluginWrites: pluginwrites.Resolve(envx.Getenv, cfg)}
+	if settings.pluginWrites.Unknown != "" {
+		warnLive(messages, options.Warnings, options.languageSource(), clitext.WarnPluginWritesUnknown, map[string]any{clitext.ParamName: settings.pluginWrites.From, clitext.ParamValue: strconv.Quote(settings.pluginWrites.Unknown)})
 	}
 	var envIgnored []config.IgnoredValue
-	settings.contextDelta, settings.stablePrefix, envIgnored = daemonSwitches(envx.Getenv, cfg)
+	settings.contextDelta, settings.stablePrefix, envIgnored = agentlaunch.DaemonSwitches(envx.Getenv, cfg)
 	warnIgnored(messages, options.Warnings, options.languageSource(), clitext.WarnEnvIgnored, envIgnored)
 	settings.ignored = append(slices.Clone(cfg.Ignored), envIgnored...)
 	settings.compaction, err = options.compactionPolicy(ctx, messages)
@@ -199,7 +216,7 @@ func loadHubKeys(ctx context.Context, messages *clitext.Messages, cfg config.Con
 	return loaded, nil
 }
 
-func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, closers []contracts.Gateway, options Options, clock func() time.Time, tick time.Duration) error {
+func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, closers []gateway.Gateway, options Options, clock func() time.Time, tick time.Duration) error {
 	base := operatorLogger(options.Warnings)
 	defer closeGateways(ctx, closers, base)
 	tailnet := tailscale.Client{Socket: tailscale.DefaultSocket}
@@ -241,92 +258,116 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	obs.LogCleanup(execErr)
 	startRemoteMemoryHost(ctx, self, options, base)
 	partDir := filepath.Dir(options.StatePath)
-	sup := newHubSupervisor(ctx, self, options.Runtime, options.sshVersion, base, monitor, partDir, options.StatePath)
 
-	reg := newRegistry(messages)
-	sessions, err := sessionTableAfterRestart(messages, options.languageSource(), store)
+	reg := commandregistry.New(messages)
+	telemetry, stopTelemetry := startTelemetryForConfig(ctx, messages, options.operatorLanguage(), log, cfg)
+	defer stopTelemetry()
+	recalls := openMemoryRecalls(options.StatePath, log)
+	go recalls.Run(ctx)
+	defer recalls.FlushLogged(context.WithoutCancel(ctx))
+	outboxRoot, err := prepareTurnOutboxes(messages, log, options.StatePath)
+	if err != nil {
+		return err
+	}
+	keys, leases, err := serveKeyProxy(ctx, messages, log, loadedKeys, partDir)
+	if err != nil {
+		return err
+	}
+	defer CloseKeyProxy(ctx, log, keys)
+	sessions, err := sessionTableAfterRestart(tableNeeds{
+		messages:         messages,
+		language:         options.languageSource(),
+		store:            store,
+		keeper:           mcpregistry.NewKeeper(vault.DefaultDir()),
+		memories:         options.memorySource(messages),
+		recalls:          recalls,
+		compaction:       settings.compaction,
+		telemetry:        telemetry,
+		gateways:         gws,
+		quiet:            quietGateOf(store, time.Now, runAfter),
+		noticeRoutes:     store.NoticePolicy,
+		ledger:           operatorLedgerIn(partDir),
+		relay:            leases,
+		outboxRoot:       outboxRoot,
+		outboundMaxBytes: cfg.EffectiveOutboundMaxBytes(),
+		fileSenders:      outfiles.SendersOf(closers),
+	})
 	if err != nil {
 		return err
 	}
 	approvals := newApprovals(messages, options.languageSource(), options.Warnings, store, sessions, reg.Index())
-	options.health = &healthSource{}
 	options = options.withModels(messages)
-	options.ledger = usageLedgerIn(partDir, log)
-	limits := newLimitsCache()
-	paying := newUsageAccounts(messages, options.Models, store.SnapshotSessions)
-	options.usage = usage.NewReporter(usage.Needs{
+	options.ledger = usagefeed.LedgerIn(partDir, log)
+	limits := usagefeed.NewLimitsCache()
+	options.usage = usagefeed.NewReporter(usagefeed.Needs{
+		Messages:      messages,
+		Store:         store,
+		PartDir:       partDir,
 		Ledger:        options.ledger,
 		Limits:        limits,
-		Transcripts:   usageTranscriptsIn(partDir, log),
+		Models:        options.Models,
 		Prices:        options.Prices,
-		Targets:       paying.targets,
-		Homes:         paying.homes,
-		ProjectCounts: paying.projectCounts,
-		AccountLabels: paying.accountLabels,
-		DefaultVendor: defaultModelVendor(options.DefaultCmd, options.Models),
-		LinkedPerson:  store.LinkedPersonName,
+		DefaultVendor: agentlaunch.DefaultVendor(options.DefaultCmd, options.Models),
 		Log:           log,
 	})
-	stopUsageWatch := startUsageWatch(ctx, options.usage)
+	stopUsageWatch := usagefeed.Watch(ctx, options.usage)
 	defer stopUsageWatch()
 	dialer := hostDialer(messages, options.languageSource(), options.Warnings, options.Runtime, options.sshVersion)
 	stopFleet := startFleetWatches(
 		ctx,
 		newHostWatch(store, dialer, sessions.notices),
-		newQuotaWatch(options.usage.Limits, sessions.notices),
-		newSkillWatch(options.memorySource(messages), sessions.notices),
+		usage.NewQuotaWatch(options.usage.Limits, sessions.notices.Fleet),
+		newSkillWatch(sessions.memories, sessions.notices),
 	)
 	defer stopFleet()
-	sessions.compaction = settings.compaction
-	telemetry, stopTelemetry := startTelemetryForConfig(ctx, messages, options.operatorLanguage(), log, cfg)
-	defer stopTelemetry()
-	sessions.telemetry = telemetry
-	sessions.store = store
-	sessions.relief.oldest = options.usage.OldestDaySpend
-	go sessions.runDayRelief(ctx)
-	sessions.quiet = quietGateOf(store, time.Now, runAfter)
-	sessions.routes = store.NoticePolicy
-	sessions.ledger = operatorLedgerIn(partDir)
-	sessions.recalls = openMemoryRecalls(options.StatePath, log)
-	go sessions.recalls.Run(ctx)
-	defer sessions.recalls.FlushLogged(context.WithoutCancel(ctx))
-	if outboxErr := prepareTurnOutboxes(log, sessions, options.StatePath); outboxErr != nil {
-		return outboxErr
-	}
-	options.workspaces = selfToolsWorkspaces(envx.Getenv, cfg)
+	go sessions.relief.Run(ctx, options.usage.OldestDaySpend)
+	options.workspaces = agenttools.Workspaces(envx.Getenv, cfg)
 	options.gatewayKinds = kindsOf(gws)
-	options.pluginWrites = settings.pluginWrites.policy
-	keys, err := serveKeyProxy(ctx, messages, log, loadedKeys, partDir, sessions)
-	if err != nil {
-		return err
-	}
-	defer CloseKeyProxy(ctx, log, keys)
+	options.pluginWrites = settings.pluginWrites.Policy
 	options.keys = keys
-	options.fallback = accountFallbackFor(cfg, options.usage, tokenDefaultOf(store))
-	sessions.gateways = gws
-	deps, err := buildRegistry(ctx, channelAdminsOf(gws, store.Home), options, store, sup, instID, options.ContributedFamilies, reg, approvals, sessions)
-	if err != nil {
-		return messages.CausedFailure(i18n.English, err, clitext.ServeRegistry, nil)
-	}
-	specs := renderedSpecs(reg, options.Language, log)
-	drift := bindSelfToolsDrift(store)
-	retireOrphanSkillProjections(ctx, store, options.StatePath, log)
-	selfTools := measuredSelfTools(reg, cfg, envx.Getenv, drift)
-	measured := selfTools()
+	options.fallback = usagefeed.FallbackFor(cfg, options.usage, usagefeed.TokenDefaultOf(store))
+	drift := agenttools.WatchDrift(store)
+	selfTools := agenttools.Measured(reg, cfg, envx.Getenv, drift)
 	verbOf := func(path []string) authz.Verb { return verbFacts(reg.Index(), options.pluginWrites, path) }
-	sup.SetBridgeEnv(hubBridgeEnv(specs, verbOf, measured.TurnBytes(), measured.Exposure, contextDelta, stablePrefix))
-	sup.SetRemoteBridgeEnv(remoteBridgeEnvNames())
-	sup.SetLocalPrepare(selfToolsPreparer(selfToolsProvisioner(envx.Getenv, cfg, deps.folders.Refresh), log, drift, func(session, path string) {
-		warnLive(messages, options.Warnings, options.languageSource(), clitext.WarnSelfToolsHandEdited, map[string]any{clitext.ParamName: session, clitext.ParamVaultPath: path})
-	}))
-	sessions.outboundMaxBytes = cfg.EffectiveOutboundMaxBytes()
-	sessions.fileSenders = outfiles.SendersOf(closers)
+	languages := spokenLanguages{fallback: options.languageSource(), store: store}
+	shells := newShellWatch(store)
+	bridges := supervisor.Needs{
+		Bin:        self,
+		Layout:     options.Runtime,
+		SSHVersion: options.sshVersion,
+		Log:        base,
+		Metrics:    monitor.Metrics(),
+		AgentsRoot: statedir.Agents(options.StatePath),
+		StatePath:  options.StatePath,
+		BridgeEnv: sync.OnceValue(func() []string {
+			measured := selfTools()
+			return hubBridgeEnv(renderedSpecs(reg, options.Language, log), verbOf, measured.TurnBytes(), measured.Exposure, contextDelta, stablePrefix)
+		}),
+		RemoteEnv: remoteBridgeEnvNames(),
+		Failed:    newSessionFailures(store, sessions, languages, shells).report,
+	}
+	deps := newHostEngines(ctx, registryAssembly{
+		admins:    channelAdminsOf(gws, store.Home),
+		options:   options,
+		store:     store,
+		instID:    instID,
+		registry:  reg,
+		approvals: approvals,
+		sessions:  sessions,
+		line:      daemonLine{sessions: sessions, languages: languages},
+		bridges: func(folders *provision.Desk) supervisor.Needs {
+			bridges.LocalPrepare = agenttools.Preparer(agenttools.Provisioner(envx.Getenv, cfg, folders.Refresh), log, drift, func(session, path string) {
+				warnLive(messages, options.Warnings, options.languageSource(), clitext.WarnSelfToolsHandEdited, map[string]any{clitext.ParamName: session, clitext.ParamVaultPath: path})
+			})
+			return bridges
+		},
+	})
 	defer deps.announced.Wait()
-	forges, err := deps.connectors.forgeConnections(ctx)
+	forges, err := deps.connectors.families.ForgeConnections(ctx)
 	if err != nil {
 		log.Warn("forge connections unavailable", "err", err)
 	}
-	options.health.bind(healthcheck.New(options.healthNeeds(healthSources{
+	suite := healthcheck.New(options.healthNeeds(healthSources{
 		messages:   messages,
 		instanceID: instID,
 		ignored:    settings.ignored,
@@ -334,67 +375,87 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 		gateways:   gws,
 		forges:     forges,
 		selfTools:  selfTools,
-		interfaces: deps.uiRejected,
-		connectors: deps.connectors,
+		interfaces: rejectedInterfaces(deps.ui.Interfaces),
+		connectors: deps.connectors.families,
 		compaction: settings.compaction,
 		turnWaits:  sessions.turnWaits,
 		store:      store,
-	})))
-	runningHub := newHub(store, sup, gws, partDir, reg, monitor.Metrics(), approvals, sessions, options.pluginWrites, withWarnings(options.Warnings), withForges(deps.connectors), withAccess(deps.access), withLifetime(ctx), withInfos(deps.infos), withResumeClaims(resumedWorkdirClaim(deps.lifecycle.Desk)), withModels(options.Models))
-	runningHub.deviceSpans = telemetry
-	runningHub.lang = options.Language
-	runningHub.language = options.languageSource()
-	runningHub.hosts = newHostPlacer(messages, store, newPlacement(store, dialer, func() string { return sourceVersionOf(ctx, store) }), instID, nil, options.workspaces)
-	runningHub.seedBackend = boundSeedBackend(messages, store, deps.directory, keys, runningHub.models, limits, sessions, deps.access, sessions.keeper)
-	runningHub.asked = deps.asked
-	runningHub.selfRestarts = newSelfRestarts(store)
-	deps.notices.bind(func(session string, notice contracts.Notice) {
-		runningHub.announce(session, notice)
+	}))
+	cohorts := coordination.NewCohorts()
+	runningHub := newHub(hubNeeds{
+		store:        store,
+		reg:          reg,
+		sessions:     sessions,
+		approvals:    approvals,
+		infos:        deps.infos,
+		cohorts:      cohorts,
+		forges:       deps.connectors.families,
+		warnings:     options.Warnings,
+		languages:    languages,
+		gateways:     gws,
+		writes:       options.pluginWrites,
+		connectors:   deps.connectors.commands,
+		accessAsked:  deps.access.Asked,
+		asked:        deps.asked,
+		selfRestarts: newSelfRestarts(store),
+		budget:       deps.budget,
+		voices:       deps.voices,
+		agents:       deps.agents,
+		partDir:      partDir,
+		seedBackend:  boundSeedBackend(messages, store, deps.directory, keys, options.Models, limits, sessions, deps.access, sessionMCPConfigs(store, sessions.keeper)),
+		models:       options.Models,
+		metrics:      monitor.Metrics(),
+		deviceSpans:  telemetry,
+		instanceID:   instID,
+		runtime:      options.Runtime,
+		shells:       shells,
+		mentions:     mentionReader{facts: deps.forge, store: store},
+		bridges:      deps.supervisor,
+		machines:     newHostPlacer(messages, store, hostview.NewPlacement(store, dialer, func() string { return hostview.SourceVersion(ctx, store) }), instID, nil, options.workspaces),
+		claim:        deps.lifecycle.Desk.Reserve,
+		stopped:      ctx.Done(),
 	})
-	sessions.onRegister = deps.notices.deliverHeld
-	runningHub.connectors = deps.connectors
+	schedules := newHostScheduler(store, runningHub, sessions.Seed, clock, tick, log)
+	coordinator := newCoordinator(runningHub, cohorts, deps, store, sessions)
+	err = mountCommandTree(ctx, deps, runningHub.serving(coordinator, schedules, suite))
+	if err != nil {
+		return messages.CausedFailure(i18n.English, err, clitext.ServeRegistry, nil)
+	}
+	skillview.RetireOrphans(ctx, store, options.StatePath, log)
 	resolveGateways := options.gatewayResolver(gws)
 	withdrawCtx, cancelWithdraw := context.WithTimeout(ctx, connectors.WithdrawWait)
-	deps.connectors.withdrawLeft(withdrawCtx, resolveGateways, unreadableLedgerNotice(deps.notices, func() []string { return sessionNames(store) }), undrawnLedgerNotice(deps.notices, func() []string { return sessionNames(store) }))
+	deps.connectors.families.WithdrawLeft(withdrawCtx, currentGateways(resolveGateways))
 	sessions.withdrawLeftPosts(withdrawCtx, resolveGateways())
 	cancelWithdraw()
-	deps.notices.bindOperator(runningHub.operatorChannel())
 	syncStopped := make(chan struct{})
 	go func() {
 		defer close(syncStopped)
 		var running sync.WaitGroup
-		running.Go(func() { deps.connectors.runSyncs(ctx, log) })
+		running.Go(func() { deps.connectors.families.RunSyncs(ctx, log) })
 		running.Go(func() {
-			deps.connectors.runNotifies(ctx, log, deps.notices, func() []string { return sessionNames(store) }, resolveGateways)
+			deps.connectors.families.RunNotifies(ctx, log, currentGateways(resolveGateways))
 		})
 		running.Wait()
 	}()
-	runningHub.instanceID = instID
-	runningHub.runtime = options.Runtime
-	runningHub.budget = deps.budget
-	runningHub.voices = deps.voices
-	wireCoordination(runningHub, deps, store, sessions)
 
 	var background sync.WaitGroup
 	defer background.Wait()
 	defer stopHub(nil)
 	issues, err := openIssueIntake(ctx, stopHub, &background, webhook, issuetrigger.Needs{
 		Store:    store,
-		Open:     issueTriggerOpener(deps.connectors),
+		Open:     issueTriggerOpener(deps.connectors.families),
 		Sessions: runningHub,
 		Seed:     sessions.Seed,
 		Messages: messages,
 		Language: options.languageSource(),
 		Now:      clock,
-		Announce: sessions.notices.fleet,
+		Announce: sessions.notices.Fleet,
 		Log:      log,
 		Targets:  settings.issueTargets,
 	})
 	if err != nil {
 		return err
 	}
-	schedules := newHostScheduler(store, runningHub, sessions.Seed, clock, tick, log)
-	deps.schedSlot.sched = schedules
 	sockets, err := serveHubSockets(ctx, options.Runtime, instID, runningHub)
 	if err != nil {
 		return err
@@ -405,11 +466,11 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	go func() {
 		defer close(liveStopped)
 		<-ctx.Done()
-		runningHub.stopLive()
+		runningHub.presence.StopLive()
 	}()
 	background.Go(func() { schedules.Run(ctx) })
 	background.Go(func() { issues.Run(ctx, tick) })
-	background.Go(func() { skillRepoService(store).Keep(ctx, log, skillReviewRights(store)) })
+	background.Go(func() { skillview.Repos(store).Keep(ctx, log, skillview.ReviewRights(store)) })
 	checks := newCILoop(sessions.messages, options.languageSource(), store, sessions.notices, sessions.Seed, func(session string, notice contracts.Notice) bool { return sessions.Notify(ctx, session, notice) })
 	forgeWatcher := sessionforge.NewWatcher(deps.forge, checks)
 	forgeWatchStopped := make(chan struct{})
@@ -417,13 +478,11 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 		defer close(forgeWatchStopped)
 		forgeWatcher.Run(WithLocalOperator(ctx))
 	}()
-	runningHub.startReconcile(ctx)
+	runningHub.presence.Reconcile(ctx)
 	resumesStopped := make(chan struct{})
 	go func() {
 		defer close(resumesStopped)
-		resumeAfterSelfRestart(ctx, store, sessions.attemptSeeder(), func(session string) string {
-			return messages.For(runningHub.sessionLanguageSource(session)()).Text(clitext.DaemonRestartResumed, nil)
-		}, sessions.PostponeResume, log)
+		newSelfRestartResumption(runningHub, store, log).Run(ctx)
 	}()
 	monitor.SetSessions(len(store.SnapshotSessions()))
 	bindSessionControl(gws, runningHub)
@@ -433,30 +492,16 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	startHubProbes(ctx, messages, gws, options, store, monitor, instID)
 
 	log.Info("hub up; supervising sessions", "gateways", strings.Join(kindsOf(gws), ","))
-	stopErr := awaitHubStop(ctx, runningHub, sup, liveStopped, allReleased(sockets, devicesReleased), log)
+	stopErr := awaitHubStop(ctx, runningHub, deps.supervisor, liveStopped, allReleased(sockets, devicesReleased), log)
 	movesStopped := deps.moves.Stopped()
-	for _, unfinished := range awaitStopsWithin(runningHub.teardownGrace, namedStop{name: "session PR watcher", done: forgeWatchStopped}, namedStop{name: "resume after self-restart", done: resumesStopped}, namedStop{name: "session moves", done: movesStopped}, namedStop{name: "turn-end pushes", done: runningHub.turnPushes.Stop()}) {
+	for _, unfinished := range awaitStopsWithin(runningHub.teardownGrace, namedStop{name: "session PR watcher", done: forgeWatchStopped}, namedStop{name: "resume after self-restart", done: resumesStopped}, namedStop{name: "session moves", done: movesStopped}, namedStop{name: "turn-end pushes", done: runningHub.records.turnPushes.Stop()}) {
 		log.Warn("hub task still running at shutdown, shutdown goes on", "task", unfinished)
 	}
-	for _, err := range awaitSyncStop(syncStopped, syncStopWait, deps.connectors) {
+	for _, err := range deps.connectors.families.AwaitSyncs(syncStopped, hosted.SyncStopWait) {
 		log.Error("connector sync still running at shutdown, shutdown goes on", "err", err)
 	}
 	<-announceStopped
 	return errors.Join(stopErr, webhookFailure(ctx))
-}
-
-func unreadableLedgerNotice(notices *noticeSlot, sessions func() []string) func(family string) {
-	return func(family string) {
-		notices.hold(contracts.Notice{Code: contracts.CodeOperatorLedgerUnreadable, Args: []contracts.Arg{contracts.Text(noticeParamFamily, family)}})
-		notices.deliverHeldTo(sessions())
-	}
-}
-
-func undrawnLedgerNotice(notices *noticeSlot, sessions func() []string) func(family string) {
-	return func(family string) {
-		notices.hold(contracts.Notice{Code: contracts.CodeOperatorPostUndrawn, Args: []contracts.Arg{contracts.Text(noticeParamFamily, family)}})
-		notices.deliverHeldTo(sessions())
-	}
 }
 
 func sessionNames(store *state.State) []string {
@@ -495,19 +540,17 @@ func openConnectionJournal(messages *clitext.Messages, partDir string) (*connlog
 	return journal, nil
 }
 
-func serveKeyProxy(ctx context.Context, messages *clitext.Messages, log *slog.Logger, loadedKeys keyproxy.Loaded, partDir string, sessions *sessionTable) (*keyproxy.Proxy, error) {
-	var disabled *keyproxy.Proxy
+func serveKeyProxy(ctx context.Context, messages *clitext.Messages, log *slog.Logger, loadedKeys keyproxy.Loaded, partDir string) (*keyproxy.Proxy, *relay.Hub, error) {
 	if !loadedKeys.Enabled() {
-		return disabled, nil
+		return nil, relay.New(nil, nil), nil
 	}
 	journal, err := openConnectionJournal(messages, partDir)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	keys, err := loadedKeys.Serve(ctx, log, relay.NewRecorder(journal, log))
 	if err != nil {
-		return nil, messages.CausedFailure(i18n.English, err, clitext.ServeKeyProxy, nil)
+		return nil, nil, messages.CausedFailure(i18n.English, err, clitext.ServeKeyProxy, nil)
 	}
-	sessions.relay.Attach(keys, journal)
-	return keys, nil
+	return keys, relay.New(keys, journal), nil
 }

@@ -3,12 +3,11 @@ package host
 import (
 	"context"
 	"errors"
-	"io"
 	"strings"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/devices/devicescmd"
@@ -22,7 +21,7 @@ func managerChatHub(t *testing.T, st *state.State) *hub {
 	living := livingOver(t, Options{DefaultCmd: "banyan"}, t.TempDir(), st, nil, agent.NewStore(t.TempDir()))
 	reg := lifecycleRegistry(t, living)
 	mountSessionSettingsForTest(t, reg, st, living)
-	return testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
+	return testHub(t, hubNeeds{store: st, reg: reg})
 }
 
 func unroledGateway(t *testing.T, st *state.State) {
@@ -125,7 +124,7 @@ func TestRoleRefusalsOfAChatIdentityWithoutRoleNameNoRole(t *testing.T) {
 		t.Run(strings.Join(tc.args, " "), func(t *testing.T) {
 			st := authzState(t, []state.Session{{Name: "revue", Person: "sam"}}, nil)
 			unroledGateway(t, st)
-			h := chatHubOver(t, st, productionRegistry(t))
+			h := authzHubOver(t, st, productionRegistry(t))
 			_, err := h.Dispatch(contracts.WithPrincipal(context.Background(), linkedChatIdentity), tc.args)
 			if !errors.Is(err, contracts.ErrAccessRefused) {
 				t.Fatalf("the refusal gave %v, want ErrAccessRefused", err)
@@ -141,10 +140,10 @@ func TestRoleRefusalsOfAChatIdentityWithoutRoleNameNoRole(t *testing.T) {
 
 func TestDeviceRefusalKeepsTheFullTextOutsideChats(t *testing.T) {
 	st := authzState(t, nil, nil)
-	h := withDeviceFamily(t, chatHub(t, st))
+	h := withDeviceFamily(t, authzHub(t, st))
 	args := []string{devicescmd.FamilyName, "list"}
 	ctx := authz.WithPrincipal(contracts.WithPrincipal(context.Background(), linkedChatIdentity), authz.DevicePrincipal("laptop"))
-	_, full := h.authorize(ctx, args)
+	_, full := h.door.authorize(ctx, args)
 	if full == nil {
 		t.Fatal("setup: the device was admitted to device list")
 	}
@@ -159,19 +158,17 @@ func TestDeviceRefusalKeepsTheFullTextOutsideChats(t *testing.T) {
 
 func TestRoleRefusalsKeepTheirErrorOutsideChats(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue", Person: "sam"}}, nil)
-	h := chatHub(t, st, []string{"session", "pick"})
+	h := authzHub(t, st, []string{"session", "pick"})
 	args := []string{"session", "pick", "--name=revue", "--value=oui"}
 	chat := contracts.WithPrincipal(context.Background(), linkedChatIdentity)
-	for _, group := range [][]error{needsRoleRefusals(), ownerOrLocalRefusals()} {
-		for _, sentinel := range group {
-			for _, ctx := range []context.Context{
-				authz.WithPrincipal(chat, authz.DevicePrincipal("laptop")),
-				WithLocalOperator(chat),
-			} {
-				got := h.refusedDispatch(ctx, args, sentinel)
-				if !errors.Is(got, sentinel) || errors.Is(got, contracts.ErrAccessRefused) {
-					t.Fatalf("a refusal outside chats gave %v, want its own error %v", got, sentinel)
-				}
+	for _, sentinel := range roleRefusals().Sentinels() {
+		for _, ctx := range []context.Context{
+			authz.WithPrincipal(chat, authz.DevicePrincipal("laptop")),
+			WithLocalOperator(chat),
+		} {
+			got := h.door.refusedDispatch(ctx, args, sentinel)
+			if !errors.Is(got, sentinel) || errors.Is(got, contracts.ErrAccessRefused) {
+				t.Fatalf("a refusal outside chats gave %v, want its own error %v", got, sentinel)
 			}
 		}
 	}
@@ -182,14 +179,14 @@ func TestAnswerRefusalsReachTheChatWithoutRoleNames(t *testing.T) {
 		sentinel error
 		want     string
 	}{
-		{errScopedAnswerRole, accessNeedsRoleEN},
-		{errHumanAnswerRole, accessGenericEN},
+		{admission.ErrScopedAnswerRole, accessNeedsRoleEN},
+		{admission.ErrHumanAnswerRole, accessGenericEN},
 	}
 	for _, tc := range cases {
 		st := authzState(t, []state.Session{{Name: "revue", Person: "sam"}}, nil)
 		linkedGateway(t, st, "viewer")
-		h := chatHub(t, st, []string{"session", "pick"})
-		err := h.refusedDispatch(contracts.WithPrincipal(context.Background(), linkedChatIdentity), []string{"session", "pick", "--name=revue", "--value=oui"}, tc.sentinel)
+		h := authzHub(t, st, []string{"session", "pick"})
+		err := h.door.refusedDispatch(contracts.WithPrincipal(context.Background(), linkedChatIdentity), []string{"session", "pick", "--name=revue", "--value=oui"}, tc.sentinel)
 		if !errors.Is(err, contracts.ErrAccessRefused) {
 			t.Fatalf("%v gave %v, want ErrAccessRefused", tc.sentinel, err)
 		}

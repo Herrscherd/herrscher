@@ -8,11 +8,13 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/connector"
+	"github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/forgeport"
-	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/localized"
+	"github.com/Herrscherd/herrscher/core/operatorterminal"
 )
 
 const forgeEventBuffer = 2
@@ -27,7 +29,7 @@ type forgeLink interface {
 type forgeAccount struct {
 	connected bool
 	login     string
-	source    contracts.TokenSource
+	source    forge.TokenSource
 	forgeErr  error
 }
 
@@ -54,12 +56,12 @@ func (link liveForge) status(ctx context.Context) (forgeAccount, error) {
 	return status, nil
 }
 
-func (link liveForge) forgeLogin(ctx context.Context, creds contracts.ForgeCredentials) (string, error) {
-	forge, err := forgeport.Open(ctx, forgeport.Family(), link.host, creds)
+func (link liveForge) forgeLogin(ctx context.Context, creds forge.Credentials) (string, error) {
+	codeForge, err := forgeport.Open(ctx, forgeport.Family(), link.host, creds)
 	if err != nil {
 		return "", err
 	}
-	connection, err := forge.Connection(ctx)
+	connection, err := codeForge.Connection(ctx)
 	if err != nil {
 		return "", err
 	}
@@ -67,7 +69,7 @@ func (link liveForge) forgeLogin(ctx context.Context, creds contracts.ForgeCrede
 }
 
 func (link liveForge) connect(ctx context.Context, text func(key string, params map[string]any) string, show func(link, note string)) error {
-	run := contracts.SignInRun{Link: show, Text: text}
+	run := connector.SignInRun{Link: show, Text: text}
 	return link.connections.Connect(ctx, link.host, nil, run)
 }
 
@@ -266,11 +268,11 @@ func (model *setupModel) forgeLoginText() string {
 }
 
 func (model *setupModel) forgeFailure(err error) sectionState {
-	var limited *contracts.ForgeRateLimitedError
+	var limited *forge.RateLimitedError
 	switch {
-	case errors.Is(err, contracts.ErrForgeNotConnected):
+	case errors.Is(err, forge.ErrNotConnected):
 		return sectionState{tone: toneWarn, text: model.text(clitext.AccountStateDisconnected, nil)}
-	case errors.Is(err, contracts.ErrForgeUnauthorized):
+	case errors.Is(err, forge.ErrUnauthorized):
 		return sectionState{tone: toneBad, text: model.text(clitext.SetupForgeRefused, model.forgeName())}
 	case errors.As(err, &limited):
 		return sectionState{tone: toneWarn, text: model.text(clitext.SetupForgeLimited, model.forgeName())}
@@ -287,7 +289,7 @@ func (model *setupModel) connectionRows() []setupRow {
 }
 
 func liveForgeLink(messages *clitext.Messages) forgeLink {
-	connections, err := connectors.ForgeSignInOf(host.TerminalSignIns(messages), forgeport.Family())
+	connections, err := connectors.ForgeSignInOf(operatorterminal.SignIns(messages), forgeport.Family())
 	if err != nil {
 		return nil
 	}

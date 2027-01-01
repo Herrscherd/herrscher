@@ -6,8 +6,8 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -25,14 +25,14 @@ func (e *unclosedError) Error() string { return e.cause.Error() }
 
 func (e *unclosedError) Unwrap() error { return e.cause }
 
-func (c commands) end(name naming) contracts.LeafNode {
+func (c commands) end(name naming) command.LeafNode {
 	return c.onPull(name(verbEnd), contracts.EffectAdmin, func(ctx context.Context, asked request) (contracts.Result, error) {
 		ended, err := c.Desk.End(ctx, asked.session, c.closeSession)
 		if err != nil {
 			return contracts.Result{}, err
 		}
 		return cli.Data(c.endedText(asked, ended))
-	}).Role(contracts.RoleOperator).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAll).Access(authz.SessionResource).Unnamed(true)
+	}).Role(contracts.RoleOperator).Sessions(command.SessionAsks).Stewards(command.SessionAll).Access(authz.SessionResource).Unnamed(true)
 }
 
 func (c commands) closeSession(ctx context.Context, session string) error {
@@ -89,8 +89,7 @@ func localText(messages *clitext.Messages, language i18n.Language, ended session
 	return say(messages, language, clitext.SessionEndLocalKept, branch)
 }
 
-// RetiredText tells what became of the branches of a session that closed after its pull request merged.
-func RetiredText(messages *clitext.Messages, language i18n.Language, ended sessionforge.Ended) (string, error) {
+func retiredText(messages *clitext.Messages, language i18n.Language, ended sessionforge.Ended) (string, error) {
 	remote, err := remoteText(messages, language, ended)
 	if err != nil {
 		return "", err
@@ -102,8 +101,7 @@ func RetiredText(messages *clitext.Messages, language i18n.Language, ended sessi
 	return remote + "\n" + local, nil
 }
 
-// RetirementRefused tells that the branches of a session that closed are kept, with the reason they could not be deleted.
-func RetirementRefused(messages *clitext.Messages, language i18n.Language, session string, cause error) (string, error) {
+func retirementRefused(messages *clitext.Messages, language i18n.Language, session string, cause error) (string, error) {
 	kept, err := say(messages, language, clitext.SessionCloseRetireRefused, clitext.Params{clitext.ParamName: session})
 	if err != nil {
 		return "", err

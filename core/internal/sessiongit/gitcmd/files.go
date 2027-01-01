@@ -5,8 +5,8 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/sessiondiff"
@@ -19,7 +19,7 @@ const (
 	mostFiles    = 1000
 )
 
-func (c commands) files(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) files(ctx context.Context, input command.Input) (contracts.Result, error) {
 	name := input.Get(paramName)
 	list, err := c.listFiles(ctx, name, input.Get(paramQuery), min(cli.Limit(input, paramLimit, defaultFiles), mostFiles))
 	if err != nil {

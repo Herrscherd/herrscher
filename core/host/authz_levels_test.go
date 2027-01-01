@@ -8,6 +8,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -54,8 +55,8 @@ func requireDecision(t *testing.T, reg *cli.Registry, argv []string, holder auth
 		ctx, roles = authz.WithPrincipal(context.Background(), authz.SessionPrincipal("alpha")), nil
 	}
 	st := authzState(t, []state.Session{{Name: "alpha"}}, roles)
-	_, err := authzHubOver(t, st, reg).authorize(ctx, argv)
-	if _, refused := errors.AsType[*accessDeniedError](err); !admitted && !refused {
+	_, err := authzHubOver(t, st, reg).door.authorize(ctx, argv)
+	if _, refused := errors.AsType[*admission.DeniedError](err); !admitted && !refused {
 		t.Fatalf("%s on %v: not an access refusal: %v", holder, argv, err)
 	}
 	if (err == nil) != admitted {

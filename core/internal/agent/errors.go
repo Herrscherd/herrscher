@@ -58,6 +58,20 @@ func (e *NotFoundError) Notice() contracts.Notice {
 	return contracts.Notice{Code: contracts.CodeAgentNotFound, Args: []contracts.Arg{contracts.Text("Name", e.Name)}}
 }
 
+// UnknownError reports work asked for an agent that nobody created.
+type UnknownError struct {
+	Name string
+}
+
+func (e *UnknownError) Error() string {
+	return fmt.Sprintf("unknown agent %q", e.Name)
+}
+
+// Notice returns the notice that renders UnknownError in the caller's language.
+func (e *UnknownError) Notice() contracts.Notice {
+	return contracts.Notice{Code: contracts.CodeUnknownAgent, Args: []contracts.Arg{contracts.Text("Name", e.Name)}}
+}
+
 // SettingsShapeError reports a settings document whose shape is not the expected one.
 type SettingsShapeError struct {
 	Path string

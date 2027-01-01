@@ -4,9 +4,8 @@ import (
 	"slices"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
-	"github.com/Herrscherd/herrscher/core/host"
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher/core/terminalcmd"
 )
 
 func TestSetPlugins(t *testing.T) {
@@ -101,12 +100,12 @@ func TestResolveStackAlwaysKeepsTheBuiltInModule(t *testing.T) {
 }
 
 func TestStackFlagsSetCoversEveryStackFlag(t *testing.T) {
-	for _, name := range append(categories(), host.WithParam) {
+	for _, name := range append(categories(), terminalcmd.WithParam) {
 		if !stackFlagsSet(inputWith(nil, name, "x")) {
 			t.Errorf("stackFlagsSet false after --%s: the wizard would overwrite it", name)
 		}
 	}
-	if stackFlagsSet(contracts.Input{}) {
+	if stackFlagsSet(command.Input{}) {
 		t.Error("stackFlagsSet true with no flags passed")
 	}
 }

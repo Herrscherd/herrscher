@@ -4,7 +4,7 @@ import (
 	"context"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
@@ -21,9 +21,9 @@ func (a *Audience) Emit(ctx context.Context, room Room, event contracts.Event) b
 	event = shownTo(room, event)
 	switch sink := room.Gateway.(type) {
 	case nil:
-	case contracts.RoutedEventSink:
+	case gateway.RoutedEventSink:
 		sink.EmitTo(conversation, event)
-	case contracts.EventSink:
+	case gateway.EventSink:
 		sink.Emit(event)
 	default:
 		postReply(ctx, room.Gateway, conversation, event)
@@ -32,18 +32,22 @@ func (a *Audience) Emit(ctx context.Context, room Room, event contracts.Event) b
 }
 
 func shownTo(room Room, event contracts.Event) contracts.Event {
-	if room.Kind() != event.Origin {
-		event.AuthorID = ""
+	human, isHuman := event.Body.(contracts.HumanEvent)
+	if !isHuman || room.Kind() == human.Origin {
+		return event
 	}
+	human.AuthorID = ""
+	event.Body = human
 	return event
 }
 
-func postReply(ctx context.Context, gateway contracts.Gateway, conversation contracts.Conversation, event contracts.Event) {
-	if !isFinalReply(event) {
+func postReply(ctx context.Context, chatGateway gateway.Gateway, conversation contracts.Conversation, event contracts.Event) {
+	reply, isReply := finalReply(event)
+	if !isReply {
 		return
 	}
-	for _, part := range chunk(event.Text, postLimit) {
-		_, postErr := gateway.Post(ctx, conversation, part)
+	for _, part := range chunk(reply.Text, postLimit) {
+		_, postErr := chatGateway.Post(ctx, conversation, part)
 		obs.LogCleanup(postErr)
 	}
 }

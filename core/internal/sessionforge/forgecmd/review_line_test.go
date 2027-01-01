@@ -6,14 +6,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	contractsforge "github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/forgeport"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
+	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
 )
 
 type reviewVerb struct {
@@ -34,7 +33,7 @@ func commentLineArgs(extra ...string) []string {
 	return append(args, extra...)
 }
 
-func reviewRegistry(t *testing.T, client contracts.Forge, gate *recordingGate, opened *int) *cli.Registry {
+func reviewRegistry(t *testing.T, client contractsforge.Forge, gate *recordingGate, opened *int) *cli.Registry {
 	t.Helper()
 	return newPRRegistryWithGate(t, verdictSession(t, verdictRecordedHead), gate, countingOpener(client, opened))
 }
@@ -86,7 +85,7 @@ func TestCommentLineDefaultsToTheRightSideAndTakesTheLeftOnRequest(t *testing.T)
 	if _, err := runPR(t, reg, commentLineArgs("--side", "left")...); err != nil {
 		t.Fatal(err)
 	}
-	if len(fake.commented) != 2 || fake.commented[0].Side() != contracts.DiffSideRight || fake.commented[1].Side() != contracts.DiffSideLeft {
+	if len(fake.commented) != 2 || fake.commented[0].Side() != contractsforge.DiffSideRight || fake.commented[1].Side() != contractsforge.DiffSideLeft {
 		t.Fatalf("sides = %+v, want right then left", fake.commented)
 	}
 }
@@ -124,7 +123,7 @@ func requireRedirectRefused(t *testing.T, verb reviewVerb, setup func(t *testing
 
 func TestReviewVerbsSayTheHeadMovedInsteadOfRetrying(t *testing.T) {
 	fake := reviewFake(t)
-	fake.writeErr = fmt.Errorf("%w: moved on the forge", contracts.ErrHeadMoved)
+	fake.writeErr = fmt.Errorf("%w: moved on the forge", contractsforge.ErrHeadMoved)
 	opened := 0
 	reg := reviewRegistry(t, fake, &recordingGate{}, &opened)
 	_, err := runPR(t, reg, commentLineArgs()...)

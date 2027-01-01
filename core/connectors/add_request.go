@@ -6,8 +6,8 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
@@ -46,7 +46,7 @@ type AddSetting struct {
 // AddRequest is a form the connector accepts: Settings follow the order the connector declares them in, and Default asks for the connection to become the owner's default.
 type AddRequest struct {
 	Name     contracts.ConnectorName
-	Kind     contracts.ConnectorKind
+	Kind     connector.Kind
 	Folders  []string
 	Access   Access
 	Settings []AddSetting
@@ -77,18 +77,18 @@ func (e *UnknownKindError) Error() string {
 }
 
 // PlainSettings returns every setting of the kinds of connector that is not a secret, each key once.
-func PlainSettings(connector *contracts.Connector) []contracts.ConnectorSetting {
-	return settingsWhere(connector, func(setting contracts.ConnectorSetting) bool { return !setting.Secret })
+func PlainSettings(conn *connector.Connector) []connector.Setting {
+	return settingsWhere(conn, func(setting connector.Setting) bool { return !setting.Secret })
 }
 
 // SecretSettings returns every secret setting of the kinds of connector, each key once.
-func SecretSettings(connector *contracts.Connector) []contracts.ConnectorSetting {
-	return settingsWhere(connector, func(setting contracts.ConnectorSetting) bool { return setting.Secret })
+func SecretSettings(conn *connector.Connector) []connector.Setting {
+	return settingsWhere(conn, func(setting connector.Setting) bool { return setting.Secret })
 }
 
-func settingsWhere(connector *contracts.Connector, wanted func(contracts.ConnectorSetting) bool) []contracts.ConnectorSetting {
-	var settings []contracts.ConnectorSetting
-	kinds := connector.Kinds()
+func settingsWhere(conn *connector.Connector, wanted func(connector.Setting) bool) []connector.Setting {
+	var settings []connector.Setting
+	kinds := conn.Kinds()
 	for index := range kinds {
 		for _, setting := range kinds[index].Settings {
 			if wanted(setting) && !declares(settings, setting.Key) {
@@ -99,12 +99,12 @@ func settingsWhere(connector *contracts.Connector, wanted func(contracts.Connect
 	return settings
 }
 
-func declares(settings []contracts.ConnectorSetting, key string) bool {
-	return slices.ContainsFunc(settings, func(setting contracts.ConnectorSetting) bool { return setting.Key == key })
+func declares(settings []connector.Setting, key string) bool {
+	return slices.ContainsFunc(settings, func(setting connector.Setting) bool { return setting.Key == key })
 }
 
-func kindNames(connector *contracts.Connector) []string {
-	kinds := connector.Kinds()
+func kindNames(conn *connector.Connector) []string {
+	kinds := conn.Kinds()
 	names := make([]string, 0, len(kinds))
 	for index := range kinds {
 		names = append(names, kinds[index].Name)
@@ -143,21 +143,21 @@ func (s Service) ParseAdd(form AddForm) (AddRequest, error) {
 	return request, request.requireSettings()
 }
 
-func (s Service) requestedKind(raw string) (contracts.ConnectorKind, error) {
+func (s Service) requestedKind(raw string) (connector.Kind, error) {
 	named := strings.TrimSpace(raw)
 	if named == "" {
-		return contracts.ConnectorKind{}, ErrAddKind
+		return connector.Kind{}, ErrAddKind
 	}
 	kind, known := s.Kind(named)
 	if !known {
-		return contracts.ConnectorKind{}, &UnknownKindError{Family: s.connector.Family(), Value: named, Known: kindNames(s.connector)}
+		return connector.Kind{}, &UnknownKindError{Family: s.connector.Family(), Value: named, Known: kindNames(s.connector)}
 	}
 	return kind, nil
 }
 
-func requestedSettings(connector *contracts.Connector, given map[string]string) ([]AddSetting, error) {
+func requestedSettings(conn *connector.Connector, given map[string]string) ([]AddSetting, error) {
 	var settings []AddSetting
-	for _, declared := range PlainSettings(connector) {
+	for _, declared := range PlainSettings(conn) {
 		value := strings.TrimSpace(given[declared.Key])
 		if value == "" {
 			continue
@@ -202,5 +202,5 @@ func (r AddRequest) instance() Instance {
 }
 
 func (r AddRequest) interactive() bool {
-	return r.Kind.Linked || r.Kind.SignIn == contracts.SignInOAuth
+	return r.Kind.Linked || r.Kind.SignIn == connector.SignInOAuth
 }

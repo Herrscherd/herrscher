@@ -28,7 +28,6 @@ const (
 	ApprovalRefusalUnclassified = "cli.approval.refusal.unclassified"
 	ApprovalRefusalUnknown      = "cli.approval.refusal.unknown"
 	ApprovalRequestNotWaiting   = "cli.approval.request_not_waiting"
-	ApprovalRequestUnreadable   = "cli.approval.request_unreadable"
 	ApprovalRuleNotSaved        = "cli.approval.rule_not_saved"
 	ApprovalSecretNotRuled      = "cli.approval.secret_not_ruled"
 	ApprovalSessionFull         = "cli.approval.session_full"
@@ -66,7 +65,6 @@ func approvalKeys() map[Key][]string {
 		ApprovalRefusalUnclassified: nil,
 		ApprovalRefusalUnknown:      nil,
 		ApprovalRequestNotWaiting:   {ParamRequest},
-		ApprovalRequestUnreadable:   nil,
 		ApprovalRuleNotSaved:        {ParamRequest, ParamRule},
 		ApprovalSecretNotRuled:      {ParamRequest},
 		ApprovalSessionFull:         {ParamLimit, ParamRequest, ParamSession},

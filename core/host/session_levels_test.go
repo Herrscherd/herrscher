@@ -7,8 +7,6 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
 )
@@ -28,10 +26,10 @@ func levelRecordingDep(kind string, got *[]contracts.Event) Deps {
 	return Deps{Gateway: levelRecordingGateway{kind: kind, got: got}}
 }
 
-func levelEventTypes(events []contracts.Event) []string {
-	var types []string
+func levelEventTypes(events []contracts.Event) []contracts.EventType {
+	var types []contracts.EventType
 	for i := range events {
-		types = append(types, events[i].T)
+		types = append(types, events[i].Body.Type())
 	}
 	return types
 }
@@ -42,10 +40,10 @@ func TestAgreementsLevelStillAnnouncesApprovals(t *testing.T) {
 
 	prompterOf(d).AskApproval(context.Background(), approvalview.Asked{ID: "ap-level", Request: approval.Request{Tool: approval.VerbTool, Subject: "session send alpha", Shown: "session send alpha"}, Deadline: time.Now().Add(time.Minute)})
 
-	if !slices.Contains(levelEventTypes(quiet), eventwire.EventApproval) {
+	if !slices.Contains(levelEventTypes(quiet), contracts.EventApproval) {
 		t.Fatalf("agreements gateway received %v, want the approval announced to it", levelEventTypes(quiet))
 	}
-	if !slices.Contains(levelEventTypes(loud), eventwire.EventApproval) {
+	if !slices.Contains(levelEventTypes(loud), contracts.EventApproval) {
 		t.Fatalf("all-level gateway received %v, want the approval announced to it", levelEventTypes(loud))
 	}
 }

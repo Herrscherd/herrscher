@@ -55,7 +55,7 @@ func TestTheTurnEndOfAReviewerWithoutVerdictFailsItsReview(t *testing.T) {
 	st := runningReviewState(t)
 	h := hubWarningInto(t, st, t.TempDir(), &warntest.Buffer{})
 	reviewer, _ := st.FindSession(reviewerSession)
-	h.markTurnFinishedOf(reviewer, "turn-1", "")
+	h.records.liveSink(reviewer).Marks.Finished("turn-1", "")
 	requireReviewState(t, st, forge.AgentReviewFailed)
 }
 
@@ -63,7 +63,7 @@ func TestAnInterruptedReviewerTurnFailsItsReview(t *testing.T) {
 	st := runningReviewState(t)
 	h := hubWarningInto(t, st, t.TempDir(), &warntest.Buffer{})
 	reviewer, _ := st.FindSession(reviewerSession)
-	finishTurn(t, h.liveSink(reviewer), "", contracts.TurnInterrupted)
+	finishTurn(t, h.records.liveSink(reviewer), "", contracts.TurnInterrupted)
 	requireReviewState(t, st, forge.AgentReviewFailed)
 }
 

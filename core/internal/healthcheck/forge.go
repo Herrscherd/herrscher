@@ -5,7 +5,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/forge"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/forgeport"
 	"github.com/Herrscherd/herrscher/core/health"
 )
@@ -16,14 +17,14 @@ type watchedForge struct {
 	watch *forgeWatch
 }
 
-type forgeOpener func(ctx context.Context, host contracts.ForgeHost) (contracts.Forge, error)
+type forgeOpener func(ctx context.Context, host contracts.ForgeHost) (forge.Forge, error)
 
-type repoProbe func(ctx context.Context, forge contracts.Forge, host contracts.ForgeHost, origin string) (string, *contracts.RepoPermission, error)
+type repoProbe func(ctx context.Context, codeForge forge.Forge, host contracts.ForgeHost, origin string) (string, *forge.RepoPermission, error)
 
 func watchedForges(forges []Forge, now func() time.Time) []watchedForge {
 	watched := make([]watchedForge, 0, len(forges))
-	for _, forge := range forges {
-		watched = append(watched, watchedForge{Forge: forge, watch: newForgeWatch(now)})
+	for _, codeForge := range forges {
+		watched = append(watched, watchedForge{Forge: codeForge, watch: newForgeWatch(now)})
 	}
 	return watched
 }
@@ -33,17 +34,17 @@ func forgeProbes(forges []watchedForge, request Request) []health.Probe {
 		return nil
 	}
 	probes := make([]health.Probe, 0, len(forges))
-	for _, forge := range forges {
+	for _, codeForge := range forges {
 		probes = append(probes, health.Probe{
-			Check: health.Check{Group: health.GroupForge, Name: forge.Name},
-			Run:   forge.run(request),
+			Check: health.Check{Group: health.GroupForge, Name: codeForge.Name},
+			Run:   codeForge.run(request),
 		})
 	}
 	return probes
 }
 
 func (f watchedForge) run(request Request) probeRun {
-	open := func(ctx context.Context, host contracts.ForgeHost) (contracts.Forge, error) {
+	open := func(ctx context.Context, host contracts.ForgeHost) (forge.Forge, error) {
 		return forgeport.Open(ctx, forgeport.Family(), host, f.Credentials)
 	}
 	if !request.Watching {
@@ -53,7 +54,7 @@ func (f watchedForge) run(request Request) probeRun {
 }
 
 func forgeBuilt(kind string) bool {
-	forges := contracts.Default.Forges()
+	forges := plugin.Default.Forges()
 	for index := range forges {
 		if forges[index].Manifest.Kind == kind && forges[index].Forge != nil {
 			return true
@@ -64,16 +65,16 @@ func forgeBuilt(kind string) bool {
 
 func forgeRun(open forgeOpener, host contracts.ForgeHost, origin string, probeRepo repoProbe) probeRun {
 	return func(ctx context.Context, _ bool) (contracts.ProbeReport, health.Measured) {
-		forge, err := open(ctx, host)
+		codeForge, err := open(ctx, host)
 		if err != nil {
 			return health.Unreachable(err), health.Measured{}
 		}
-		connection, err := forge.Connection(ctx)
+		connection, err := codeForge.Connection(ctx)
 		if err != nil {
 			return health.ForgeFailure(err)
 		}
 		facts := &health.Forge{Source: connection.Source, Login: connection.Login, Quota: health.QuotaOf(connection.RateLimit)}
-		repo, permission, repoErr := probeRepo(ctx, forge, host, origin)
+		repo, permission, repoErr := probeRepo(ctx, codeForge, host, origin)
 		facts.Repo, facts.Permission = repo, permission
 		report := health.ForgeReport(connection)
 		if repoErr != nil {
@@ -84,20 +85,20 @@ func forgeRun(open forgeOpener, host contracts.ForgeHost, origin string, probeRe
 	}
 }
 
-func checkoutAccess(ctx context.Context, forge contracts.Forge, host contracts.ForgeHost, origin string) (string, *contracts.RepoPermission, error) {
+func checkoutAccess(ctx context.Context, codeForge forge.Forge, host contracts.ForgeHost, origin string) (string, *forge.RepoPermission, error) {
 	ref, hosted := repoHostedBy(host, origin)
 	if !hosted {
 		return "", nil, nil
 	}
 	name := ref.Namespace() + "/" + ref.Name()
-	permission, err := forge.RepoAccess(ctx, ref)
+	permission, err := codeForge.RepoAccess(ctx, ref)
 	if err != nil {
 		return name, nil, err
 	}
 	return name, &permission, nil
 }
 
-func repoHostedBy(host contracts.ForgeHost, origin string) (contracts.ForgeRepoRef, bool) {
-	ref, err := contracts.ParseRepoRef(origin)
+func repoHostedBy(host contracts.ForgeHost, origin string) (forge.RepoRef, bool) {
+	ref, err := forge.ParseRepoRef(origin)
 	return ref, err == nil && ref.Host() == host
 }

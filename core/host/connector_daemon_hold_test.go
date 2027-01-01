@@ -1,20 +1,20 @@
 package host
 
 import (
-	"context"
 	"errors"
 	"path/filepath"
 	"testing"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorcmd"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
-	"github.com/Herrscherd/herrscher/core/internal/operatorpost"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/operatorterminal"
 )
 
 func TestADaemonSignInHoldsItsNameSoATerminalAddOfItIsRefused(t *testing.T) {
@@ -28,21 +28,13 @@ func TestADaemonSignInHoldsItsNameSoATerminalAddOfItIsRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 	fake := connectorstest.New(t, "alpha")
-	notices := &noticeSlot{}
-	notices.bindOperator(operatorChannel{
-		reaches: func(string) bool { return true },
-		post: func(context.Context, string, contracts.Notice, *operatorpost.Ledger) (func(context.Context) bool, bool, error) {
-			return func(context.Context) bool { return true }, true, nil
-		},
-		tell: func(context.Context, string, contracts.Notice) {},
-	})
-	family := openConnectorFamily(t, testLanguage(), store, partDir, notices, fake.Connector())
+	family := openConnectorFamily(t, testLanguage(), store, partDir, operatorReaching("session"), fake.Connector())
 	held, release := fake.Hold()
 	t.Cleanup(release)
 	instance := connectors.Instance{Name: "box", Kind: connectorstest.KindLinked}
 	daemon := make(chan error, 1)
 	ctx := authz.WithPrincipal(t.Context(), authz.SessionPrincipal("session"))
-	form := contracts.Input{Args: map[string]string{paramName: "box", connectorcmd.ParamKind: connectorstest.KindLinked}}
+	form := command.Input{Args: map[string]string{paramName: "box", connectorcmd.ParamKind: connectorstest.KindLinked}}
 	go func() {
 		_, addErr := family.run(ctx, verbAdd, form)
 		daemon <- addErr
@@ -59,8 +51,8 @@ func TestADaemonSignInHoldsItsNameSoATerminalAddOfItIsRefused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	service := ConnectorTerminalService(statePath, fake.Connector())
-	err = ConnectorTerminal(clitext.NewMessages(), statePath, fake.Connector()).Add(t.Context(), name, func(commit connectors.Commit) error {
+	service := operatorterminal.ConnectorService(statePath, fake.Connector())
+	err = operatorterminal.Connector(clitext.NewMessages(), statePath, fake.Connector()).Add(t.Context(), name, func(commit connectors.Commit) error {
 		return commit(func() error { return service.Add(t.Context(), instance, nil) })
 	})
 	if !errors.Is(err, connectors.ErrSignInNameBusy) {

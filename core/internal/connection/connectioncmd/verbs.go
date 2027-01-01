@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -14,7 +15,7 @@ import (
 
 const shareWords = 2
 
-func (c commands) list(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) list(ctx context.Context, input command.Input) (contracts.Result, error) {
 	if input.Bool(paramShared) {
 		shares, err := c.Sharing.Shares(ctx, cli.FirstOperand("", input.Rest))
 		if err != nil {
@@ -32,7 +33,7 @@ func (c commands) list(ctx context.Context, input contracts.Input) (contracts.Re
 	return contracts.DataResult(listingOf(listed)), nil
 }
 
-func (c commands) log(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) log(ctx context.Context, input command.Input) (contracts.Result, error) {
 	limit, err := c.limitOf(input)
 	if err != nil {
 		return contracts.Result{}, err
@@ -58,7 +59,7 @@ func (c commands) log(ctx context.Context, input contracts.Input) (contracts.Res
 	return contracts.DataResult(callListing(groupOf(calls))), nil
 }
 
-func (c commands) limitOf(input contracts.Input) (int, error) {
+func (c commands) limitOf(input command.Input) (int, error) {
 	value := strings.TrimSpace(input.Get(paramLimit))
 	if value == "" {
 		return connection.LogDefault, nil
@@ -73,7 +74,7 @@ func (c commands) limitOf(input contracts.Input) (int, error) {
 	return limit, nil
 }
 
-func (c commands) add(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) add(ctx context.Context, input command.Input) (contracts.Result, error) {
 	subscription, withToken := input.Bool(paramSubscription), input.Bool(paramToken)
 	if subscription && withToken {
 		return contracts.Result{}, cli.Phrase(c.Messages.Line(c.Language(), clitext.HostFaultConnectionAuthConflict, nil), errAuthConflict)
@@ -110,7 +111,7 @@ func (c commands) askToken() (string, error) {
 	return token, nil
 }
 
-func (c commands) remove(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) remove(ctx context.Context, input command.Input) (contracts.Result, error) {
 	connID, err := requiredOperand(input)
 	if err != nil {
 		return contracts.Result{}, err
@@ -118,7 +119,7 @@ func (c commands) remove(ctx context.Context, input contracts.Input) (contracts.
 	return contracts.Result{}, c.Registry.Remove(ctx, connID)
 }
 
-func (c commands) revoke(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) revoke(ctx context.Context, input command.Input) (contracts.Result, error) {
 	connID, session := operand(input), strings.TrimSpace(input.Get(paramSession))
 	if connID == "" && session == "" {
 		return contracts.Result{}, errRefMissing
@@ -130,7 +131,7 @@ func (c commands) revoke(ctx context.Context, input contracts.Input) (contracts.
 	return contracts.DataResult(c.text(clitext.HostConnectionRevoked, clitext.Params{clitext.ParamCount: ended})), nil
 }
 
-func (c commands) makeDefault(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) makeDefault(ctx context.Context, input command.Input) (contracts.Result, error) {
 	connID, err := requiredOperand(input)
 	if err != nil {
 		return contracts.Result{}, err
@@ -142,7 +143,7 @@ func (c commands) makeDefault(ctx context.Context, input contracts.Input) (contr
 	return contracts.DataResult(c.text(clitext.HostConnectionDefault, clitext.Params{clitext.ParamID: connID})), nil
 }
 
-func (c commands) share(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) share(ctx context.Context, input command.Input) (contracts.Result, error) {
 	connID, person, err := shareOf(input)
 	if err != nil {
 		return contracts.Result{}, err
@@ -158,7 +159,7 @@ func (c commands) share(ctx context.Context, input contracts.Input) (contracts.R
 	return contracts.DataResult(c.text(clitext.HostConnectionShareAdded, clitext.Params{clitext.ParamID: shareID, clitext.ParamLevel: level.String()})), nil
 }
 
-func (c commands) unshare(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) unshare(ctx context.Context, input command.Input) (contracts.Result, error) {
 	connID, person, err := shareOf(input)
 	if err != nil {
 		return contracts.Result{}, err
@@ -170,15 +171,19 @@ func (c commands) unshare(ctx context.Context, input contracts.Input) (contracts
 	return contracts.DataResult(c.text(clitext.HostConnectionShareRemoved, clitext.Params{clitext.ParamID: shareID, clitext.ParamCount: ended})), nil
 }
 
-func (c commands) move(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) move(ctx context.Context, input command.Input) (contracts.Result, error) {
 	connID, err := positional(input)
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	return cli.Data(c.Move(ctx, connID, input.Get(paramTo)))
+	owner, err := c.Transfers.Transfer(ctx, connID, input.Get(paramTo))
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	return contracts.DataResult(c.text(clitext.HostConnectionMoved, clitext.Params{clitext.ParamID: connID, clitext.ParamOwner: owner})), nil
 }
 
-func (c commands) request(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) request(ctx context.Context, input command.Input) (contracts.Result, error) {
 	connID, err := positional(input)
 	if err != nil {
 		return contracts.Result{}, err
@@ -198,7 +203,7 @@ func (c commands) request(ctx context.Context, input contracts.Input) (contracts
 	return contracts.DataResult(c.text(reply, clitext.Params{clitext.ParamPerson: request.Person, clitext.ParamConnection: connID})), nil
 }
 
-func (c commands) levelOf(input contracts.Input, refusal clitext.Key) (contracts.Level, error) {
+func (c commands) levelOf(input command.Input, refusal clitext.Key) (contracts.Level, error) {
 	raw := strings.TrimSpace(input.Get(paramAccess))
 	if raw == "" {
 		return contracts.LevelRead, nil
@@ -210,7 +215,7 @@ func (c commands) levelOf(input contracts.Input, refusal clitext.Key) (contracts
 	return level, nil
 }
 
-func shareOf(input contracts.Input) (string, string, error) {
+func shareOf(input command.Input) (string, string, error) {
 	connID, err := positional(input)
 	if err != nil {
 		return "", "", err
@@ -225,7 +230,7 @@ func shareOf(input contracts.Input) (string, string, error) {
 	return connID, person, nil
 }
 
-func positional(input contracts.Input) (string, error) {
+func positional(input command.Input) (string, error) {
 	connID := cli.FirstOperand("", input.Rest)
 	if connID == "" {
 		return "", errRefMissing
@@ -233,7 +238,7 @@ func positional(input contracts.Input) (string, error) {
 	return connID, nil
 }
 
-func requiredOperand(input contracts.Input) (string, error) {
+func requiredOperand(input command.Input) (string, error) {
 	connID := operand(input)
 	if connID == "" {
 		return "", errRefMissing
@@ -241,6 +246,6 @@ func requiredOperand(input contracts.Input) (string, error) {
 	return connID, nil
 }
 
-func operand(input contracts.Input) string {
+func operand(input command.Input) string {
 	return cli.FirstOperand(input.Get(paramRef), input.Rest)
 }

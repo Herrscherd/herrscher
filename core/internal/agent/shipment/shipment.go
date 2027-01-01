@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"os"
 
@@ -32,6 +33,17 @@ func Pack(ctx context.Context, workspaces agent.Workspaces, assigned agent.Agent
 
 // Unpack puts the files of archive in worktree and records them as Herrscher's own. It refuses before writing anything when a file it would replace is not Herrscher's, or when the settings conflict with those the repository holds.
 func Unpack(ctx context.Context, worktree string, archive io.Reader) error {
+	return explained(unpack(ctx, worktree, archive))
+}
+
+func explained(err error) error {
+	if _, unpacking := errors.AsType[*UnpackError](err); unpacking {
+		return err
+	}
+	return agent.Explain(err, "")
+}
+
+func unpack(ctx context.Context, worktree string, archive io.Reader) error {
 	if err := agent.CheckProviderFiles(ctx, worktree); err != nil {
 		return err
 	}
@@ -74,11 +86,12 @@ func PackServers(kind string, selection agent.MCPSelection, selfToolsOff bool) (
 func UnpackServers(ctx context.Context, workspacesOf func(selfToolsOff bool) agent.Workspaces, worktree string, payload io.Reader) error {
 	var sent serversWire
 	if err := json.NewDecoder(payload).Decode(&sent); err != nil {
-		return redact.JSONError(err)
+		return agent.Explain(redact.JSONError(err), "")
 	}
-	return workspacesOf(sent.SelfToolsOff).ProvisionMCP(ctx, agent.SessionWorkspace{
+	failure := workspacesOf(sent.SelfToolsOff).ProvisionMCP(ctx, agent.SessionWorkspace{
 		Worktree:  worktree,
 		Kind:      sent.Kind,
 		Selection: agent.MCPSelection{Servers: sent.Servers},
 	})
+	return agent.Explain(failure, "")
 }

@@ -4,8 +4,8 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/trail"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
@@ -17,13 +17,13 @@ func interruptedTurnTranscript(t *testing.T) string {
 	if err := transcripts.Append(discardLogger(), transcripts.Path(partDir, "main"), transcripts.Entry{Role: "user", Text: "hi"}); err != nil {
 		t.Fatal(err)
 	}
-	h.announceInterruptedTurn(state.Session{Person: authz.LocalPersonID, Name: "main", InterruptedTurn: "turn-1"})
+	h.records.trail.Announce("main", trail.Marks{Interrupted: "turn-1"})
 	return partDir
 }
 
 func TestInterruptedTurnScrollbackLineCarriesTheNotice(t *testing.T) {
 	partDir := interruptedTurnTranscript(t)
-	h := testHub(t, &hub{messages: clitext.NewMessages(), partDir: partDir, infos: testInfos(nil, partDir)})
+	h := testHub(t, hubNeeds{partDir: partDir, infos: testInfos(nil, partDir)})
 
 	lines := h.Scrollback("main")
 	if len(lines) != 2 {
@@ -41,29 +41,5 @@ func TestInterruptedTurnScrollbackLineCarriesTheNotice(t *testing.T) {
 	}
 	if interrupted.TurnID != "turn-1" {
 		t.Fatalf("interruption TurnID = %q, want the interrupted turn turn-1", interrupted.TurnID)
-	}
-}
-
-func TestAnnounceInterruptedTurnDoesNotDuplicateAnAnnouncedNotice(t *testing.T) {
-	partDir := t.TempDir()
-	h, st := newMarkHub(t, partDir, state.Session{Person: authz.LocalPersonID, Name: "main", InterruptedTurn: "turn-1"})
-	if err := transcripts.Append(discardLogger(), transcripts.Path(partDir, "main"), transcripts.Entry{Role: "notice", Kind: transcripts.KindTurnInterrupted, TurnID: "turn-1"}); err != nil {
-		t.Fatal(err)
-	}
-
-	h.announceInterruptedTurn(state.Session{Person: authz.LocalPersonID, Name: "main", InterruptedTurn: "turn-1"})
-
-	var notices int
-	lines := h.Scrollback("main")
-	for i := range lines {
-		if lines[i].Notice != nil {
-			notices++
-		}
-	}
-	if notices != 1 {
-		t.Fatalf("scrollback = %+v after a restart, want the single notice already written for turn-1", lines)
-	}
-	if got, _ := st.FindSession("main"); got.InterruptedTurn != "" {
-		t.Fatalf("mark = %q after a restart that found the notice, want cleared", got.InterruptedTurn)
 	}
 }

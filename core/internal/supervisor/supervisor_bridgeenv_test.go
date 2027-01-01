@@ -13,8 +13,11 @@ const (
 )
 
 func TestBridgeCommandCarriesTheGatewayPairInItsEnvironment(t *testing.T) {
-	s := NewSupervisor(context.Background(), "herrscher", testLayout(t), nil)
-	s.SetBridgeEnv([]string{gatewayURLVar + "=https://gw", gatewayTokenVar + "=" + secretToken})
+	s := New(context.Background(), Needs{
+		Bin:       "herrscher",
+		Layout:    testLayout(t),
+		BridgeEnv: func() []string { return []string{gatewayURLVar + "=https://gw", gatewayTokenVar + "=" + secretToken} },
+	})
 
 	cmd, err := s.bridgeCommand(context.Background(), Session{Name: "main", ChannelID: "c1", Command: "banyan"})
 	if err != nil {
@@ -35,8 +38,11 @@ func TestBridgeCommandCarriesTheGatewayPairInItsEnvironment(t *testing.T) {
 }
 
 func TestBridgeArgvNeverCarriesTheGatewayToken(t *testing.T) {
-	s := NewSupervisor(context.Background(), "herrscher", testLayout(t), nil)
-	s.SetBridgeEnv([]string{gatewayURLVar + "=https://gw", gatewayTokenVar + "=" + secretToken})
+	s := New(context.Background(), Needs{
+		Bin:       "herrscher",
+		Layout:    testLayout(t),
+		BridgeEnv: func() []string { return []string{gatewayURLVar + "=https://gw", gatewayTokenVar + "=" + secretToken} },
+	})
 
 	sess := Session{
 		Name: "main", ChannelID: "c1", Command: "banyan", Vendor: "banyan", Model: "gw-banyan-opal-5",
@@ -57,7 +63,7 @@ func TestBridgeArgvNeverCarriesTheGatewayToken(t *testing.T) {
 }
 
 func TestBridgeCommandInheritsEnvironmentWithoutExtras(t *testing.T) {
-	s := NewSupervisor(context.Background(), "herrscher", testLayout(t), nil)
+	s := New(context.Background(), Needs{Bin: "herrscher", Layout: testLayout(t)})
 	cmd, err := s.bridgeCommand(context.Background(), Session{Name: "main", ChannelID: "c1", Command: "banyan"})
 	if err != nil {
 		t.Fatal(err)

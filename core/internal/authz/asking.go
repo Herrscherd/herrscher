@@ -1,6 +1,9 @@
 package authz
 
-import contracts "github.com/Herrscherd/herrscher-contracts"
+import (
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
+)
 
 // AskingToWrite returns the verb under a rule that makes a human answer for its writes when a plugin contributed it. Any other verb is returned as it is.
 func (v Verb) AskingToWrite() Verb {
@@ -15,9 +18,9 @@ func (v Verb) AskingToWrite() Verb {
 	return v
 }
 
-func asking(access contracts.SessionAccess) contracts.SessionAccess {
-	if access == contracts.SessionNever {
+func asking(access command.SessionAccess) command.SessionAccess {
+	if access == command.SessionNever {
 		return access
 	}
-	return contracts.SessionAsks
+	return command.SessionAsks
 }

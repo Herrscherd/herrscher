@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/memory"
 )
@@ -59,10 +61,10 @@ func recallsOver(ledger *heldLedger, at *clock) *memory.Recalls {
 
 func replyOf(incarnation, turn string, keys ...string) contracts.Event {
 	count := len(keys)
-	return contracts.Event{SessionIncarnation: incarnation, TurnID: turn, Injected: []contracts.InjectedPart{
+	return contracts.Event{SessionIncarnation: incarnation, TurnID: turn, Body: contracts.ReplyEvent{Injected: []contracts.InjectedPart{
 		{Part: contracts.ContextIdentity, Tokens: 3, Keys: []string{"identity"}},
 		{Part: contracts.ContextMemory, Keys: keys, Items: &count},
-	}}
+	}}}
 }
 
 func flushed(t *testing.T, recalls *memory.Recalls) {
@@ -127,7 +129,7 @@ func TestATurnWithoutIdentityCountsNoMemory(t *testing.T) {
 func TestCountsAreKnownOnlyOnceTheOrchestratorSaysWhatItRecalls(t *testing.T) {
 	ledger := &heldLedger{}
 	recalls := recallsOver(ledger, morning())
-	recalls.Observe(contracts.Event{TurnID: "t1", Injected: []contracts.InjectedPart{{Part: contracts.ContextMemory, Tokens: 4}}})
+	recalls.Observe(contracts.Event{TurnID: "t1", Body: contracts.ReplyEvent{Injected: []contracts.InjectedPart{{Part: contracts.ContextMemory, Tokens: 4}}}})
 	flushed(t, recalls)
 	if _, known := ledger.counts.Of("agents/a"); known || ledger.changes != 0 {
 		t.Fatalf("known = %t after %d changes, want an untouched ledger", known, ledger.changes)
@@ -192,7 +194,8 @@ func TestNoRecallsCountNothing(t *testing.T) {
 }
 
 func TestWithoutKeysKeepsTheCountsAndTheOriginal(t *testing.T) {
-	parts := replyOf("inc", "t1", "agents/a").Injected
+	reply := eventview.BodyAs[contracts.ReplyEvent](replyOf("inc", "t1", "agents/a").Body)
+	parts := reply.Injected
 	stripped := memory.WithoutKeys(parts)
 	for index := range stripped {
 		if stripped[index].Keys != nil {

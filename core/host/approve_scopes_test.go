@@ -7,8 +7,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
@@ -87,7 +87,7 @@ func TestEveryScopeSettlesTheCallItWasAskedFor(t *testing.T) {
 	}
 	for _, tc := range scopes {
 		t.Run(tc.name, func(t *testing.T) {
-			sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+			sessions := idleTable()
 			approvals := testApprovals(t, servedTo(sessions))
 			out := askInBackground(approvals, "s1", approval.Request{Tool: "Bash", Subject: "git status"}, askPolicy(), approval.ModeAsk, time.Minute)
 			p := onlyPending(t, approvals)
@@ -102,7 +102,7 @@ func TestEveryScopeSettlesTheCallItWasAskedFor(t *testing.T) {
 }
 
 func TestDenyPassesTheOperatorsReasonToTheAgent(t *testing.T) {
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessions := idleTable()
 	approvals := testApprovals(t, servedTo(sessions))
 	out := askInBackground(approvals, "s1", approval.Request{Tool: "Bash", Subject: "rm -rf build"}, askPolicy(), approval.ModeAsk, time.Minute)
 	p := onlyPending(t, approvals)
@@ -114,7 +114,7 @@ func TestDenyPassesTheOperatorsReasonToTheAgent(t *testing.T) {
 }
 
 func TestDenyWithoutAReasonSaysTheOperatorRefused(t *testing.T) {
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessions := idleTable()
 	approvals := testApprovals(t, servedTo(sessions))
 	out := askInBackground(approvals, "s1", approval.Request{Tool: "Bash", Subject: "rm -rf build"}, askPolicy(), approval.ModeAsk, time.Minute)
 	p := onlyPending(t, approvals)
@@ -126,7 +126,7 @@ func TestDenyWithoutAReasonSaysTheOperatorRefused(t *testing.T) {
 }
 
 func TestAllowForSessionPassesTheSameCallUntilTheSessionEnds(t *testing.T) {
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessions := idleTable()
 	approvals := testApprovals(t, servedTo(sessions))
 	driver := testDriver(driverNeeds{name: "s1"})
 	sessions.register(driver)
@@ -157,10 +157,10 @@ func TestAllowForSessionPassesTheSameCallUntilTheSessionEnds(t *testing.T) {
 }
 
 func TestTheDeadlineReachesTheGatewayAsASemanticEvent(t *testing.T) {
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessions := idleTable()
 	approvals := testApprovals(t, servedTo(sessions))
 	gw := &eventGateway{menuGatewayFake: &menuGatewayFake{channel: "chan1"}}
-	driver := testDriver(driverNeeds{name: "s1", following: followedBy(contracts.GatewaySet{Gateway: gw, Reader: gw})})
+	driver := testDriver(driverNeeds{name: "s1", following: followedBy(plugin.GatewaySet{Gateway: gw, Reader: gw})})
 	sessions.register(driver)
 	before := time.Now()
 	out := askInBackground(approvals, "s1", approval.Request{Tool: "Bash", Subject: "rm -rf build"}, askPolicy(), approval.ModeAsk, 5*time.Minute)
@@ -171,12 +171,12 @@ func TestTheDeadlineReachesTheGatewayAsASemanticEvent(t *testing.T) {
 	gw.mu.Lock()
 	defer gw.mu.Unlock()
 	for _, event := range gw.emitted {
-		if event.T != eventwire.EventApproval || event.Value != p.ID {
+		if event.Body.Type() != contracts.EventApproval || approvalID(event.Body) != p.ID {
 			continue
 		}
-		deadline, err := time.Parse(time.RFC3339, event.Text)
+		deadline, err := time.Parse(time.RFC3339, approvalText(event.Body))
 		if err != nil {
-			t.Fatalf("deadline %q is not RFC3339: %v", event.Text, err)
+			t.Fatalf("deadline %q is not RFC3339: %v", approvalText(event.Body), err)
 		}
 		if deadline.Before(before.Add(4*time.Minute)) || deadline.After(before.Add(6*time.Minute)) {
 			t.Fatalf("deadline %v is not about five minutes after the ask at %v", deadline, before)
@@ -200,7 +200,7 @@ func TestApproveAllowCarriesTheScopeFromTheCommandLine(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+			sessions := idleTable()
 			approvals := testApprovals(t, servedTo(sessions))
 			reg, _ := approveReg(t, approvals, sessions)
 			p := askAndWait(t, approvals, "s1", approval.Request{Tool: "Bash"})
@@ -222,7 +222,7 @@ func TestApproveAllowCarriesTheScopeFromTheCommandLine(t *testing.T) {
 }
 
 func TestApproveDenyCarriesTheReasonFromTheCommandLine(t *testing.T) {
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessions := idleTable()
 	approvals := testApprovals(t, servedTo(sessions))
 	reg, _ := approveReg(t, approvals, sessions)
 	p := askAndWait(t, approvals, "s1", approval.Request{Tool: "Bash"})
@@ -237,7 +237,7 @@ func TestApproveDenyCarriesTheReasonFromTheCommandLine(t *testing.T) {
 
 func TestSmartRatesEachSubjectOncePerSession(t *testing.T) {
 	calls := 0
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessions := idleTable()
 	approvals := testApprovals(t, servedTo(sessions), ratedBy(func(context.Context, approval.Request) (approval.Risk, error) {
 		calls++
 		return approval.RiskMedium, nil
@@ -256,10 +256,10 @@ func TestSmartRatesEachSubjectOncePerSession(t *testing.T) {
 }
 
 func TestTheRiskReachesTheGatewayAsASemanticEvent(t *testing.T) {
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessions := idleTable()
 	approvals := testApprovals(t, servedTo(sessions), ratedBy(func(context.Context, approval.Request) (approval.Risk, error) { return approval.RiskHigh, nil }))
 	gw := &eventGateway{menuGatewayFake: &menuGatewayFake{channel: "chan1"}}
-	driver := testDriver(driverNeeds{name: "s1", following: followedBy(contracts.GatewaySet{Gateway: gw, Reader: gw})})
+	driver := testDriver(driverNeeds{name: "s1", following: followedBy(plugin.GatewaySet{Gateway: gw, Reader: gw})})
 	sessions.register(driver)
 	out := askInBackground(approvals, "s1", approval.Request{Tool: "Bash", Subject: "rm -rf build"}, approval.Policy{}, approval.ModeSmart, 5*time.Minute)
 	p := onlyPending(t, approvals)
@@ -269,7 +269,7 @@ func TestTheRiskReachesTheGatewayAsASemanticEvent(t *testing.T) {
 	gw.mu.Lock()
 	defer gw.mu.Unlock()
 	for _, event := range gw.emitted {
-		if event.T == eventwire.EventApprovalRisk && event.Value == p.ID && event.Text == approval.RiskHigh.String() {
+		if event.Body.Type() == contracts.EventApprovalRisk && approvalID(event.Body) == p.ID && approvalText(event.Body) == approval.RiskHigh.String() {
 			return
 		}
 	}

@@ -4,13 +4,13 @@ import (
 	"errors"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
 func TestTermsComeFromTheCatalogue(t *testing.T) {
 	sized := nativeModel("a-1")
 	sized.ContextWindow, sized.Default = 400_000, true
-	plugins := []contracts.Plugin{servingPlugin("alpha", sized)}
+	plugins := []plugin.Plugin{servingPlugin("alpha", sized)}
 	models := listedModels(t, plugins, func(needs *Needs) {
 		needs.Prices = &fakePrices{listed: listedPrices{"a-1": {Rates: Rates{Input: 3, Output: 15}}}}
 	})

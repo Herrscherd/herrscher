@@ -6,9 +6,11 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/schedule"
@@ -31,18 +33,7 @@ func schedulerSettings(messages *clitext.Messages) (func() time.Time, time.Durat
 	return clock, tick, nil
 }
 
-type schedulerSlot struct {
-	sched *scheduler.Scheduler
-}
-
-func (s *schedulerSlot) fire(ctx context.Context, name string) error {
-	if s.sched == nil {
-		return &scheduler.NoDaemonError{Name: name}
-	}
-	return s.sched.Fire(ctx, name)
-}
-
-func mountScheduleFamily(reg *cli.Registry, messages *clitext.Messages, lang languageSource, store *state.State, agents agentLookup, slot *schedulerSlot) error {
+func mountScheduleFamily(reg *cli.Registry, messages *clitext.Messages, lang languageSource, store *state.State, agents agentLookup, fire func(ctx context.Context, name string) error) error {
 	node, err := schedulecmd.Family(schedulecmd.Needs{
 		Messages: messages,
 		Lang:     lang,
@@ -52,7 +43,7 @@ func mountScheduleFamily(reg *cli.Registry, messages *clitext.Messages, lang lan
 			ActorOf:      store.ActorOfPrincipal,
 			RequireAgent: func(name string) error { return requireScheduledAgent(agents, name) },
 			SessionLive:  func(name string) bool { return liveSessionNamed(store, name) },
-			Fire:         slot.fire,
+			Fire:         fire,
 		}),
 		Now: func() (time.Time, error) { return currentScheduleTime(messages) },
 	})
@@ -72,7 +63,7 @@ func currentScheduleTime(messages *clitext.Messages) (time.Time, error) {
 
 func requireScheduledAgent(agents agentLookup, name string) error {
 	if _, ok := agents.Get(name); !ok {
-		return &UnknownError{Kind: kindAgent, Name: name}
+		return &agent.UnknownError{Name: name}
 	}
 	return nil
 }
@@ -93,12 +84,12 @@ type scheduleBook struct {
 
 func (b scheduleBook) RemoveSchedule(name string, actor authz.Actor) (bool, error) {
 	found, err := b.State.RemoveSchedule(name, actor)
-	return found, projectRoleFault(err)
+	return found, projects.RoleFault(err)
 }
 
 func (b scheduleBook) SetSchedulePaused(name string, paused bool, actor authz.Actor) (bool, error) {
 	found, err := b.State.SetSchedulePaused(name, paused, actor)
-	return found, projectRoleFault(err)
+	return found, projects.RoleFault(err)
 }
 
 type scheduleProjects struct {
@@ -108,7 +99,7 @@ type scheduleProjects struct {
 func (p scheduleProjects) ProjectNamed(name string) (scheduler.Project, error) {
 	project, ok := p.store.FindProject(name)
 	if !ok {
-		return scheduler.Project{}, &NotFoundError{Kind: kindProject, Name: name}
+		return scheduler.Project{}, &projects.NotFoundError{Name: name}
 	}
 	return scheduler.Project{Name: project.Name, ID: project.ID}, nil
 }
@@ -118,11 +109,11 @@ func (p scheduleProjects) SessionProjectName(session string) string {
 }
 
 func (p scheduleProjects) RequireProjectWriter(project string, actor authz.Actor) error {
-	return projectRoleFault(p.store.RequireProjectRole(project, actor, projects.RoleWrite))
+	return projects.RoleFault(p.store.RequireProjectRole(project, actor, projects.RoleWrite))
 }
 
 type sessionOpener interface {
-	Create(ctx context.Context, spec contracts.CreateSession) (contracts.Result, error)
+	Create(ctx context.Context, spec gateway.CreateSession) (contracts.Result, error)
 }
 
 type scheduleSessions struct {
@@ -136,7 +127,7 @@ func (s scheduleSessions) Live(name string) bool {
 }
 
 func (s scheduleSessions) Open(ctx context.Context, name string, sched schedule.Schedule) error {
-	_, err := s.creator.Create(WithLocalOperator(ctx), contracts.CreateSession{Name: name, Agent: sched.Agent, Project: sched.Project})
+	_, err := s.creator.Create(WithLocalOperator(ctx), gateway.CreateSession{Name: name, Agent: sched.Agent, Project: sched.Project})
 	return err
 }
 

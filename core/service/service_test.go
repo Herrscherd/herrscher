@@ -15,6 +15,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/vault"
 )
@@ -869,18 +870,18 @@ func TestSmokeRejectsBrokenBinary(t *testing.T) {
 	}
 }
 
-func registerGatewaySetting(t *testing.T, plugins ...contracts.Plugin) {
+func registerGatewaySetting(t *testing.T, plugins ...plugin.Plugin) {
 	t.Helper()
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
-	contracts.Default = contracts.Registry{}
+	saved := plugin.Default
+	t.Cleanup(func() { plugin.Default = saved })
+	plugin.Default = plugin.Registry{}
 	for idx := range plugins {
-		contracts.Default.Register(plugins[idx])
+		plugin.Default.Register(plugins[idx])
 	}
 }
 
-func fakeGateway(kind, en, fr string) contracts.Plugin {
-	return contracts.Plugin{
+func fakeGateway(kind, en, fr string) plugin.Plugin {
+	return plugin.Plugin{
 		Manifest: contracts.Manifest{
 			Kind:     kind,
 			Category: contracts.CategoryGateway,

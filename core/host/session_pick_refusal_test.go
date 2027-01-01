@@ -7,17 +7,18 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
 )
 
 func TestSessionPickRefusedByAnUnknownSessionReturnsTheChoiceRefusedNotice(t *testing.T) {
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessionTab := idleTable()
 	approvalTab := testApprovals(t, servedTo(sessionTab))
 
 	cmd := sessionLeafFor(verbPick, sessionPickLeaf(testSessionLeafNames(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, approvalTab, sessionTab))
-	_, err := cmd.Run(context.Background(), contracts.Input{Args: map[string]string{paramName: "revue", "value": "no-such-choice"}})
+	_, err := cmd.Run(context.Background(), command.Input{Args: map[string]string{paramName: "revue", "value": "no-such-choice"}})
 	if !errors.Is(err, live.ErrNoPendingChoice) {
 		t.Fatalf("err = %v, want live.ErrNoPendingChoice", err)
 	}

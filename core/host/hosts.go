@@ -9,8 +9,10 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/errortext"
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/fleet/fleetcmd"
+	"github.com/Herrscherd/herrscher/core/internal/noticefeed"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -41,14 +43,6 @@ func (s sourceCheckout) Build(ctx context.Context, path, goos, goarch string) er
 
 func (s sourceCheckout) Version(ctx context.Context) string {
 	return service.SourceVersion(ctx, s.dir)
-}
-
-func sourceVersionOf(ctx context.Context, store *state.State) string {
-	dir := store.SourceDir()
-	if dir == "" {
-		return ""
-	}
-	return service.SourceVersion(ctx, dir)
 }
 
 func newHostDesk(messages *clitext.Messages, options Options, store *state.State) *fleet.Desk {
@@ -100,23 +94,17 @@ func configuredTailnetPort(messages *clitext.Messages) (int, error) {
 	return cfg.DeviceTailscale.Port, nil
 }
 
-type hostWatch struct {
-	hosts *fleet.Watch
-}
-
-func newHostWatch(store *state.State, dialer fleet.Dialer, notices *sessionNotices) hostWatch {
+func newHostWatch(store *state.State, dialer fleet.Dialer, notices *noticefeed.Feed) *fleet.Watch {
 	answers := func(ctx context.Context, host fleet.Host) bool { return fleet.Answers(ctx, dialer, host) }
-	return hostWatch{hosts: fleet.NewWatch(store, answers, func(name string) {
-		notices.fleet(contracts.Notice{Code: contracts.CodeHostOffline, Args: []contracts.Arg{contracts.Text("Host", name)}})
-	})}
+	return fleet.NewWatch(store, answers, func(name string) {
+		notices.Fleet(contracts.Notice{Code: contracts.CodeHostOffline, Args: []contracts.Arg{contracts.Text("Host", name)}})
+	})
 }
-
-func (w hostWatch) run(ctx context.Context) { w.hosts.Run(ctx) }
 
 func warnCatalog(out io.Writer, messages *clitext.Messages, lang languageSource, key clitext.Key, params clitext.Params) {
 	obs.LogWriteFailure(fmt.Fprintln(warnsink.Writer(out), messages.For(lang()).Text(key, params)))
 }
 
 func warnHostError(out io.Writer, messages *clitext.Messages, lang languageSource, err error) {
-	obs.LogWriteFailure(fmt.Fprintln(warnsink.Writer(out), LocalizeError(messages, lang(), err).Error()))
+	obs.LogWriteFailure(fmt.Fprintln(warnsink.Writer(out), errortext.Localize(messages, lang(), err).Error()))
 }

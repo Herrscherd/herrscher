@@ -7,10 +7,11 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/memorylink"
 )
 
 func TestOneShotSeedRefusesAnArchivedSession(t *testing.T) {
@@ -25,9 +26,9 @@ func TestOneShotSeedRefusesAnArchivedSession(t *testing.T) {
 		asked:    seedDesk(t),
 		persists: newPersistWrites(),
 		messages: clitext.NewMessages(),
-		memories: localMemory{messages: clitext.NewMessages()},
+		memories: memorylink.NewLocal(clitext.NewMessages()),
 		timeout:  time.Millisecond,
-		backend: func(context.Context, state.Session) (contracts.Backend, error) {
+		backend: func(context.Context, state.Session) (backend.Backend, error) {
 			t.Error("a seed on an archived session reached the backend")
 			return nil, errSeedArchivedSession
 		},

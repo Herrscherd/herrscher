@@ -7,14 +7,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
-	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
-	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	contractsforge "github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher-contracts/forgetest"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
+	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
+	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
+	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -26,12 +26,12 @@ type countingForge struct {
 	reads atomic.Int32
 }
 
-func (f *countingForge) PullRequest(ctx context.Context, ref contracts.PullRequestRef, since contracts.Revision) (contracts.PullRequest, error) {
+func (f *countingForge) PullRequest(ctx context.Context, ref contractsforge.PullRequestRef, since contractsforge.Revision) (contractsforge.PullRequest, error) {
 	f.reads.Add(1)
 	return f.Fake.PullRequest(ctx, ref, since)
 }
 
-func persistedRevision(st *state.State, name string) contracts.Revision {
+func persistedRevision(st *state.State, name string) contractsforge.Revision {
 	sess, _ := st.FindSession(name)
 	return sess.PullRequestRevision
 }
@@ -142,7 +142,7 @@ func TestPullRequestStateIsPersistedThroughRefresh(t *testing.T) {
 	dir := sessionforgetest.Clone(t)
 	st := sessionforgetest.State(t, dir, "")
 	sessionforgetest.AddSession(t, st, "beta", dir, forgefake.Number)
-	client := &countingForge{Fake: forgefake.Fake{Pull: contracts.PullRequest{State: contracts.PullRequestMerged, Draft: false, Revision: "r7"}}}
+	client := &countingForge{Fake: forgefake.Fake{Pull: contractsforge.PullRequest{State: contracts.PullRequestMerged, Draft: false, Revision: "r7"}}}
 	w, _ := newWatcher(t, st, client, sessionforgetest.NewClock(time.Unix(0, 0)))
 	ctx := watchContext(t)
 
@@ -220,23 +220,23 @@ func TestMemberJoiningAReadGroupGetsTheCurrentStateWithoutANewRead(t *testing.T)
 }
 
 type unchangedSinceForge struct {
-	contracts.Forge
+	contractsforge.Forge
 
-	unchangedSince contracts.Revision
-	current        contracts.PullRequest
+	unchangedSince contractsforge.Revision
+	current        contractsforge.PullRequest
 }
 
-func (f *unchangedSinceForge) PullRequest(_ context.Context, ref contracts.PullRequestRef, since contracts.Revision) (contracts.PullRequest, error) {
+func (f *unchangedSinceForge) PullRequest(_ context.Context, ref contractsforge.PullRequestRef, since contractsforge.Revision) (contractsforge.PullRequest, error) {
 	if since == f.unchangedSince {
-		return contracts.PullRequest{}, contracts.ErrForgeNotModified
+		return contractsforge.PullRequest{}, contractsforge.ErrNotModified
 	}
 	pull := f.current
 	pull.Ref = ref
 	return pull, nil
 }
 
-func (f *unchangedSinceForge) ReviewThreads(_ context.Context, _ contracts.PullRequestRef, _ contracts.PageRequest) (contracts.Page[contracts.ReviewThread], error) {
-	return contracts.Page[contracts.ReviewThread]{}, nil
+func (f *unchangedSinceForge) ReviewThreads(_ context.Context, _ contractsforge.PullRequestRef, _ contractsforge.PageRequest) (contractsforge.Page[contractsforge.ReviewThread], error) {
+	return contractsforge.Page[contractsforge.ReviewThread]{}, nil
 }
 
 func TestMemberJoiningAGroupWhoseFirstReadWasNotModifiedGetsTheMergedState(t *testing.T) {
@@ -246,7 +246,7 @@ func TestMemberJoiningAGroupWhoseFirstReadWasNotModifiedGetsTheMergedState(t *te
 	if err := st.RefreshPullRequest("beta", forge.PullRequestRecord{Number: forgefake.Number, State: contracts.PullRequestOpen, URL: "u", Revision: "r1"}); err != nil {
 		t.Fatal(err)
 	}
-	client := &unchangedSinceForge{unchangedSince: "r1", current: contracts.PullRequest{State: contracts.PullRequestMerged, URL: "u", Revision: "r2"}}
+	client := &unchangedSinceForge{unchangedSince: "r1", current: contractsforge.PullRequest{State: contracts.PullRequestMerged, URL: "u", Revision: "r2"}}
 	w, _ := newWatcher(t, st, client, sessionforgetest.NewClock(time.Unix(0, 0)))
 	ctx := watchContext(t)
 	w.Scan(ctx)
@@ -295,11 +295,11 @@ func TestRunReturnsOnlyAfterEveryWatchEnds(t *testing.T) {
 type feedForge struct {
 	countingForge
 
-	signals chan contracts.PullRequestSignal
+	signals chan contractsforge.PullRequestSignal
 }
 
-func (f *feedForge) PullRequestEvents(ctx context.Context, _ contracts.PullRequestRef) (<-chan contracts.PullRequestSignal, error) {
-	out := make(chan contracts.PullRequestSignal)
+func (f *feedForge) PullRequestEvents(ctx context.Context, _ contractsforge.PullRequestRef) (<-chan contractsforge.PullRequestSignal, error) {
+	out := make(chan contractsforge.PullRequestSignal)
 	go func() {
 		defer close(out)
 		for {
@@ -319,11 +319,11 @@ func (f *feedForge) PullRequestEvents(ctx context.Context, _ contracts.PullReque
 }
 
 func TestPullRequestFeedPassesTheForgetestCheck(t *testing.T) {
-	ref, err := contracts.NewPullRequestRef(forgefake.Repo(t), forgefake.Number)
+	ref, err := contractsforge.NewPullRequestRef(forgefake.Repo(t), forgefake.Number)
 	if err != nil {
 		t.Fatal(err)
 	}
-	forgetest.CheckPullRequestFeed(t, &feedForge{signals: make(chan contracts.PullRequestSignal)}, ref)
+	forgetest.CheckPullRequestFeed(t, &feedForge{signals: make(chan contractsforge.PullRequestSignal)}, ref)
 }
 
 func TestFeedSignalTriggersARead(t *testing.T) {
@@ -332,7 +332,7 @@ func TestFeedSignalTriggersARead(t *testing.T) {
 	sessionforgetest.AddSession(t, st, "beta", dir, forgefake.Number)
 	client := &feedForge{
 		countingForge: countingForge{Fake: openPull()},
-		signals:       make(chan contracts.PullRequestSignal),
+		signals:       make(chan contractsforge.PullRequestSignal),
 	}
 	w, _ := newWatcher(t, st, client, sessionforgetest.NewClock(time.Unix(0, 0)))
 	ctx := watchContext(t)
@@ -340,7 +340,7 @@ func TestFeedSignalTriggersARead(t *testing.T) {
 
 	waitUntil(t, "the first read", func() bool { return client.reads.Load() == 1 })
 	select {
-	case client.signals <- contracts.PullRequestSignal{Kind: contracts.PullRequestNewCommit}:
+	case client.signals <- contractsforge.PullRequestSignal{Kind: contractsforge.PullRequestNewCommit}:
 	case <-time.After(watchTestTimeout):
 		t.Fatal("the watch did not subscribe to the feed of the forge")
 	}

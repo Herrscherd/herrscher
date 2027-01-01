@@ -5,10 +5,11 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
-func fakePlugins() []contracts.Plugin {
-	return []contracts.Plugin{
+func fakePlugins() []plugin.Plugin {
+	return []plugin.Plugin{
 		servingPlugin(
 			"alpha",
 			contracts.ModelSpec{ID: "a-native", Label: "A native", Arg: "an", Route: contracts.RouteNative},
@@ -72,7 +73,7 @@ func TestCatalogDiscardsOnlyTheInvalidListOfABackend(t *testing.T) {
 }
 
 func TestCatalogReadsWindowAndPricesFromThePriceList(t *testing.T) {
-	plugins := []contracts.Plugin{servingPlugin(
+	plugins := []plugin.Plugin{servingPlugin(
 		"alpha",
 		contracts.ModelSpec{ID: "a-native", Label: "A native", Arg: "an", Route: contracts.RouteNative},
 		contracts.ModelSpec{ID: "a-sized", Label: "A sized", Arg: "as", Route: contracts.RouteNative, ContextWindow: 300_000},

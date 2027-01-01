@@ -7,7 +7,7 @@ import (
 	"slices"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	contractsforge "github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 )
 
@@ -23,7 +23,7 @@ func (d *Desk) Inbox(ctx context.Context, visible func(session string) bool) []W
 	waiting := []Waiting{}
 	bounded, cancel := context.WithTimeout(ctx, d.needs.AccountLimit)
 	defer cancel()
-	reads := accountReads{desk: d, logins: make(map[contracts.ForgeRepoRef]string)}
+	reads := accountReads{desk: d, logins: make(map[contractsforge.RepoRef]string)}
 	sessions := d.needs.Store.ForgeSessions()
 	for index := range sessions {
 		sess := sessions[index]
@@ -42,7 +42,7 @@ func (d *Desk) Inbox(ctx context.Context, visible func(session string) bool) []W
 
 type accountReads struct {
 	desk   *Desk
-	logins map[contracts.ForgeRepoRef]string
+	logins map[contractsforge.RepoRef]string
 }
 
 func (r accountReads) connectedLogin(ctx, bounded context.Context, sess Session) string {
@@ -67,7 +67,7 @@ func (r accountReads) connectedLogin(ctx, bounded context.Context, sess Session)
 	return login
 }
 
-func (d *Desk) readConnectedLogin(ctx context.Context, repo contracts.ForgeRepoRef) string {
+func (d *Desk) readConnectedLogin(ctx context.Context, repo contractsforge.RepoRef) string {
 	if err := ctx.Err(); err != nil {
 		slog.Warn("connected account not read, mine left absent", "repo", repo.String(), "err", err)
 		return ""
@@ -85,7 +85,7 @@ func (d *Desk) readConnectedLogin(ctx context.Context, repo contracts.ForgeRepoR
 	return connectionLogin(ctx, client)
 }
 
-func connectionLogin(ctx context.Context, client contracts.Forge) string {
+func connectionLogin(ctx context.Context, client contractsforge.Forge) string {
 	connection, err := client.Connection(ctx)
 	if err != nil {
 		slog.Warn("connected account not read, mine left absent", "err", err)
@@ -113,7 +113,7 @@ func compareWaiting(left, right Waiting) int {
 }
 
 func awaitsUser(record forge.PullRequestRecord, reviewers forge.PullRequestReviewers) bool {
-	if record.Review.HoldsBack(record.HeadSHA) || record.Draft || record.Merge != contracts.MergeStateClean {
+	if record.Review.HoldsBack(record.HeadSHA) || record.Draft || record.Merge != contractsforge.MergeStateClean {
 		return false
 	}
 	return reviewers.CurrentFor(record.Revision) && !reviewers.ChangesRequested() && !reviewers.StaleApprovalOnly()

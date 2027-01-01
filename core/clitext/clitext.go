@@ -15,8 +15,8 @@ import (
 	"strings"
 	"sync"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/language"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
@@ -132,7 +132,7 @@ func Locales() (fs.FS, error) {
 }
 
 func declaredKeys() map[Key][]string {
-	return mergeDeclared(usageKeys(), cliKeys(), serveKeys(), bridgeKeys(), sessionKeys(), pluginKeys(), serviceKeys(), accountKeys(), manageKeys(), hostKeys(), hostKeyKeys(), hostRowKeys(), stepKeys(), helpKeys(), hostErrKeys(), moveKeys(), settingKeys(), worktreeKeys(), gitKeys(), healthKeys(), spendKeys(), compactionKeys(), toolKeys(), setupKeys(), connectKeys(), forgeKeys(), issueKeys(), sessionPRKeys(), sessionPRVerdictKeys(), sessionPRReviewKeys(), sessionChangesKeys(), sessionCommentKeys(), sessionFilesKeys(), sessionCommitsKeys(), sessionGitKeys(), sessionCommitKeys(), sessionRevertKeys(), sessionPushKeys(), sessionCreateBaseKeys(), worktreeBranchesKeys(), worktreeDeleteBranchKeys(), worktreeDeleteKeys(), worktreeListKeys(), worktreeRulesKeys(), mcpKeys(), mcpConnectKeys(), mcpHeaderKeys(), selfToolsKeys(), sessionCIKeys(), deviceKeys(), discoverKeys(), proxyKeys(), condenseKeys(), connectorKeys(), routeKeys(), stateKeys(), stateErrKeys(), detailKeys(), vaultKeys(), connectionKeys(), projectKeys(), agentKeys(), orgKeys(), skillLibraryKeys(), skillProposalKeys(), skillUseKeys(), executionKeys(), coordinationKeys(), authzKeys(), notificationKeys(), inventoryKeys(), queueKeys(), accessKeys(), addKeys(), approvalKeys(), approveKeys(), checkpointKeys(), commandKeys(), configKeys(), daemonCoordinationKeys(), daemonKeys(), delegateKeys(), fanoutKeys(), forkKeys(), gatewayKeys(), handoffKeys(), hookKeys(), hostsKeys(), lockKeys(), memoryKeys(), mentionKeys(), mergeKeys(), modelKeys(), modelsKeys(), outboundKeys(), personKeys(), provisionKeys(), remoteKeys(), reportKeys(), daemonRouteKeys(), runtimeKeys(), sealKeys(), seedKeys(), telemetryKeys(), turnKeys(), warnKeys(), workerModelsKeys(), noticeKeys())
+	return mergeDeclared(usageKeys(), cliKeys(), serveKeys(), bridgeKeys(), sessionKeys(), pluginKeys(), serviceKeys(), accountKeys(), manageKeys(), hostKeys(), hostKeyKeys(), hostRowKeys(), stepKeys(), helpKeys(), hostErrKeys(), moveKeys(), settingKeys(), worktreeKeys(), gitKeys(), healthKeys(), spendKeys(), compactionKeys(), toolKeys(), setupKeys(), connectKeys(), forgeKeys(), issueKeys(), sessionPRKeys(), sessionPRVerdictKeys(), sessionPRReviewKeys(), sessionChangesKeys(), sessionCommentKeys(), sessionFilesKeys(), sessionCommitsKeys(), sessionGitKeys(), sessionCommitKeys(), sessionRevertKeys(), sessionPushKeys(), sessionCreateBaseKeys(), worktreeBranchesKeys(), worktreeDeleteBranchKeys(), worktreeDeleteKeys(), worktreeListKeys(), worktreeRulesKeys(), mcpKeys(), mcpConnectKeys(), mcpHeaderKeys(), selfToolsKeys(), sessionCIKeys(), deviceKeys(), discoverKeys(), proxyKeys(), condenseKeys(), connectorKeys(), routeKeys(), stateKeys(), stateErrKeys(), detailKeys(), vaultKeys(), connectionKeys(), projectKeys(), agentKeys(), botKeys(), orgKeys(), skillLibraryKeys(), skillProposalKeys(), skillUseKeys(), executionKeys(), coordinationKeys(), authzKeys(), notificationKeys(), inventoryKeys(), queueKeys(), accessKeys(), addKeys(), approvalKeys(), approveKeys(), checkpointKeys(), commandKeys(), configKeys(), daemonCoordinationKeys(), daemonKeys(), delegateKeys(), fanoutKeys(), forkKeys(), gatewayKeys(), gatewayRoutingKeys(), handoffKeys(), hookKeys(), hostsKeys(), lockKeys(), memoryKeys(), mentionKeys(), mergeKeys(), modelKeys(), modelsKeys(), outboundKeys(), personKeys(), provisionKeys(), remoteKeys(), reportKeys(), daemonRouteKeys(), runtimeKeys(), sealKeys(), seedKeys(), telemetryKeys(), turnKeys(), warnKeys(), workerModelsKeys(), noticeKeys())
 }
 
 var hostCatalog = sync.OnceValues(func() (*i18n.Catalog, error) {
@@ -196,7 +196,7 @@ type namedCatalog struct {
 }
 
 func pluginCatalogs() []namedCatalog {
-	plugins := contracts.Default.Plugins()
+	plugins := plugin.Default.Plugins()
 	catalogs := make([]namedCatalog, 0, len(plugins))
 	for idx := range plugins {
 		if plugins[idx].Catalog == nil {
@@ -218,14 +218,14 @@ func catalogWith(plugins []namedCatalog) (*i18n.Catalog, error) {
 	}
 	sources := []fs.FS{host}
 	for idx := range plugins {
-		plugin := plugins[idx]
-		if _, err := language.LoadLocales(nil, plugin.fsys); err != nil {
-			return nil, fmt.Errorf("plugin %s message catalog: %w", plugin.kind, err)
+		named := plugins[idx]
+		if _, err := language.LoadLocales(nil, named.fsys); err != nil {
+			return nil, fmt.Errorf("plugin %s message catalog: %w", named.kind, err)
 		}
-		if err := claimMessages(owners, plugin); err != nil {
+		if err := claimMessages(owners, named); err != nil {
 			return nil, err
 		}
-		sources = append(sources, plugin.fsys)
+		sources = append(sources, named.fsys)
 	}
 	catalog, err := language.LoadLocales(nil, sources...)
 	if err != nil {
@@ -440,7 +440,7 @@ type Messages struct {
 }
 
 // NewMessages reads the catalog of the command line from the locales and from the
-// plugins registered in contracts.Default at the time of the call.
+// plugins registered in plugin.Default at the time of the call.
 func NewMessages() *Messages {
 	cat, err := loadCatalog()
 	if err != nil {
@@ -450,7 +450,7 @@ func NewMessages() *Messages {
 }
 
 // MessagesWithCatalogs reads the catalog of the command line from the locales and from
-// the given plugin catalogs, keyed by plugin kind, instead of contracts.Default.
+// the given plugin catalogs, keyed by plugin kind, instead of plugin.Default.
 func MessagesWithCatalogs(catalogs map[string]fs.FS) (*Messages, error) {
 	plugins := make([]namedCatalog, 0, len(catalogs))
 	for kind, fsys := range catalogs {
@@ -545,7 +545,7 @@ func (m *Messages) CauseDetail(lang i18n.Language, cause error) string {
 }
 
 func (m *Messages) renderCauses(lang i18n.Language, cause error) string {
-	branches := joinedBranches(cause)
+	branches := JoinedBranches(cause)
 	if len(branches) == 0 {
 		return m.causeText(lang, cause)
 	}

@@ -13,7 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpcmd"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpweight"
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/mcpview"
 )
 
 // MCPWeightDeadline is how long the operator waits for the daemon's mcp weight report: the whole measure budget plus the margin for the servers still stopping.
@@ -29,7 +29,7 @@ func mountMCPFamily(reg *cli.Registry, messages *clitext.Messages, lang language
 
 func newMCPRegistry(agents mcpAgents, sessions mcpSessions, keeper *mcpregistry.Keeper, measurer mcpregistry.Measurer) *mcpregistry.Registry {
 	return mcpregistry.New(mcpregistry.Needs{
-		Store:       sessions.store,
+		Store:       sessions.Store,
 		Keeper:      keeper,
 		Measurer:    measurer,
 		Agents:      agents,
@@ -40,14 +40,12 @@ func newMCPRegistry(agents mcpAgents, sessions mcpSessions, keeper *mcpregistry.
 }
 
 type mcpAgents struct {
-	messages *clitext.Messages
-	lang     languageSource
-	agents   agentLookup
+	agents agentLookup
 }
 
 func (a mcpAgents) Known(name string) error {
 	if _, ok := a.agents.Get(name); !ok {
-		return &UnknownError{Kind: kindAgent, Name: name}
+		return &agent.UnknownError{Name: name}
 	}
 	return nil
 }
@@ -55,11 +53,11 @@ func (a mcpAgents) Known(name string) error {
 func (a mcpAgents) SelectMCP(name, role string, declared []mcp.Server) (mcpregistry.Selection, error) {
 	found, ok := a.agents.Get(name)
 	if !ok {
-		return mcpregistry.Selection{}, &UnknownError{Kind: kindAgent, Name: name}
+		return mcpregistry.Selection{}, &agent.UnknownError{Name: name}
 	}
 	selected, err := found.SelectMCPFrom(role, provisionedServers(declared))
 	if err != nil {
-		return mcpregistry.Selection{}, localizedMCPProfileError(a.messages, a.lang(), name, err)
+		return mcpregistry.Selection{}, agent.Explain(err, name)
 	}
 	servers := make([]string, 0, len(selected.Servers))
 	for idx := range selected.Servers {
@@ -69,27 +67,18 @@ func (a mcpAgents) SelectMCP(name, role string, declared []mcp.Server) (mcpregis
 }
 
 type mcpSessions struct {
-	messages  *clitext.Messages
-	lang      languageSource
-	store     *state.State
-	table     *sessionTable
-	refresher mcpRefresher
-}
+	mcpview.Sessions
 
-func (s mcpSessions) Known(session string) error {
-	if _, ok := s.store.FindSession(session); !ok {
-		return &NotFoundError{Kind: kindSession, Name: session}
-	}
-	return nil
-}
-
-func (s mcpSessions) Person(session string) (string, bool) {
-	found, ok := s.store.FindSession(session)
-	return found.Person, ok
+	table   *sessionTable
+	folders *provision.Desk
 }
 
 func (s mcpSessions) HoldsToken(ctx context.Context, session string) bool {
-	return s.table.tokenMatches(session, authz.CallerToken(ctx))
+	return s.table.tokens.Matches(session, authz.CallerToken(ctx))
+}
+
+func (s mcpSessions) ChangeMCPUse(ctx context.Context, change func() error) error {
+	return s.folders.ChangeMCPUse(ctx, change)
 }
 
 func (s mcpSessions) SignedIn(person string) {

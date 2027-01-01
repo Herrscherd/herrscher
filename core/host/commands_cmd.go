@@ -8,20 +8,20 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
 const commandsName = "commands"
 
-func commandsNode(messages *clitext.Messages, lang languageSource, reg *cli.Registry) (contracts.LeafNode, error) {
-	name, err := contracts.ParseName(commandsName)
+func commandsNode(messages *clitext.Messages, lang languageSource, reg *cli.Registry) (command.LeafNode, error) {
+	name, err := command.ParseName(commandsName)
 	if err != nil {
-		return contracts.LeafNode{}, err
+		return command.LeafNode{}, err
 	}
-	return contracts.Leaf(name, contracts.EffectRead, func(_ context.Context, _ contracts.Input) (contracts.Result, error) {
+	return command.Leaf(name, contracts.EffectRead, func(_ context.Context, _ command.Input) (contracts.Result, error) {
 		language := lang()
 		specs, specsErr := reg.Specs(language)
 		if specsErr != nil {
@@ -32,11 +32,11 @@ func commandsNode(messages *clitext.Messages, lang languageSource, reg *cli.Regi
 			return contracts.Result{}, err
 		}
 		return contracts.DataResult(commandCatalog{specs: specs, text: text}), nil
-	}).Role(contracts.RoleViewer).Sessions(contracts.SessionReads), nil
+	}).Role(contracts.RoleViewer).Sessions(command.SessionReads), nil
 }
 
 type commandCatalog struct {
-	specs []contracts.Spec
+	specs []command.Spec
 	text  string
 }
 
@@ -48,7 +48,7 @@ func (catalog commandCatalog) RenderText(_ *clitext.Messages, _ i18n.Language) (
 	return catalog.text, nil
 }
 
-func commandsText(messages *clitext.Messages, lang i18n.Language, specs []contracts.Spec, specsErr error) (string, error) {
+func commandsText(messages *clitext.Messages, lang i18n.Language, specs []command.Spec, specsErr error) (string, error) {
 	usage := usageLines(specs)
 	if specsErr == nil {
 		return usage, nil
@@ -60,7 +60,7 @@ func commandsText(messages *clitext.Messages, lang i18n.Language, specs []contra
 	return usage + "\n" + warning + messages.CauseDetail(lang, specsErr), nil
 }
 
-func usageLines(specs []contracts.Spec) string {
+func usageLines(specs []command.Spec) string {
 	lines := make([]string, 0, len(specs))
 	for index := range specs {
 		lines = append(lines, usageLine(&specs[index]))
@@ -69,7 +69,7 @@ func usageLines(specs []contracts.Spec) string {
 	return strings.Join(lines, "\n")
 }
 
-func usageLine(spec *contracts.Spec) string {
+func usageLine(spec *command.Spec) string {
 	var line strings.Builder
 	line.WriteString("  " + strings.Join(spec.Path, " "))
 	for _, param := range spec.Params {
@@ -81,7 +81,7 @@ func usageLine(spec *contracts.Spec) string {
 	return line.String()
 }
 
-func paramUsage(param contracts.SpecParam) string {
+func paramUsage(param command.SpecParam) string {
 	switch {
 	case param.Required:
 		return "--" + param.Name + " <" + param.Name + ">"

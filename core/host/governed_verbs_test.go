@@ -8,11 +8,12 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/internal/supervisor"
+	"github.com/Herrscherd/herrscher/core/terminalcmd"
 )
 
 func realRegistry(t *testing.T) *cli.Registry {
@@ -21,8 +22,7 @@ func realRegistry(t *testing.T) *cli.Registry {
 	t.Cleanup(cancel)
 	dir := t.TempDir()
 	st := state.NewState(filepath.Join(dir, "s.json"))
-	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
-	reg, _, err := buildTestRegistry(ctx, Options{Runtime: testRuntime(t), StatePath: filepath.Join(dir, "s.json"), DefaultCmd: "banyan"}, st, sup, nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil))
+	reg, _, err := buildTestRegistry(ctx, Options{Runtime: testRuntime(t), StatePath: filepath.Join(dir, "s.json"), DefaultCmd: "banyan"}, st, testApprovals(t), idleTable())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -33,6 +33,7 @@ func governedReads() []string {
 	return []string{
 		"agent list",
 		"agent show",
+		"bot list",
 		"agent soul history",
 		"agent avatar versions",
 		"agent avatar content",
@@ -47,6 +48,7 @@ func governedReads() []string {
 		"connection log",
 		"device list",
 		"env get",
+		"gateway list",
 		"health",
 		"host accounts",
 		"host check",
@@ -58,6 +60,7 @@ func governedReads() []string {
 		"memory search",
 		"models list",
 		"notice list",
+		"notice routes",
 		"org members",
 		"org usage",
 		"person list",
@@ -120,6 +123,7 @@ func governedLevels() map[string]contracts.Level {
 	m["agent set-memory-budget"] = contracts.LevelWrite
 	m["agent set-model"] = contracts.LevelWrite
 	m["agent set-reply"] = contracts.LevelWrite
+	m["bot set"] = contracts.LevelWrite
 	m["agent set-soul"] = contracts.LevelWrite
 	m["agent soul write"] = contracts.LevelWrite
 	m["agent set-tags"] = contracts.LevelWrite
@@ -131,6 +135,7 @@ func governedLevels() map[string]contracts.Level {
 	m["approve deny"] = contracts.LevelAdmin
 	m["approve mode"] = contracts.LevelAdmin
 	m["approve quiet"] = contracts.LevelAdmin
+	m["gateway defaults"] = contracts.LevelAdmin
 	m["approve rule"] = contracts.LevelAdmin
 	m["config set"] = contracts.LevelAdmin
 	m["config unset"] = contracts.LevelAdmin
@@ -170,6 +175,7 @@ func governedLevels() map[string]contracts.Level {
 	m["memory record"] = contracts.LevelWrite
 	m["memory unlink"] = contracts.LevelWrite
 	m["models refresh"] = contracts.LevelWrite
+	m["notice route"] = contracts.LevelAdmin
 	m["org create"] = contracts.LevelWrite
 	m["org invite"] = contracts.LevelWrite
 	m["org remove"] = contracts.LevelWrite
@@ -237,10 +243,24 @@ func governedLevels() map[string]contracts.Level {
 	return m
 }
 
+func terminalVerbs(t *testing.T) map[string]bool {
+	t.Helper()
+	reg := cli.NewRegistry(clitext.NewMessages())
+	if err := terminalcmd.Mount(reg, nil); err != nil {
+		t.Fatal(err)
+	}
+	verbs := make(map[string]bool)
+	leaves := reg.Index().Leaves()
+	for index := range leaves {
+		verbs[terminalcmd.Key(leaves[index].Path...)] = true
+	}
+	return verbs
+}
+
 func TestGovernedVerbsDeclareTheirLevel(t *testing.T) {
 	reg := realRegistry(t)
 	reads, levels := governedReads(), governedLevels()
-	terminal := refusedTerminalRuns(t)
+	terminal := terminalVerbs(t)
 	seen := make(map[string]bool)
 	leaves := reg.Index().Leaves()
 	for index := range leaves {
@@ -250,12 +270,12 @@ func TestGovernedVerbsDeclareTheirLevel(t *testing.T) {
 		}
 		verb := strings.Join(leaf.Path, " ")
 		seen[verb] = true
-		checkGovernedVerb(t, verb, *leaf, leaf.Self || terminal[verb] != nil, reads, levels)
+		checkGovernedVerb(t, verb, *leaf, leaf.Self || terminal[verb], reads, levels)
 	}
 	checkGovernedTableMounted(t, seen, reads, levels)
 }
 
-func checkGovernedVerb(t *testing.T, verb string, declared contracts.Facts, outsideDaemon bool, reads []string, levels map[string]contracts.Level) {
+func checkGovernedVerb(t *testing.T, verb string, declared command.Facts, outsideDaemon bool, reads []string, levels map[string]contracts.Level) {
 	t.Helper()
 	want, leveled := levels[verb]
 	switch {
@@ -270,21 +290,21 @@ func checkGovernedVerb(t *testing.T, verb string, declared contracts.Facts, outs
 	}
 }
 
-func checkGovernedRead(t *testing.T, verb string, declared contracts.Facts) {
+func checkGovernedRead(t *testing.T, verb string, declared command.Facts) {
 	t.Helper()
 	if declared.Effect != contracts.EffectRead {
 		t.Errorf("%q: a read must declare Reads()", verb)
 	}
 }
 
-func checkGovernedUnresourced(t *testing.T, verb string, declared contracts.Facts) {
+func checkGovernedUnresourced(t *testing.T, verb string, declared command.Facts) {
 	t.Helper()
 	if declared.Effect == contracts.EffectRead || declared.Resource != "" {
 		t.Errorf("%q: an own-membership or terminal verb declares no level, got effect=%v resource=%q", verb, declared.Effect, declared.Resource)
 	}
 }
 
-func checkGovernedWrite(t *testing.T, verb string, declared contracts.Facts, want contracts.Level) {
+func checkGovernedWrite(t *testing.T, verb string, declared command.Facts, want contracts.Level) {
 	t.Helper()
 	if declared.Effect == contracts.EffectRead {
 		t.Errorf("%q: a write must not declare Reads()", verb)

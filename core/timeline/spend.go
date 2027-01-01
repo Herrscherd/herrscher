@@ -1,58 +1,65 @@
 package timeline
 
-import contracts "github.com/Herrscherd/herrscher-contracts"
+import (
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
+)
 
-// The kinds of the backend events that carry what a turn spent.
+// Kinds of backend events that carry usage.
 const (
 	BackendKindUsage  = "usage"
 	BackendKindResult = "result"
 )
 
-// Spend is what a turn has spent so far, as its backend reports it. The zero value is a turn that spent nothing.
-type Spend struct {
-	Cost        float64
-	Output      int
-	Input       int
-	CacheRead   int
-	CacheCreate int
-	Models      []contracts.ModelUsage
-}
-
-// Absorb counts one backend event: a usage adds its output, the final result replaces the running total, and a figure the event does not report keeps the earlier one.
-func (s *Spend) Absorb(event contracts.BackendEvent) {
+// Absorb adds the usage that event reports to spend.
+func Absorb(spend *contracts.Spend, event backend.Event) {
 	switch event.Kind {
 	case BackendKindUsage:
 		if ReportsCount(event.OutTokens) {
-			s.Output += event.OutTokens
+			spend.Tokens += event.OutTokens
 		}
-		s.setInputSide(event)
+		setInputSide(spend, event)
 	case BackendKindResult:
 		if ReportsCount(event.OutTokens) {
-			s.Output = event.OutTokens
+			spend.Tokens = event.OutTokens
 		}
-		s.setInputSide(event)
+		setInputSide(spend, event)
 		if ReportsCount(event.Cost) {
-			s.Cost = event.Cost
+			spend.Cost = event.Cost
 		}
 		if len(event.Models) > 0 {
-			s.Models = event.Models
+			spend.Models = event.Models
 		}
 	}
 }
 
-func (s *Spend) setInputSide(event contracts.BackendEvent) {
+func setInputSide(spend *contracts.Spend, event backend.Event) {
 	if ReportsCount(event.InTokens) {
-		s.Input = event.InTokens
+		spend.TokensIn = event.InTokens
 	}
 	if ReportsCount(event.CacheRead) {
-		s.CacheRead = event.CacheRead
+		spend.CacheRead = event.CacheRead
 	}
 	if ReportsCount(event.CacheCreate) {
-		s.CacheCreate = event.CacheCreate
+		spend.CacheCreate = event.CacheCreate
 	}
 }
 
-// Event returns the spend as the token and cost fields of an event.
-func (s *Spend) Event() contracts.Event {
-	return contracts.Event{Cost: s.Cost, Tokens: s.Output, TokensIn: s.Input, CacheRead: s.CacheRead, CacheCreate: s.CacheCreate, Models: s.Models}
+// SpendOf returns the spend a body carries, false for a body that carries none.
+func SpendOf(body contracts.EventBody) (contracts.Spend, bool) {
+	switch body := body.(type) {
+	case contracts.ChunkEvent:
+		return body.Spend, true
+	case contracts.ThinkingEvent:
+		return body.Spend, true
+	case contracts.StatusTextEvent:
+		return body.Spend, true
+	case contracts.StatusToolEvent:
+		return body.Spend, true
+	case contracts.ToolDoneEvent:
+		return body.Spend, true
+	case contracts.ReplyEvent:
+		return body.Spend, true
+	}
+	return contracts.Spend{}, false
 }

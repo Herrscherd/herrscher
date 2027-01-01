@@ -59,3 +59,12 @@ func TestASessionSpeaksTheLanguageRecordedForIt(t *testing.T) {
 		}
 	}
 }
+
+func TestTheLanguageOfASessionFallsBackToTheOperator(t *testing.T) {
+	if got := (state.Session{Language: "fr"}).LanguageOr(i18n.English); got != i18n.French {
+		t.Fatalf("LanguageOr on a French session = %v, want French", got)
+	}
+	if got := (state.Session{}).LanguageOr(i18n.French); got != i18n.French {
+		t.Fatalf("LanguageOr on a session that chose nothing = %v, want the one of the operator", got)
+	}
+}

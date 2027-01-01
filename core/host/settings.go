@@ -6,7 +6,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
@@ -25,18 +25,18 @@ var errEnvRequestUnheard = localized.NewSentinel(clitext.HostFaultEnvRequestUnhe
 type settingsSources struct {
 	envFile    func() string
 	configFile func() string
-	plugins    func() []contracts.Plugin
+	plugins    func() []plugin.Plugin
 }
 
 func daemonSettings(configPath string) settingsSources {
 	return settingsSources{
 		envFile:    daemonEnvFile,
 		configFile: func() string { return configPathOr(configPath) },
-		plugins:    contracts.Default.Plugins,
+		plugins:    plugin.Default.Plugins,
 	}
 }
 
-func mountSettings(reg *cli.Registry, messages *clitext.Messages, lang languageSource, sources settingsSources, notices *noticeSlot, daemon *settings.Daemon) error {
+func mountSettings(reg *cli.Registry, messages *clitext.Messages, lang languageSource, sources settingsSources, line operatorLine, daemon *settings.Daemon) error {
 	variables := settings.NewVariables(settings.Places{File: sources.envFile, Vault: vault.DefaultDir})
 	return settingscmd.Mount(reg, settingscmd.Needs{
 		Messages:  messages,
@@ -48,8 +48,14 @@ func mountSettings(reg *cli.Registry, messages *clitext.Messages, lang languageS
 		Vault: func(lang i18n.Language) settingscmd.VaultVoice {
 			return vaultcmd.Keeper{Messages: messages, Language: lang}
 		},
-		AskOperator: notices.askOperator,
+		AskOperator: envRequestOn(line),
 	})
+}
+
+func envRequestOn(line operatorLine) func(session, key, reason string) error {
+	return func(session, key, reason string) error {
+		return line.Ask(session, contracts.Notice{Code: contracts.CodeDaemonEnvRequested, Args: []contracts.Arg{contracts.Text(clitext.ParamKey, key), contracts.Text(clitext.ParamReason, reason)}})
+	}
 }
 
 func daemonEnvFile() string {

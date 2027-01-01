@@ -2,46 +2,34 @@ package host
 
 import (
 	"context"
-	"os"
 
-	"github.com/Herrscherd/herrscher-contracts/i18n"
-
-	"github.com/Herrscherd/herrscher/core/accounts"
+	"github.com/Herrscherd/herrscher/core/agentlaunch"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/session/account"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/hostview"
 	"github.com/Herrscherd/herrscher/core/internal/state/sessionstore"
 )
 
-func localProfiles(messages *clitext.Messages) sessionstore.Profiles {
-	return sessionstore.Profiles{
-		Open: func() (accounts.Store, error) { return accountStore(messages, "") },
-		Home: func() (string, error) { return userHome(messages) },
-	}
+type bridgeRestarter interface {
+	RestartBridge(name string) error
 }
 
-func userHome(messages *clitext.Messages) (string, error) {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return "", messages.CausedFailure(i18n.English, err, clitext.AccountHome, nil)
-	}
-	return home, nil
-}
-
-func newAccountDesk(messages *clitext.Messages, store *state.State, sessions *sessionTable, placer hostPlacer) *account.Desk {
+func newAccountDesk(messages *clitext.Messages, store *state.State, sessions *sessionTable, placer hostview.Placer, bridges bridgeRestarter) *account.Desk {
 	return account.New(account.Needs{
 		Sessions: sessionstore.Accounts{Store: store},
-		Profiles: localProfiles(messages),
+		Profiles: agentlaunch.LocalProfiles(messages),
 		Claim:    sessions.ClaimTurnSlot,
-		Ends:     placer.accountEndFor,
-		Restart:  restartBridge,
+		Ends:     placer.AccountEnd,
+		Restart:  restartOf(bridges),
 	})
 }
 
-func restartBridge(ctx context.Context, name string) error {
-	restarter, running := restarterFrom(ctx)
-	if !running {
-		return nil
+func restartOf(bridges bridgeRestarter) func(ctx context.Context, name string) error {
+	return func(_ context.Context, name string) error {
+		if bridges == nil {
+			return nil
+		}
+		return bridges.RestartBridge(name)
 	}
-	return restarter.RestartBridge(name)
 }

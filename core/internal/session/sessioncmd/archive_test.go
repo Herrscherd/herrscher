@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/home"
 	"github.com/Herrscherd/herrscher/core/internal/session/parkedturns"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
@@ -81,7 +80,7 @@ func archiveTextWithKeptTurns(t *testing.T, kept int) string {
 		t.Fatal(err)
 	}
 	for index := range kept {
-		turn := parkedturns.Turn{ID: strconv.Itoa(index), Event: contracts.Event{T: eventwire.EventInput, Text: "kept"}}
+		turn := parkedturns.Turn{ID: strconv.Itoa(index), Event: contracts.Event{Body: contracts.InputEvent{Text: "kept"}}}
 		if _, err := st.AddParkedTurn("keep", turn, 8); err != nil {
 			t.Fatal(err)
 		}

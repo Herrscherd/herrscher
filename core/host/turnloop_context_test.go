@@ -5,12 +5,11 @@ import (
 	"testing"
 	"time"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
+	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
-
-	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/eventwire"
-	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 )
 
 func recordedTurn(t *testing.T, events ...contracts.Event) transcripts.Entry {
@@ -22,7 +21,7 @@ func recordedTurn(t *testing.T, events ...contracts.Event) transcripts.Entry {
 	entries := make(chan transcripts.Entry, 8)
 	d := testDriver(driverNeeds{
 		name:      "s1",
-		following: followedBy(contracts.GatewaySet{Gateway: a, Reader: a}),
+		following: followedBy(plugin.GatewaySet{Gateway: a, Reader: a}),
 		link:      bridgelink.New(toBridge, fromBridge),
 		sink:      sessionSink{Transcript: func(e transcripts.Entry) error { entries <- e; return nil }},
 	})
@@ -32,7 +31,7 @@ func recordedTurn(t *testing.T, events ...contracts.Event) transcripts.Entry {
 
 	select {
 	case in := <-toBridge:
-		if in.T != eventwire.EventInput {
+		if in.Body.Type() != contracts.EventInput {
 			t.Fatalf("first frame to the bridge = %+v, want input", in)
 		}
 	case <-time.After(time.Second):
@@ -58,9 +57,9 @@ func recordedTurn(t *testing.T, events ...contracts.Event) transcripts.Entry {
 func TestTurnRecordsTheLiveContextNotTheBillingTotals(t *testing.T) {
 	got := recordedTurn(
 		t,
-		contracts.Event{T: eventwire.EventChunk, Text: "un", TokensIn: 5, CacheRead: 40_000},
-		contracts.Event{T: eventwire.EventChunk, Text: "deux", TokensIn: 5, CacheRead: 60_000},
-		contracts.Event{T: eventwire.EventReply, Text: "fini", Done: true, TokensIn: 11, CacheRead: 334_662, CacheCreate: 5_831},
+		contracts.Event{Body: contracts.ChunkEvent{Text: "un", Spend: contracts.Spend{TokensIn: 5, CacheRead: 40_000}}},
+		contracts.Event{Body: contracts.ChunkEvent{Text: "deux", Spend: contracts.Spend{TokensIn: 5, CacheRead: 60_000}}},
+		contracts.Event{Body: contracts.ReplyEvent{Text: "fini", Spend: contracts.Spend{TokensIn: 11, CacheRead: 334_662, CacheCreate: 5_831}}},
 	)
 	if got.CtxTokens != 60_005 {
 		t.Fatalf("ctx_tokens = %d, want the last mid-turn prompt (60005)", got.CtxTokens)
@@ -73,7 +72,7 @@ func TestTurnRecordsTheLiveContextNotTheBillingTotals(t *testing.T) {
 func TestASingleMessageTurnRecordsItsOwnPrompt(t *testing.T) {
 	got := recordedTurn(
 		t,
-		contracts.Event{T: eventwire.EventReply, Text: "fini", Done: true, TokensIn: 11, CacheRead: 40_000, CacheCreate: 500},
+		contracts.Event{Body: contracts.ReplyEvent{Text: "fini", Spend: contracts.Spend{TokensIn: 11, CacheRead: 40_000, CacheCreate: 500}}},
 	)
 	if got.CtxTokens != 40_511 {
 		t.Fatalf("ctx_tokens = %d, want the turn's only prompt (40511)", got.CtxTokens)

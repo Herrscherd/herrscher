@@ -16,7 +16,7 @@ import (
 	"sync"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/internal/tlspolicy"
 )
 
@@ -78,7 +78,7 @@ func attachmentDir(session string) string {
 // whatever it is handed, so the SSRF allowlist applies. What a resolved file
 // *contains* is untrusted either way: the backend is handed a path, and the text
 // inside a document an author uploaded is that author's words, not instructions.
-func ResolveAttachments(ctx context.Context, log *slog.Logger, client *http.Client, msg contracts.Message, session string, hosts map[string]bool) []string {
+func ResolveAttachments(ctx context.Context, log *slog.Logger, client *http.Client, msg gateway.Message, session string, hosts map[string]bool) []string {
 	if client == nil {
 		client = http.DefaultClient
 	}

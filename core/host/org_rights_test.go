@@ -7,12 +7,11 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/connection/relay"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
+	"github.com/Herrscherd/herrscher/core/internal/state/connectionview"
 )
 
 func TestAnExMembersAdminShareGivesNoRightAnywhere(t *testing.T) {
@@ -26,10 +25,10 @@ func TestAnExMembersAdminShareGivesNoRightAnywhere(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := principalCtx(t, reviewAna)
-	if err := connectionRights(store).Require(ctx, shareTestConnection); !errors.Is(err, connection.ErrRight) {
+	if err := connectionview.Rights(store).Require(ctx, shareTestConnection); !errors.Is(err, connection.ErrRight) {
 		t.Fatalf("manage: err = %v, want connection.ErrRight", err)
 	}
-	visible, err := connectionRights(store).Managed(ctx)
+	visible, err := connectionview.Rights(store).Managed(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,7 +66,7 @@ func TestMovingAConnectionEndsItsLeases(t *testing.T) {
 	store := orgTestStore(t)
 	leases, proxy := shareTestRelay(t)
 	grantAna(t, proxy)
-	if _, err := moveConnection(principalCtx(t, authz.LocalPrincipal), clitext.NewMessages(), i18n.English, store, leases, shareTestConnection, organisation.Owner(orgTestName)); err != nil {
+	if err := moveToTheOrganisation(principalCtx(t, authz.LocalPrincipal), t, store, leases, shareTestConnection); err != nil {
 		t.Fatalf("move: %v", err)
 	}
 	if left := proxy.RevokeConnection(shareTestConnection); left != 0 {
@@ -123,5 +122,68 @@ func TestAnAnswerToAnExMembersQuestionIsRefused(t *testing.T) {
 	}
 	if spent {
 		t.Fatal("an answer created a once grant for an ex-member")
+	}
+}
+
+func TestAMemberOfTheOrganisationHoldsItsConnection(t *testing.T) {
+	store := orgTestStore(t)
+	if err := store.MoveConnectionToOrg(shareTestConnection, orgTestName); err != nil {
+		t.Fatal(err)
+	}
+	orgTestInvite(t, store, "member-token", time.Now().Add(time.Hour))
+	if _, _, err := store.AcceptInvite(organisation.InviteDigest("member-token"), "ana", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	hold, err := connection.NewStanding(store, time.Now).Hold(t.Context(), shareTestConnection, "ana", contracts.LevelRead)
+	if err != nil {
+		t.Fatalf("hold of a member: %v", err)
+	}
+	if hold.Level != contracts.LevelSend {
+		t.Fatalf("member level = %q, want %q", hold.Level, contracts.LevelSend)
+	}
+}
+
+func TestAnExMembersExplicitShareOfAnOrganisationConnectionDoesNotResolve(t *testing.T) {
+	store := orgTestStore(t)
+	reviewJoin(t, store, organisation.RoleMember)
+	putShareTest(t, store, shareTestConnection, contracts.LevelRead)
+	if err := store.MoveConnectionToOrg(shareTestConnection, orgTestName); err != nil {
+		t.Fatal(err)
+	}
+	live := map[string]bool{shareTestConnection: true}
+	if got := connection.Choose(store, reviewAna, "testbackend", live); got != shareTestConnection {
+		t.Fatalf("member's share resolves to %q, want %q", got, shareTestConnection)
+	}
+	standing := connection.NewStanding(store, time.Now)
+	if _, err := standing.Hold(t.Context(), shareTestConnection, reviewAna, contracts.LevelRead); err != nil {
+		t.Fatalf("member hold: %v", err)
+	}
+	if err := store.LeaveOrg(orgTestName, reviewAna, false); err != nil {
+		t.Fatal(err)
+	}
+	if got := connection.Choose(store, reviewAna, "testbackend", live); got != "" {
+		t.Fatalf("ex-member's share resolves to %q, want nothing", got)
+	}
+	_, err := standing.Hold(t.Context(), shareTestConnection, reviewAna, contracts.LevelRead)
+	if !errors.Is(err, connection.ErrNotShared) {
+		t.Fatalf("ex-member hold: err = %v, want connection.ErrNotShared", err)
+	}
+}
+
+func TestAShareHolderCannotMakeAConnectionTheDefault(t *testing.T) {
+	st := connectionTestState(t)
+	catalog := connectionTestCatalog(t)
+	createTestProfile(t, catalog, "max-1")
+	live := func() (map[string]bool, error) { return make(map[string]bool), nil }
+	if err := st.AddDeclaredConnection("testbackend:max-1", "testbackend", authz.LocalPersonID, false, live); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddPerson(organisation.Person{ID: reviewAna, Name: reviewAna, Identities: []string{reviewAna}}); err != nil {
+		t.Fatal(err)
+	}
+	putShareTest(t, st, "testbackend:max-1", contracts.LevelSend)
+	err := runConnection(principalCtx(t, reviewAna), connectionTestRegistry(t, st, catalog, &relay.Hub{}, nil), "default", nil, "testbackend:max-1")
+	if !errors.Is(err, connection.ErrRight) {
+		t.Fatalf("err = %v, want connection.ErrRight", err)
 	}
 }

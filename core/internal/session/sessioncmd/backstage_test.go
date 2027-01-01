@@ -5,9 +5,8 @@ import (
 	"errors"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/session/backstage"
 	"github.com/Herrscherd/herrscher/core/internal/session/exchange"
@@ -28,7 +27,7 @@ func (s *backstageStub) Read(_ context.Context, session string, limit int) (back
 
 func runBackstage(t *testing.T, stub *backstageStub, args ...string) (string, error) {
 	t.Helper()
-	declare := func(_ *clitext.Messages, name func(verb string) contracts.Name) contracts.LeafNode {
+	declare := func(_ *clitext.Messages, name func(verb string) command.Name) command.LeafNode {
 		return Backstage(name, stub)
 	}
 	return run(t, declare, i18n.English, append([]string{verbBackstage}, args...)...)

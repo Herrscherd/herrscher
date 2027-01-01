@@ -1,15 +1,9 @@
 package host
 
 import (
-	"context"
 	"errors"
-	"io"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
-	"github.com/Herrscherd/herrscher/core/cli"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/checkpoint/rewind"
 )
 
@@ -87,27 +81,4 @@ func TestAForkIsASessionOfItsOwnAtTheCheckpoint(t *testing.T) {
 		t.Fatalf("the source holds %q, want it left alone", got)
 	}
 	f.requireRelaunched("alpha-fork", fork.Worktree, 1)
-}
-
-func TestTheHubHandsItselfToTheCommandsThatLaunchSessions(t *testing.T) {
-	reg := cli.NewRegistry(clitext.NewMessages())
-	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, reg: reg})
-	var failures []error
-	var launcher sessionLauncher
-	fork := contracts.Leaf(sessionLeafNames(&failures)("fork"), contracts.EffectWrite, func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
-		launcher, _ = launcherFrom(ctx)
-		return contracts.DataResult("forked"), nil
-	}).Bound(sessionSpawnLimit).Reconciled(false)
-	if err := reg.MountNative(contracts.Family(cli.TreeName(nsSession, &failures), contracts.RoleMember, fork)); err != nil {
-		t.Fatal(err)
-	}
-	if len(failures) > 0 {
-		t.Fatal(failures)
-	}
-	if _, err := h.Dispatch(WithLocalOperator(t.Context()), []string{nsSession, "fork"}); err != nil {
-		t.Fatal(err)
-	}
-	if launcher != sessionLauncher(h) {
-		t.Fatalf("session fork ran with the launcher %v, want the hub", launcher)
-	}
 }

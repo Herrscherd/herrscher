@@ -13,9 +13,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/checkpoint/rewind"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/session/turn"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
@@ -23,7 +25,7 @@ import (
 
 func makeBlockingTranscript(t *testing.T, h *hub, name string) string {
 	t.Helper()
-	path := transcripts.Path(h.partDir, name)
+	path := transcripts.Path(h.records.partDir, name)
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +59,7 @@ func unblockTranscript(path string) {
 
 func startBlockedTranscriptWrite(t *testing.T, h *hub, name string) <-chan struct{} {
 	t.Helper()
-	sink := h.liveSink(state.Session{Person: authz.LocalPersonID, Name: name, ChannelID: "c1"})
+	sink := h.records.liveSink(state.Session{Person: authz.LocalPersonID, Name: name, ChannelID: "c1"})
 	written := make(chan struct{})
 	go func() {
 		defer close(written)
@@ -68,7 +70,7 @@ func startBlockedTranscriptWrite(t *testing.T, h *hub, name string) <-chan struc
 }
 
 func TestStopWaitsForAPersistentWriteInFlight(t *testing.T) {
-	name := "persist-" + newTurnID()
+	name := "persist-" + turn.NewID()
 	h := newInflightHub(t, name, time.Minute, io.Discard)
 	path := makeBlockingTranscript(t, h, name)
 	written := startBlockedTranscriptWrite(t, h, name)
@@ -78,12 +80,12 @@ func TestStopWaitsForAPersistentWriteInFlight(t *testing.T) {
 		unblockTranscript(path)
 	})
 
-	h.stopLive()
+	h.presence.StopLive()
 
 	select {
 	case <-written:
 	case <-time.After(300 * time.Millisecond):
-		t.Fatal("stopLive returned while the transcript write was still in flight: the last entry is lost")
+		t.Fatal("StopLive returned while the transcript write was still in flight: the last entry is lost")
 	}
 }
 
@@ -92,16 +94,18 @@ func TestPersistWriteInFlightIsAwaitedByEveryStopPath(t *testing.T) {
 		name string
 		stop func(h *hub, name string)
 	}{
-		{name: "stopLive", stop: func(h *hub, _ string) { h.stopLive() }},
+		{name: "StopLive", stop: func(h *hub, _ string) { h.presence.StopLive() }},
 		{name: "closeAndRemoveSockets", stop: func(h *hub, _ string) { obs.LogCleanup(h.closeAndRemoveSockets()) }},
-		{name: "goDead then stopLive", stop: func(h *hub, name string) {
-			h.goDead(name)
-			h.stopLive()
+		{name: "the session leaves then StopLive", stop: func(h *hub, name string) {
+			_, err := h.st.RemoveSession(name)
+			obs.LogCleanup(err)
+			h.presence.Reconcile(context.Background())
+			h.presence.StopLive()
 		}},
 	}
 	for _, c := range stops {
 		t.Run(c.name, func(t *testing.T) {
-			name := "persist-" + newTurnID()
+			name := "persist-" + turn.NewID()
 			h := newInflightHub(t, name, time.Minute, io.Discard)
 			path := makeBlockingTranscript(t, h, name)
 			written := startBlockedTranscriptWrite(t, h, name)
@@ -123,7 +127,7 @@ func TestPersistWriteInFlightIsAwaitedByEveryStopPath(t *testing.T) {
 }
 
 func TestStopStaysBoundedWhenAPersistentWriteNeverEnds(t *testing.T) {
-	name := "persist-" + newTurnID()
+	name := "persist-" + turn.NewID()
 	warnings := &warntest.Buffer{}
 	h := newInflightHub(t, name, time.Minute, warnings)
 	path := makeBlockingTranscript(t, h, name)
@@ -131,22 +135,22 @@ func TestStopStaysBoundedWhenAPersistentWriteNeverEnds(t *testing.T) {
 	t.Cleanup(func() { unblockTranscript(path) })
 
 	started := time.Now()
-	returned := warntest.Background(h.stopLive)
+	returned := warntest.Background(h.presence.StopLive)
 	select {
 	case <-returned:
 	case <-time.After(persistWriteGrace + 10*time.Second):
-		t.Fatal("stopLive never returned while a persistent write never ended")
+		t.Fatal("StopLive never returned while a persistent write never ended")
 	}
 	if elapsed := time.Since(started); elapsed > persistWriteGrace+5*time.Second {
-		t.Fatalf("stopLive took %v with a stuck persistent write, want about %v", elapsed, persistWriteGrace)
+		t.Fatalf("StopLive took %v with a stuck persistent write, want about %v", elapsed, persistWriteGrace)
 	}
 	if !strings.Contains(warnings.String(), persistOverrunText(h)) {
-		t.Fatalf("stopLive went on without warning about the stuck write: %q", warnings.String())
+		t.Fatalf("StopLive went on without warning about the stuck write: %q", warnings.String())
 	}
 }
 
 func TestStopAndSocketCloseShareOnePersistBudget(t *testing.T) {
-	name := "persist-" + newTurnID()
+	name := "persist-" + turn.NewID()
 	warnings := &warntest.Buffer{}
 	h := newInflightHub(t, name, time.Minute, warnings)
 	path := makeBlockingTranscript(t, h, name)
@@ -154,7 +158,7 @@ func TestStopAndSocketCloseShareOnePersistBudget(t *testing.T) {
 	t.Cleanup(func() { unblockTranscript(path) })
 
 	started := time.Now()
-	h.stopLive()
+	h.presence.StopLive()
 	obs.LogCleanup(h.closeAndRemoveSockets())
 	if elapsed := time.Since(started); elapsed >= persistWriteGrace+time.Second {
 		t.Fatalf("stop then socket close took %v with a stuck write: the persist budget was spent twice, want about %v", elapsed, persistWriteGrace)
@@ -186,13 +190,13 @@ func (b *blockingCheckpoints) unblock() {
 }
 
 func TestStopWaitsForACheckpointInFlight(t *testing.T) {
-	name := "persist-" + newTurnID()
+	name := "persist-" + turn.NewID()
 	h := newInflightHub(t, name, time.Minute, io.Discard)
 	taking := newBlockingCheckpoints()
-	h.checkpoints = taking
+	h.records.checkpoints = taking
 	t.Cleanup(taking.unblock)
 	sess := state.Session{Person: authz.LocalPersonID, Name: name, Incarnation: "inc_test", ChannelID: "c1", Worktree: t.TempDir()}
-	taken := warntest.Background(func() { h.takeCheckpoint(t.Context(), sess, "turn-1", "texte") })
+	taken := warntest.Background(func() { h.records.takeCheckpoint(t.Context(), sess, "turn-1", "texte") })
 	select {
 	case <-taking.entered:
 	case <-time.After(5 * time.Second):
@@ -201,27 +205,27 @@ func TestStopWaitsForACheckpointInFlight(t *testing.T) {
 	releaseTimer := time.AfterFunc(time.Second, taking.unblock)
 	t.Cleanup(func() { releaseTimer.Stop() })
 
-	h.stopLive()
+	h.presence.StopLive()
 
 	select {
 	case <-taken:
 	case <-time.After(300 * time.Millisecond):
-		t.Fatal("stopLive returned while the checkpoint was still being taken")
+		t.Fatal("StopLive returned while the checkpoint was still being taken")
 	}
 }
 
 func TestWriteStartedAfterThePersistDeadlineIsAnnounced(t *testing.T) {
-	name := "persist-" + newTurnID()
+	name := "persist-" + turn.NewID()
 	warnings := &warntest.Buffer{}
 	h := newInflightHub(t, name, time.Minute, warnings)
-	h.persists.Await(h.warnPersistOverrun)
-	h.persists.Stop()
-	if err := os.MkdirAll(filepath.Dir(transcripts.Path(h.partDir, name)), 0o700); err != nil {
+	h.presence.StopLive()
+	h.sessions.persists.Stop()
+	if err := os.MkdirAll(filepath.Dir(transcripts.Path(h.records.partDir, name)), 0o700); err != nil {
 		t.Fatal(err)
 	}
 
 	for range 2 {
-		if err := h.appendTranscript(name, transcripts.Entry{Role: "user", Text: "tardive"}); err != nil {
+		if err := h.records.trail.Write(name, transcripts.Entry{Role: "user", Text: "tardive"}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -229,7 +233,7 @@ func TestWriteStartedAfterThePersistDeadlineIsAnnounced(t *testing.T) {
 	if got := strings.Count(warnings.String(), persistOverrunText(h)); got != 1 {
 		t.Fatalf("a write started after the deadline was announced %d times, want exactly once: %q", got, warnings.String())
 	}
-	landed := transcripts.Read(discardLogger(), transcripts.Path(h.partDir, name), 10)
+	landed := transcripts.Read(discardLogger(), transcripts.Path(h.records.partDir, name), 10)
 	if len(landed) != 2 {
 		t.Fatalf("the writes started after the deadline left %d entries in the transcript, want 2: they are performed, not cut", len(landed))
 	}
@@ -238,6 +242,22 @@ func TestWriteStartedAfterThePersistDeadlineIsAnnounced(t *testing.T) {
 func awaitPersistWriteInFlight(t *testing.T, h *hub) {
 	t.Helper()
 	awaitSignal(t, pollEvery(t, time.Millisecond), "the write enters the persist group: its caller is wired to the write tracker", func() bool {
-		return h.persists.Pending() > 0
+		return h.sessions.persists.Pending() > 0
 	})
+}
+
+func newInflightHub(t *testing.T, name string, grace time.Duration, warnings io.Writer, opts ...func(*hubNeeds)) *hub {
+	t.Helper()
+	layout := isolatedRuntimeDir(t)
+	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: name, ChannelID: "c1"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	h := newHub(adjusted(hubNeeds{
+		store: st, bridges: &stubBridges{}, partDir: t.TempDir(), approvals: testApprovals(t), sessions: idleTable(),
+		writes: config.PluginWritesAllow, warnings: warnings, teardownGrace: grace, runtime: layout,
+	}, opts))
+	t.Cleanup(h.sink.Close)
+	t.Cleanup(h.presence.StopLive)
+	return h
 }

@@ -10,6 +10,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
 func TestTextRefusesAnUndeclaredKey(t *testing.T) {
@@ -145,13 +146,13 @@ func TestHostRepliesRenderInEachLanguage(t *testing.T) {
 	}
 }
 
-func registerPlugins(t *testing.T, plugins ...contracts.Plugin) {
+func registerPlugins(t *testing.T, plugins ...plugin.Plugin) {
 	t.Helper()
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
-	contracts.Default = contracts.Registry{}
+	saved := plugin.Default
+	t.Cleanup(func() { plugin.Default = saved })
+	plugin.Default = plugin.Registry{}
 	for idx := range plugins {
-		contracts.Default.Register(plugins[idx])
+		plugin.Default.Register(plugins[idx])
 	}
 }
 
@@ -166,8 +167,8 @@ func localeEntry(key, text string) string {
 	return fmt.Sprintf(`[{"id":%q,"description":"","other":%q}]`, key, text)
 }
 
-func verbPlugin(kind, en, fr string) contracts.Plugin {
-	return contracts.Plugin{
+func verbPlugin(kind, en, fr string) plugin.Plugin {
+	return plugin.Plugin{
 		Manifest: contracts.Manifest{Kind: kind, Category: contracts.CategorySkills},
 		Catalog:  pluginLocales("fake.verb.help", en, fr),
 	}
@@ -213,7 +214,7 @@ func TestPluginKeyCollisionIsRefused(t *testing.T) {
 }
 
 func TestPluginCatalogErrorNamesThePlugin(t *testing.T) {
-	registerPlugins(t, contracts.Plugin{
+	registerPlugins(t, plugin.Plugin{
 		Manifest: contracts.Manifest{Kind: "broken", Category: contracts.CategorySkills},
 		Catalog:  fstest.MapFS{"en.json": &fstest.MapFile{Data: []byte("not json")}, "fr.json": &fstest.MapFile{Data: []byte("[]")}},
 	})
@@ -235,7 +236,7 @@ func (c countingCatalog) Open(name string) (fs.File, error) {
 
 func TestRenderingDoesNotRereadThePluginCatalog(t *testing.T) {
 	opens := 0
-	registerPlugins(t, contracts.Plugin{
+	registerPlugins(t, plugin.Plugin{
 		Manifest: contracts.Manifest{Kind: "counted", Category: contracts.CategorySkills},
 		Catalog:  countingCatalog{fsys: pluginLocales("fake.verb.help", "Do the thing", "Fais la chose"), opens: &opens},
 	})
@@ -262,7 +263,7 @@ func TestRenderingDoesNotRereadThePluginCatalog(t *testing.T) {
 }
 
 func TestTextFacadeRendersLikeAnOwner(t *testing.T) {
-	registerPlugins(t, contracts.Plugin{
+	registerPlugins(t, plugin.Plugin{
 		Manifest: contracts.Manifest{Kind: "counted", Category: contracts.CategorySkills},
 		Catalog:  countingCatalog{fsys: pluginLocales("fake.verb.help", "Do the thing", "Fais la chose"), opens: new(int)},
 	})

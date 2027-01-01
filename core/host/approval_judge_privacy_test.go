@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
@@ -20,10 +21,11 @@ func secretVerbRequest(t *testing.T, args ...string) approval.Request {
 	if !ok {
 		t.Fatalf("%v does not resolve to a command", args)
 	}
+	call := admission.Call{Path: path, Input: input, Args: args}
 	return approval.Request{
 		Tool:    approval.VerbTool,
-		Subject: h.callSubject(path, input, args),
-		Shown:   h.displaySubject(path, input, h.callSubject(path, input, args)),
+		Subject: h.door.gate().Subject(call),
+		Shown:   h.door.gate().Shown(call),
 	}
 }
 

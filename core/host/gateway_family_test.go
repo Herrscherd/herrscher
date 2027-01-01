@@ -1,0 +1,125 @@
+package host
+
+import (
+	"encoding/json"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/noticeroute"
+	"github.com/Herrscherd/herrscher/core/internal/state"
+)
+
+func gatewayFamilyFor(t *testing.T, boot []string) gatewayFamily {
+	t.Helper()
+	st, err := state.LoadState(filepath.Join(t.TempDir(), "state.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return gatewayFamily{store: st, sessions: &sessionTable{messages: clitext.NewMessages()}, boot: boot}
+}
+
+func TestNewSessionsKeepTheBootDefaultsUntilAChoiceIsSaved(t *testing.T) {
+	st, err := state.LoadState(filepath.Join(t.TempDir(), "state.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := surfacesForNewSession(st, []string{"pager"}, []string{"pager", "chat"})
+	if len(got) != 1 || got[0] != "pager" {
+		t.Fatalf("surfaces = %v, want the boot default mail", got)
+	}
+}
+
+func TestASavedChoiceReplacesTheBootDefaults(t *testing.T) {
+	family := gatewayFamilyFor(t, []string{"pager"})
+	must(t, family.store.SaveDefaultGatewaySurfaces([]string{"chat"}))
+	got := surfacesForNewSession(family.store, family.boot, []string{"chat", "pager"})
+	if len(got) != 1 || got[0] != "chat" {
+		t.Fatalf("surfaces = %v, want the saved chat", got)
+	}
+}
+
+func TestAnUnpluggedSavedGatewayIsIgnoredSilently(t *testing.T) {
+	st, err := state.LoadState(filepath.Join(t.TempDir(), "state.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	must(t, st.SaveDefaultGatewaySurfaces([]string{"chat", "ghost"}))
+	got := surfacesForNewSession(st, nil, []string{"chat"})
+	if len(got) != 1 || got[0] != "chat" {
+		t.Fatalf("surfaces = %v, want chat only", got)
+	}
+}
+
+func TestASavedAppOnlyChoiceBindsNoGateway(t *testing.T) {
+	family := gatewayFamilyFor(t, []string{"chat"})
+	must(t, family.store.SaveDefaultGatewaySurfaces([]string{}))
+	if got := family.surfaces(); len(got) != 0 {
+		t.Fatalf("surfaces = %v, want none", got)
+	}
+}
+
+func TestAnUnknownGatewayIsRefusedBeforeAnythingIsWritten(t *testing.T) {
+	family := gatewayFamilyFor(t, nil)
+	if _, err := family.parseSurfaces("chat,ghost"); err == nil {
+		t.Fatal("parseSurfaces accepted an unplugged gateway")
+	}
+	if _, saved := family.store.DefaultGatewaySurfaces(); saved {
+		t.Fatal("a refused gateway was saved")
+	}
+}
+
+func TestAnUnknownAskIsRefusedBeforeAnythingIsWritten(t *testing.T) {
+	family := gatewayFamilyFor(t, nil)
+	if _, _, err := family.validatedDefaults("app", "sometimes"); err == nil {
+		t.Fatal("validatedDefaults accepted the ask sometimes")
+	}
+	if policy := family.store.NoticePolicy(); policy.Ask != noticeroute.AskEverywhere {
+		t.Fatalf("ask = %q after a refusal, want everywhere", policy.Ask)
+	}
+}
+
+func TestGatewayListJSONCarriesDefaultsAndEmptyLists(t *testing.T) {
+	family := gatewayFamilyFor(t, nil)
+	data, err := json.Marshal(family.listing())
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(data)
+	for _, want := range []string{`"defaults":{"surfaces":[],"ask":"everywhere"}`, `"gateways":[]`} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("list JSON %s lacks %s", text, want)
+		}
+	}
+}
+
+func TestApprovalIsAskedOnlyWhereTheRoutesAllowIt(t *testing.T) {
+	cases := []struct {
+		name    string
+		policy  noticeroute.Policy
+		origin  noticeroute.Origin
+		surface string
+		want    bool
+	}{
+		{"everywhere asks every surface", noticeroute.Policy{}, noticeroute.Origin{}, "pager", true},
+		{"a cut approval is not asked on its surface", noticeroute.Policy{Off: map[noticeroute.Event][]string{noticeroute.Approval: {"pager"}}}, noticeroute.Origin{}, "pager", false},
+		{"app asks no surface", noticeroute.Policy{Ask: noticeroute.AskApp}, noticeroute.Origin{}, "chat", false},
+		{"active asks the origin surface", noticeroute.Policy{Ask: noticeroute.AskActive}, noticeroute.Origin{Surface: "chat", Known: true}, "chat", true},
+		{"active skips another surface", noticeroute.Policy{Ask: noticeroute.AskActive}, noticeroute.Origin{Surface: "chat", Known: true}, "pager", false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := asksSurface(tc.policy, tc.origin, tc.surface); got != tc.want {
+				t.Fatalf("asksSurface = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func must(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+}

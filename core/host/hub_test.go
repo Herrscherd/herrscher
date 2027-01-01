@@ -1,7 +1,6 @@
 package host
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"os"
@@ -11,7 +10,11 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
+	contractsforge "github.com/Herrscherd/herrscher-contracts/forge"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
@@ -19,61 +22,59 @@ import (
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 	"github.com/Herrscherd/herrscher/core/instance"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/connection/hosted"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/internal/supervisor"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
 )
 
-func hubWith(t *testing.T, path []string, got *contracts.Input) *hub {
+func hubWith(t *testing.T, path []string, got *command.Input) *hub {
 	t.Helper()
-	return hubRunning(t, path, func(_ context.Context, in contracts.Input) (contracts.Result, error) {
+	return hubRunning(t, path, func(_ context.Context, in command.Input) (contracts.Result, error) {
 		*got = in
 		return contracts.DataResult("ok"), nil
 	})
 }
 
-func hubRunning(t *testing.T, path []string, run func(context.Context, contracts.Input) (contracts.Result, error)) *hub {
+func hubRunning(t *testing.T, path []string, run func(context.Context, command.Input) (contracts.Result, error)) *hub {
 	t.Helper()
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessionTab := idleTable()
 	approvalTab := testApprovals(t, servedTo(sessionTab))
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	st := state.NewState(t.TempDir() + "/s.json")
-	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
+	sup := idleSupervisor(ctx, t)
 	r := cli.NewRegistry(clitext.NewMessages())
 	if len(path) != 2 {
 		t.Fatalf("hubRunning mounts a family and a verb, got %v", path)
 	}
-	mountTestFamily(t, r, path[0], contracts.Leaf(mustName(t, path[1]), contracts.EffectWrite, run).Param("name", clitext.CmdParamSessionName, true).Help(clitext.CmdParamHealthDeep))
-	h := newHub(st, sup, nil, t.TempDir(), r, nil, approvalTab, sessionTab, config.PluginWritesAllow)
-	h.runtime = isolatedRuntimeDir(t)
+	mountTestFamily(t, r, path[0], command.Leaf(mustName(t, path[1]), contracts.EffectWrite, run).Param("name", clitext.CmdParamSessionName, true).Help(clitext.CmdParamHealthDeep))
+	h := newHub(hubNeeds{store: st, bridges: sup, partDir: t.TempDir(), reg: r, approvals: approvalTab, sessions: sessionTab, writes: config.PluginWritesAllow, runtime: isolatedRuntimeDir(t)})
 	return h
 }
 
 func TestContributedCommandDoesNotBlockTheHub(t *testing.T) {
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessionTab := idleTable()
 	approvalTab := testApprovals(t, servedTo(sessionTab))
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	entered, release := make(chan struct{}), make(chan struct{})
 	r := cli.NewRegistry(clitext.NewMessages())
-	slow := contracts.Leaf(mustName(t, "read"), contracts.EffectRead, func(context.Context, contracts.Input) (contracts.Result, error) {
+	slow := command.Leaf(mustName(t, "read"), contracts.EffectRead, func(context.Context, command.Input) (contracts.Result, error) {
 		close(entered)
 		<-release
 		return contracts.DataResult("slow"), nil
 	}).Access(contracts.ResourceConnection).Help(clitext.CmdParamHealthDeep)
-	quick := contracts.Leaf(mustName(t, "list"), contracts.EffectRead, func(context.Context, contracts.Input) (contracts.Result, error) {
+	quick := command.Leaf(mustName(t, "list"), contracts.EffectRead, func(context.Context, command.Input) (contracts.Result, error) {
 		return contracts.DataResult("quick"), nil
 	}).Help(clitext.CmdParamHealthDeep)
-	if err := r.Mount(contracts.PluginRoot(), contracts.Family(mustName(t, "plug"), contracts.RoleOperator, slow)); err != nil {
+	if err := r.Mount(command.PluginRoot(), command.Family(mustName(t, "plug"), contracts.RoleOperator, slow)); err != nil {
 		t.Fatal(err)
 	}
 	mountTestFamily(t, r, "session", quick)
-	h := newHub(state.NewState(t.TempDir()+"/s.json"),
-		supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil), nil, t.TempDir(), r, nil, approvalTab, sessionTab, config.PluginWritesAllow)
-	h.runtime = isolatedRuntimeDir(t)
+	h := newHub(hubNeeds{store: state.NewState(t.TempDir() + "/s.json"), bridges: idleSupervisor(ctx, t), partDir: t.TempDir(), reg: r, approvals: approvalTab, sessions: sessionTab, writes: config.PluginWritesAllow, runtime: isolatedRuntimeDir(t)})
 
 	defer close(release)
 	go func() {
@@ -119,9 +120,9 @@ func TestSessionSeedRegisteredRequiresNameAndTask(t *testing.T) {
 }
 
 func TestHubCreateMapsSpecToTypedInput(t *testing.T) {
-	var got contracts.Input
+	var got command.Input
 	h := hubWith(t, []string{"session", "create"}, &got)
-	if _, err := h.Create(context.Background(), contracts.CreateSession{
+	if _, err := h.Create(context.Background(), gateway.CreateSession{
 		Name: "main", Project: "alpha", Gateways: []string{"chat", "terminal"},
 		TerminalOnly: true, Shared: true, Agent: "bishop", ConsolidateEvery: 3, Base: "session/a",
 		MemoryProject: "neublox", MemoryAgent: "tui", ProjectPinned: true,
@@ -152,9 +153,9 @@ func TestHubCreateMapsSpecToTypedInput(t *testing.T) {
 }
 
 func TestHubCreateOmitsUnsetFields(t *testing.T) {
-	var got contracts.Input
+	var got command.Input
 	h := hubWith(t, []string{"session", "create"}, &got)
-	if _, err := h.Create(context.Background(), contracts.CreateSession{Name: "main"}); err != nil {
+	if _, err := h.Create(context.Background(), gateway.CreateSession{Name: "main"}); err != nil {
 		t.Fatal(err)
 	}
 	for _, k := range []string{"project", "gateways", "agent", "shared", "terminal-only", "consolidate-every", "base", "memory-project", "memory-agent", "project-pinned"} {
@@ -165,7 +166,7 @@ func TestHubCreateOmitsUnsetFields(t *testing.T) {
 }
 
 func TestHubCloseMapsNameAndForce(t *testing.T) {
-	var got contracts.Input
+	var got command.Input
 	h := hubWith(t, []string{"session", "close"}, &got)
 	if _, err := h.Close(context.Background(), "demo", true); err != nil {
 		t.Fatal(err)
@@ -176,7 +177,7 @@ func TestHubCloseMapsNameAndForce(t *testing.T) {
 }
 
 func TestHubCloseOmitsForceWhenFalse(t *testing.T) {
-	var got contracts.Input
+	var got command.Input
 	h := hubWith(t, []string{"session", "close"}, &got)
 	if _, err := h.Close(context.Background(), "demo", false); err != nil {
 		t.Fatal(err)
@@ -187,19 +188,18 @@ func TestHubCloseOmitsForceWhenFalse(t *testing.T) {
 }
 
 func TestHubDispatchSetSource(t *testing.T) {
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessionTab := idleTable()
 	approvalTab := testApprovals(t, servedTo(sessionTab))
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	st := state.NewState(t.TempDir() + "/s.json")
-	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
+	sup := idleSupervisor(ctx, t)
 	o := Options{Runtime: testRuntime(t), StatePath: t.TempDir() + "/s.json", DefaultCmd: "banyan"}
-	reg, _, err := buildTestRegistry(ctx, o, st, sup, nil, approvalTab, sessionTab)
+	reg, _, err := buildTestRegistry(ctx, o, st, approvalTab, sessionTab)
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := newHub(st, sup, nil, t.TempDir(), reg, nil, approvalTab, sessionTab, config.PluginWritesAllow)
-	h.runtime = isolatedRuntimeDir(t)
+	h := newHub(hubNeeds{store: st, bridges: sup, partDir: t.TempDir(), reg: reg, approvals: approvalTab, sessions: sessionTab, writes: config.PluginWritesAllow, runtime: isolatedRuntimeDir(t)})
 
 	if _, err := h.Dispatch(WithLocalOperator(ctx), []string{"set", "source", "--path", "/src/x"}); err != nil {
 		t.Fatal(err)
@@ -209,19 +209,18 @@ func TestHubDispatchSetSource(t *testing.T) {
 	}
 }
 
-func newTestHub(t *testing.T, opts ...hubOption) *hub {
+func newTestHub(t *testing.T, adjustments ...func(*hubNeeds)) *hub {
 	t.Helper()
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessionTab := idleTable()
 	approvalTab := testApprovals(t, servedTo(sessionTab))
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	st := state.NewState(t.TempDir() + "/s.json")
-	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
+	sup := idleSupervisor(ctx, t)
 	partDir := t.TempDir()
-	h := newHub(st, sup, nil, partDir, cli.NewRegistry(clitext.NewMessages()), nil, approvalTab, sessionTab, config.PluginWritesAllow, append([]hubOption{withInfos(testInfos(st, partDir))}, opts...)...)
-	h.runtime = isolatedRuntimeDir(t)
+	h := newHub(adjusted(hubNeeds{store: st, bridges: sup, partDir: partDir, reg: cli.NewRegistry(clitext.NewMessages()), approvals: approvalTab, sessions: sessionTab, writes: config.PluginWritesAllow, infos: testInfos(st, partDir), runtime: isolatedRuntimeDir(t)}, adjustments))
 	t.Cleanup(func() { closeHubSink(t, h) })
-	t.Cleanup(h.stopLive)
+	t.Cleanup(h.presence.StopLive)
 	return h
 }
 
@@ -246,57 +245,8 @@ func TestHubSessionsSnapshot(t *testing.T) {
 	}
 }
 
-func TestReconcileStaysSilentOnceTheHubIsClosed(t *testing.T) {
-	var printed bytes.Buffer
-	h := newTestHub(t, withWarnings(&printed))
-	for _, name := range []string{"alpha", "beta"} {
-		if err := h.st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: name, Incarnation: name}, nil); err != nil {
-			t.Fatal(err)
-		}
-	}
-	h.stopLive()
-	h.reconcile(t.Context())
-	closeHubSink(t, h)
-	if printed.Len() != 0 {
-		t.Fatalf("reconcile on a closed hub printed %q, want no warning", printed.String())
-	}
-}
-
-func TestHubReconcileGoLiveGoDead(t *testing.T) {
-	h := newTestHub(t)
-	if err := h.st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "live1", ChannelID: "c1", Type: "text"}, nil); err != nil {
-		t.Fatal(err)
-	}
-	h.reconcile(t.Context())
-	h.mu.Lock()
-	_, up := h.live["live1"]
-	h.mu.Unlock()
-	if !up {
-		t.Fatal("reconcile did not bring the persisted session live")
-	}
-
-	h.reconcile(t.Context())
-	h.mu.Lock()
-	n := len(h.live)
-	h.mu.Unlock()
-	if n != 1 {
-		t.Fatalf("reconcile not idempotent; live=%d", n)
-	}
-
-	if _, err := h.st.RemoveSession("live1"); err != nil {
-		t.Fatal(err)
-	}
-	h.reconcile(t.Context())
-	h.mu.Lock()
-	_, stillUp := h.live["live1"]
-	h.mu.Unlock()
-	if stillUp {
-		t.Fatal("reconcile did not tear down the removed session")
-	}
-}
-
 func TestHubStillSatisfiesSessionControl(_ *testing.T) {
-	var _ contracts.SessionControl = (*hub)(nil)
+	var _ gateway.SessionControl = (*hub)(nil)
 }
 
 func TestReposListsLocalCheckoutsOnly(t *testing.T) {
@@ -324,7 +274,7 @@ func TestRemoteReposNamesEachEntryByItsFullName(t *testing.T) {
 		{FullName: "octo/one", CloneURL: "https://forge.example.test/octo/one.git", Desc: "gh"},
 		{FullName: "octo/two", CloneURL: "git@forge.example.test:octo/two.git", Desc: "ssh"},
 	})
-	want := []contracts.RepoRef{
+	want := []gateway.RepoRef{
 		{Name: "octo/one", Description: "gh"},
 		{Name: "octo/two", Description: "ssh"},
 	}
@@ -363,33 +313,33 @@ func TestReposWithNoForgePluginListsLocalCheckoutsOnly(t *testing.T) {
 	}
 }
 
-type notConnectedForge struct{ contracts.Forge }
+type notConnectedForge struct{ contractsforge.Forge }
 
-func (notConnectedForge) Repositories(context.Context, contracts.PageRequest) (contracts.Page[contracts.ForgeRepo], error) {
-	return contracts.Page[contracts.ForgeRepo]{}, contracts.ErrForgeNotConnected
+func (notConnectedForge) Repositories(context.Context, contractsforge.PageRequest) (contractsforge.Page[contractsforge.Repo], error) {
+	return contractsforge.Page[contractsforge.Repo]{}, contractsforge.ErrNotConnected
 }
 
-type failingForge struct{ contracts.Forge }
+type failingForge struct{ contractsforge.Forge }
 
-func (failingForge) Repositories(context.Context, contracts.PageRequest) (contracts.Page[contracts.ForgeRepo], error) {
-	return contracts.Page[contracts.ForgeRepo]{}, errors.New("forge unreachable")
+func (failingForge) Repositories(context.Context, contractsforge.PageRequest) (contractsforge.Page[contractsforge.Repo], error) {
+	return contractsforge.Page[contractsforge.Repo]{}, errors.New("forge unreachable")
 }
 
-func testForgePlugin(fake contracts.Forge) contracts.Plugin {
-	return contracts.Plugin{
+func testForgePlugin(fake contractsforge.Forge) plugin.Plugin {
+	return plugin.Plugin{
 		Manifest: contracts.Manifest{Kind: sessionforgetest.ForgeKind, Category: contracts.CategoryForge},
-		Forge: func(context.Context, contracts.PluginConfig, contracts.ForgeHost, contracts.ForgeCredentials) (contracts.Forge, error) {
+		Forge: func(context.Context, contracts.PluginConfig, contracts.ForgeHost, contractsforge.Credentials) (contractsforge.Forge, error) {
 			return fake, nil
 		},
 	}
 }
 
-func registerOnlyForgePlugin(t *testing.T, plugin contracts.Plugin) {
+func registerOnlyForgePlugin(t *testing.T, declared plugin.Plugin) {
 	t.Helper()
-	saved := contracts.Default
-	contracts.Default = contracts.Registry{}
-	t.Cleanup(func() { contracts.Default = saved })
-	contracts.Register(plugin)
+	saved := plugin.Default
+	plugin.Default = plugin.Registry{}
+	t.Cleanup(func() { plugin.Default = saved })
+	plugin.Register(declared)
 }
 
 func workspaceWithLocalCheckout(t *testing.T) string {
@@ -404,7 +354,7 @@ func workspaceWithLocalCheckout(t *testing.T) string {
 func TestReposWithForgeNotConnectedListsLocalCheckoutsWithoutWarning(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
 	registerOnlyForgePlugin(t, testForgePlugin(notConnectedForge{}))
-	logs := captureLogs(t)
+	logs := warntest.CaptureDefaultLog(t)
 	h := newTestHub(t)
 	if err := h.st.SetWorkspace(workspaceWithLocalCheckout(t)); err != nil {
 		t.Fatal(err)
@@ -425,9 +375,8 @@ func TestReposWithForgeNotConnectedListsLocalCheckoutsWithoutWarning(t *testing.
 func TestReposWhenTheForgeFailsLogsAWarning(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
 	registerOnlyForgePlugin(t, testForgePlugin(failingForge{}))
-	logs := captureLogs(t)
-	h := newTestHub(t)
-	h.forges = testConnectorHost(t, "octo", "gh-octo")
+	logs := warntest.CaptureDefaultLog(t)
+	h := newTestHub(t, func(needs *hubNeeds) { needs.forges = testConnectorHost(t, "octo", "gh-octo") })
 	if err := h.st.SetWorkspace(workspaceWithLocalCheckout(t)); err != nil {
 		t.Fatal(err)
 	}
@@ -460,7 +409,7 @@ func TestHubSessionsReportTheSessionLanguage(t *testing.T) {
 	}
 }
 
-func testConnectorHost(t *testing.T, name, secret string) *connectorHost {
+func testConnectorHost(t *testing.T, name, secret string) *hosted.Families {
 	t.Helper()
 	catalog := connectors.Open(t.TempDir(), sessionforgetest.ForgeKind)
 	added := connectors.Instance{Name: name, Kind: connectorstest.KindKeyed}
@@ -470,4 +419,25 @@ func testConnectorHost(t *testing.T, name, secret string) *connectorHost {
 	fake := connectorstest.New(t, sessionforgetest.ForgeKind)
 	fake.UseKeyedHost("forge.example.test")
 	return hostOfService(connectors.NewService(catalog, fake.Connector()))
+}
+
+func TestReconcilingServesTheRecordedSessionsAndNoOther(t *testing.T) {
+	h := newTestHub(t)
+	if err := h.st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "live1", ChannelID: "c1", Type: "text"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		h.presence.Reconcile(t.Context())
+		if !isServed(t, h, "live1") {
+			t.Fatal("reconciling did not bring the recorded session live")
+		}
+	}
+
+	if _, err := h.st.RemoveSession("live1"); err != nil {
+		t.Fatal(err)
+	}
+	h.presence.Reconcile(t.Context())
+	if isServed(t, h, "live1") {
+		t.Fatal("reconciling did not end the removed session")
+	}
 }

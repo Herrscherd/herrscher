@@ -6,13 +6,15 @@ import (
 	"strings"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/commandregistry"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/sessionstore"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
@@ -51,15 +53,15 @@ func TestApprovalModeHelpNamesEveryMode(t *testing.T) {
 
 func mountApprovalModeHelp(t *testing.T, st *state.State) *cli.Registry {
 	t.Helper()
-	reg := newRegistry(clitext.NewMessages())
+	reg := commandregistry.New(clitext.NewMessages())
 	living := livingOver(t, Options{DefaultCmd: "banyan"}, t.TempDir(), st, nil, agent.NewStore(t.TempDir()))
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessionTab := idleTable()
 	approvalTab := testApprovals(t, servedTo(sessionTab))
 	lifecycle, err := sessionLifecycleCommands(living, clitext.NewMessages(), fixedLanguage(i18n.English), st, consentOver(st, approvalTab), sessionTab, nil)
 	if err != nil {
 		t.Fatalf("sessionLifecycleCommands: %v", err)
 	}
-	settings, err := sessionSettingsCommands(sessionTab, fixedLanguage(i18n.English), st, living, nil, newSessionBudget(st, sessionTab, transcriptLedger{store: st, folds: transcripts.NewCache(discardLogger()), partDir: t.TempDir()}, discardLogger()))
+	settings, err := sessionSettingsCommands(sessionTab, fixedLanguage(i18n.English), st, living, nil, newSessionBudget(st, sessionTab, sessionstore.Spending{Store: st, Tallies: transcripts.NewCache(discardLogger()), Journals: t.TempDir()}, discardLogger()))
 	if err != nil {
 		t.Fatalf("sessionSettingsCommands: %v", err)
 	}
@@ -74,7 +76,7 @@ func mountApprovalModeHelp(t *testing.T, st *state.State) *cli.Registry {
 	return reg
 }
 
-func assertApprovalModeHelp(t *testing.T, lang i18n.Language, specs []contracts.Spec, target approvalModeHelpTarget) {
+func assertApprovalModeHelp(t *testing.T, lang i18n.Language, specs []command.Spec, target approvalModeHelpTarget) {
 	t.Helper()
 	text := approvalModeHelpText(t, specs, target.path, target.param)
 	want := clitext.Pipes(approval.ModeNames())
@@ -86,7 +88,7 @@ func assertApprovalModeHelp(t *testing.T, lang i18n.Language, specs []contracts.
 	}
 }
 
-func approvalModeHelpText(t *testing.T, specs []contracts.Spec, path []string, param string) string {
+func approvalModeHelpText(t *testing.T, specs []command.Spec, path []string, param string) string {
 	t.Helper()
 	for _, spec := range specs {
 		if !slices.Equal(spec.Path, path) {

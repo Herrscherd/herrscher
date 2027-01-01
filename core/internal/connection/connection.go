@@ -9,19 +9,20 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 const refSeparator = ":"
 
 var (
 	// ErrUnknown reports a connection that no store holds.
-	ErrUnknown = errors.New("no such connection")
+	ErrUnknown = localized.NewSentinel(clitext.StateFaultConnectionUnknown, "no such connection")
 	// ErrInUse reports a change to a connection a live session uses.
-	ErrInUse = errors.New("the connection is used by a live session")
+	ErrInUse = localized.NewSentinel(clitext.StateFaultConnectionInUse, "the connection is used by a live session")
 	// ErrExists reports an add of a connection identifier that is already listed.
-	ErrExists = errors.New("the connection already exists")
+	ErrExists = localized.NewSentinel(clitext.StateFaultConnectionExists, "the connection already exists")
 	// ErrNotMember reports a request or an answer that would reach an organisation connection for a person who is not a member of its organisation.
-	ErrNotMember = errors.New("herrscher: this connection belongs to an organisation, and only its members can ask for it or use it: join the organisation again to get access")
+	ErrNotMember = localized.NewSentinel(clitext.HostFaultConnectionNotMember, "herrscher: this connection belongs to an organisation, and only its members can ask for it or use it: join the organisation again to get access")
 )
 
 // InUseError reports the session holding a connection that a change would break.

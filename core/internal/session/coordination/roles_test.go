@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 )
 
@@ -17,7 +17,7 @@ func TestDelegateAsRoleStartsWorkerOnRoleModel(t *testing.T) {
 		Session{Name: "lead", Project: "proj", Worktree: "/wt/lead", Vendor: "banyan", Cmd: "banyan --model opal"},
 		&seeded)
 
-	worker, err := c.Delegate(t.Context(), contracts.DelegateRequest{
+	worker, err := c.Delegate(t.Context(), gateway.DelegateRequest{
 		FromSession: "lead", ToAgent: "scripter/research", Task: "lis le code",
 	})
 	if err != nil {
@@ -51,7 +51,7 @@ func TestDelegateAsRoleWithoutBackendUsesLeadVendor(t *testing.T) {
 		Session{Name: "lead", Project: "proj", Worktree: "/wt/lead", Vendor: "cedar"},
 		&seeded)
 
-	if _, err := c.Delegate(t.Context(), contracts.DelegateRequest{
+	if _, err := c.Delegate(t.Context(), gateway.DelegateRequest{
 		FromSession: "lead", ToAgent: "scripter/summary", Task: "résume",
 	}); err != nil {
 		t.Fatalf("delegate as role: %v", err)
@@ -70,7 +70,7 @@ func TestDelegateWithoutRoleKeepsCurrentRouting(t *testing.T) {
 		Session{Name: "lead", Project: "proj", Worktree: "/wt/lead", Vendor: "banyan", Cmd: parentCmd},
 		&seeded)
 
-	if _, err := c.Delegate(t.Context(), contracts.DelegateRequest{
+	if _, err := c.Delegate(t.Context(), gateway.DelegateRequest{
 		FromSession: "lead", ToAgent: "scripter", Task: "écris",
 	}); err != nil {
 		t.Fatalf("delegate: %v", err)
@@ -94,7 +94,7 @@ func TestDelegateUnknownRoleRefusedBeforeCreating(t *testing.T) {
 			Session{Name: "lead", Project: "proj", Worktree: "/wt/lead", Vendor: "banyan"},
 			&seeded)
 
-		_, err := c.Delegate(t.Context(), contracts.DelegateRequest{
+		_, err := c.Delegate(t.Context(), gateway.DelegateRequest{
 			FromSession: "lead", ToAgent: "scripter/research", Task: "lis",
 		})
 		if err == nil {
@@ -120,7 +120,7 @@ func TestDelegateRoleSpawnFailureNamesRoleAndModelInBothLanguages(t *testing.T) 
 		Session{Name: "lead", Project: "proj", Worktree: "/wt/lead", Vendor: "banyan"},
 		&seeded)
 
-	_, err := c.Delegate(t.Context(), contracts.DelegateRequest{
+	_, err := c.Delegate(t.Context(), gateway.DelegateRequest{
 		FromSession: "lead", ToAgent: "scripter/research", Task: "lis",
 	})
 	if err == nil {
@@ -141,7 +141,7 @@ func TestFanOutAsRoleRunsEveryWorkerOnTheMappedModel(t *testing.T) {
 		Agent{Name: "scripter", Backend: "cedar", Roles: map[string]string{"research": "gum-mini"}},
 		leadForRoles(), &seeded)
 
-	workers, err := c.FanOut(t.Context(), contracts.FanOutRequest{
+	workers, err := c.FanOut(t.Context(), gateway.FanOutRequest{
 		FromSession: "lead", ToAgent: "scripter/research", Tasks: []string{"lis a", "lis b"},
 	})
 	if err != nil {
@@ -167,7 +167,7 @@ func TestFanOutWithoutRoleLeavesTheModelUnset(t *testing.T) {
 		Agent{Name: "scripter", Backend: "cedar", Roles: map[string]string{"research": "gum-mini"}},
 		leadForRoles(), &seeded)
 
-	if _, err := c.FanOut(t.Context(), contracts.FanOutRequest{
+	if _, err := c.FanOut(t.Context(), gateway.FanOutRequest{
 		FromSession: "lead", ToAgent: "scripter", Tasks: []string{"lis a"},
 	}); err != nil {
 		t.Fatalf("plain fanout: %v", err)
@@ -184,7 +184,7 @@ func TestFanOutAsRoleRefusesAnUnknownRoleBeforeCreatingAnything(t *testing.T) {
 		Agent{Name: "scripter", Backend: "cedar", Roles: map[string]string{"research": "gum-mini"}},
 		leadForRoles(), &seeded)
 
-	_, err := c.FanOut(t.Context(), contracts.FanOutRequest{
+	_, err := c.FanOut(t.Context(), gateway.FanOutRequest{
 		FromSession: "lead", ToAgent: "scripter/absent", Tasks: []string{"lis a", "lis b"},
 	})
 	if err == nil {
@@ -202,7 +202,7 @@ func TestFanOutAsRoleRefusesMalformedWorkerModelsBeforeCreatingAnything(t *testi
 		Agent{Name: "scripter", Backend: "cedar", RolesErr: errUnreadableRoles},
 		leadForRoles(), &seeded)
 
-	_, err := c.FanOut(t.Context(), contracts.FanOutRequest{
+	_, err := c.FanOut(t.Context(), gateway.FanOutRequest{
 		FromSession: "lead", ToAgent: "scripter/research", Tasks: []string{"lis a"},
 	})
 	if err == nil {
@@ -223,7 +223,7 @@ func TestDelegateAsRoleRefusesARequestedModelThatIsNotTheMappedOne(t *testing.T)
 		Agent{Name: "scripter", Backend: "cedar", Roles: map[string]string{"research": "gum-mini"}},
 		leadForRoles(), &seeded)
 
-	_, err := c.Delegate(t.Context(), contracts.DelegateRequest{
+	_, err := c.Delegate(t.Context(), gateway.DelegateRequest{
 		FromSession: "lead", ToAgent: "scripter", Role: "research", Model: "gum-big", Task: "lis",
 	})
 	if err == nil {
@@ -247,7 +247,7 @@ func TestDelegateAsRoleAcceptsTheMappedModelWhenItIsRequested(t *testing.T) {
 		Agent{Name: "scripter", Backend: "cedar", Roles: map[string]string{"research": "gum-mini"}},
 		leadForRoles(), &seeded)
 
-	if _, err := c.Delegate(t.Context(), contracts.DelegateRequest{
+	if _, err := c.Delegate(t.Context(), gateway.DelegateRequest{
 		FromSession: "lead", ToAgent: "scripter", Role: "research", Model: "gum-mini", Task: "lis",
 	}); err != nil {
 		t.Fatalf("delegate with the mapped model: %v", err)
@@ -266,7 +266,7 @@ func TestRouteAsRolePicksAmongTheAgentsDeclaringTheRole(t *testing.T) {
 	}
 	c := routeCoordinator(cr, roster, leadForRoles(), &seeded)
 
-	chosen, session, err := c.Route(t.Context(), contracts.RouteRequest{
+	chosen, session, err := c.Route(t.Context(), gateway.RouteRequest{
 		FromSession: "lead", Role: "research", Task: "report summary",
 	})
 	if err != nil {
@@ -289,7 +289,7 @@ func TestPlainRouteStillPicksTheBestTaggedAgentWhateverItsRoles(t *testing.T) {
 	}
 	c := routeCoordinator(cr, roster, leadForRoles(), &seeded)
 
-	chosen, _, err := c.Route(t.Context(), contracts.RouteRequest{
+	chosen, _, err := c.Route(t.Context(), gateway.RouteRequest{
 		FromSession: "lead", Task: "report summary",
 	})
 	if err != nil {
@@ -311,7 +311,7 @@ func TestRouteAsRoleWithoutDeclaringAgentCreatesNothing(t *testing.T) {
 	}
 	c := routeCoordinator(cr, roster, leadForRoles(), &seeded)
 
-	_, _, err := c.Route(t.Context(), contracts.RouteRequest{
+	_, _, err := c.Route(t.Context(), gateway.RouteRequest{
 		FromSession: "lead", Role: "research", Task: "report",
 	})
 	if err == nil {
@@ -336,7 +336,7 @@ func TestRouteAsRoleRefusesAMatchingAgentWhoseWorkerModelsCannotBeRead(t *testin
 	}
 	c := routeCoordinator(cr, roster, leadForRoles(), &seeded)
 
-	_, _, err := c.Route(t.Context(), contracts.RouteRequest{
+	_, _, err := c.Route(t.Context(), gateway.RouteRequest{
 		FromSession: "lead", Role: "research", Task: "report",
 	})
 	if err == nil {
@@ -363,7 +363,7 @@ func TestFanOutAsRoleRefusesABrokenAgentWithItsOwnPrefix(t *testing.T) {
 		Agent{Name: "scripter", Backend: "cedar", RolesErr: errUnreadableRoles},
 		leadForRoles(), &seeded)
 
-	_, err := c.FanOut(t.Context(), contracts.FanOutRequest{
+	_, err := c.FanOut(t.Context(), gateway.FanOutRequest{
 		FromSession: "lead", ToAgent: "scripter/research", Tasks: []string{"lis a"},
 	})
 	if err == nil {
@@ -388,7 +388,7 @@ func TestDelegateWithoutABackendNamesTheAgentRoleAndModel(t *testing.T) {
 		Agent{Name: "scripter", Roles: map[string]string{"research": "gum-mini"}},
 		lead, &seeded)
 
-	_, err := c.Delegate(t.Context(), contracts.DelegateRequest{
+	_, err := c.Delegate(t.Context(), gateway.DelegateRequest{
 		FromSession: "lead", ToAgent: "scripter/research", Task: "lis a",
 	})
 	if err == nil {
@@ -413,13 +413,13 @@ func TestDelegateAndFanOutRefuseAnEmptyAgentNameBeforeCreatingAnything(t *testin
 			Agent{Name: "scripter", Backend: "cedar", Roles: map[string]string{"research": "gum-mini"}},
 			leadForRoles(), &seeded)
 
-		_, delegateErr := c.Delegate(t.Context(), contracts.DelegateRequest{
+		_, delegateErr := c.Delegate(t.Context(), gateway.DelegateRequest{
 			FromSession: "lead", ToAgent: toAgent, Task: "lis a",
 		})
 		if delegateErr == nil {
 			t.Fatalf("%q: a delegation without an agent name must be refused", toAgent)
 		}
-		_, fanOutErr := c.FanOut(t.Context(), contracts.FanOutRequest{
+		_, fanOutErr := c.FanOut(t.Context(), gateway.FanOutRequest{
 			FromSession: "lead", ToAgent: toAgent, Tasks: []string{"lis a"},
 		})
 		if fanOutErr == nil {
@@ -485,13 +485,13 @@ func TestDelegateAndFanOutRefuseAnEmptyRoleAfterTheSlashBeforeCreatingAnything(t
 		Agent{Name: "scripter", Backend: "cedar", Roles: map[string]string{"research": "gum-mini"}},
 		leadForRoles(), &seeded)
 
-	_, delegateErr := c.Delegate(t.Context(), contracts.DelegateRequest{
+	_, delegateErr := c.Delegate(t.Context(), gateway.DelegateRequest{
 		FromSession: "lead", ToAgent: "scripter/", Task: "lis a",
 	})
 	if delegateErr == nil {
 		t.Fatal("a delegation to an empty role must be refused")
 	}
-	_, fanOutErr := c.FanOut(t.Context(), contracts.FanOutRequest{
+	_, fanOutErr := c.FanOut(t.Context(), gateway.FanOutRequest{
 		FromSession: "lead", ToAgent: "scripter/", Tasks: []string{"lis a"},
 	})
 	if fanOutErr == nil {
@@ -515,7 +515,7 @@ func TestDelegateRefusesARoleNamedTwiceBeforeCreatingAnything(t *testing.T) {
 		Agent{Name: "scripter", Backend: "cedar", Roles: map[string]string{"research": "gum-mini", "audit": "gum-big"}},
 		leadForRoles(), &seeded)
 
-	_, err := c.Delegate(t.Context(), contracts.DelegateRequest{
+	_, err := c.Delegate(t.Context(), gateway.DelegateRequest{
 		FromSession: "lead", ToAgent: "scripter/research", Role: "audit", Task: "lis a",
 	})
 	if err == nil {
@@ -533,7 +533,7 @@ func TestDelegateRefusesAModelWithoutARoleBeforeCreatingAnything(t *testing.T) {
 		Agent{Name: "scripter", Backend: "cedar", Roles: map[string]string{"research": "gum-mini"}},
 		leadForRoles(), &seeded)
 
-	_, err := c.Delegate(t.Context(), contracts.DelegateRequest{
+	_, err := c.Delegate(t.Context(), gateway.DelegateRequest{
 		FromSession: "lead", ToAgent: "scripter", Model: "gum-mini", Task: "lis a",
 	})
 	if err == nil {
@@ -559,7 +559,7 @@ func TestRouteAsRolePrefersAReadableDeclarerOverATiedBrokenAgent(t *testing.T) {
 	}
 	c := routeCoordinator(cr, roster, leadForRoles(), &seeded)
 
-	chosen, session, err := c.Route(t.Context(), contracts.RouteRequest{
+	chosen, session, err := c.Route(t.Context(), gateway.RouteRequest{
 		FromSession: "lead", Role: "research", Task: "research",
 	})
 	if err != nil {
@@ -582,7 +582,7 @@ func TestRouteAsRoleStillRefusesWithTheCauseWhenOnlyABrokenAgentMatches(t *testi
 	}
 	c := routeCoordinator(cr, roster, leadForRoles(), &seeded)
 
-	_, _, err := c.Route(t.Context(), contracts.RouteRequest{
+	_, _, err := c.Route(t.Context(), gateway.RouteRequest{
 		FromSession: "lead", Role: "research", Task: "research",
 	})
 	if err == nil {
@@ -608,7 +608,7 @@ func TestDelegateAsRoleWithoutVendorRefusesTheModelBeforeCreating(t *testing.T) 
 		Session{Name: "lead", Project: "proj", Worktree: "/wt/lead"},
 		&seeded)
 
-	_, err := c.Delegate(t.Context(), contracts.DelegateRequest{
+	_, err := c.Delegate(t.Context(), gateway.DelegateRequest{
 		FromSession: "lead", ToAgent: "scripter/research", Task: "lis",
 	})
 	if err == nil {

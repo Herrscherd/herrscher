@@ -4,9 +4,8 @@ import (
 	"context"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/exchange"
 	"github.com/Herrscherd/herrscher/core/internal/session/readledger"
 	"github.com/Herrscherd/herrscher/core/internal/session/salon"
@@ -33,7 +32,7 @@ func (s *Session) listener() *salon.Listener {
 	})
 }
 
-func (s *Session) take(ctx context.Context, inbound contracts.Inbound, read *readledger.Entry) error {
+func (s *Session) take(ctx context.Context, inbound gateway.Inbound, read *readledger.Entry) error {
 	if s.relay(ctx, inbound) {
 		read.Settle()
 		return nil
@@ -41,14 +40,14 @@ func (s *Session) take(ctx context.Context, inbound contracts.Inbound, read *rea
 	return s.Engine.Submit(ctx, inbound, exchange.Exchange{}, read)
 }
 
-func (s *Session) relay(ctx context.Context, inbound contracts.Inbound) bool {
+func (s *Session) relay(ctx context.Context, inbound gateway.Inbound) bool {
 	if s.needs.Relay == nil {
 		return false
 	}
 	child, relayed, err := s.needs.Relay(ctx, inbound)
 	switch {
 	case err != nil:
-		s.Voice.Say(ctx, contracts.Event{T: eventwire.EventStatus, Text: s.needs.ErrorText(s.Tongue.Language(), err)})
+		s.Voice.Say(ctx, contracts.Event{Body: contracts.StatusTextEvent{Text: s.needs.ErrorText(s.Tongue.Language(), err)}})
 		return true
 	case relayed:
 		s.Relayed(ctx, child)
@@ -58,7 +57,7 @@ func (s *Session) relay(ctx context.Context, inbound contracts.Inbound) bool {
 
 // Relayed tells whoever follows the session that child took the message they sent.
 func (s *Session) Relayed(ctx context.Context, child string) {
-	s.Voice.Say(ctx, contracts.Event{T: eventwire.EventStatus, Text: s.Tongue.Text(clitext.MentionRouted, clitext.Params{clitext.ParamName: child})})
+	s.Voice.Say(ctx, contracts.Event{Body: contracts.StatusTextEvent{Text: s.Tongue.Text(clitext.MentionRouted, clitext.Params{clitext.ParamName: child})}})
 }
 
 func (s *Session) warn(cause error, key clitext.Key, params clitext.Params) {

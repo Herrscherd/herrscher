@@ -21,8 +21,7 @@ import (
 	"strconv"
 	"strings"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/outbox"
 )
@@ -99,9 +98,9 @@ func BackendEnabledKey(vendor string) string {
 
 // BackendEnabled reports whether the configuration leaves the vendor on, a vendor it does not name being on.
 func (c Config) BackendEnabled(vendor string) bool {
-	for name, backend := range c.Backends {
+	for name, settings := range c.Backends {
 		if strings.EqualFold(name, vendor) {
-			return backend.Enabled == nil || *backend.Enabled
+			return settings.Enabled == nil || *settings.Enabled
 		}
 	}
 	return true
@@ -314,7 +313,7 @@ func repairCompactAt(cfg *Config) []IgnoredValue {
 	if cfg.CompactAt == nil {
 		return nil
 	}
-	err := contracts.ValidateAutoCompactPercent(*cfg.CompactAt)
+	err := backend.ValidateAutoCompactPercent(*cfg.CompactAt)
 	if err == nil {
 		return nil
 	}

@@ -8,8 +8,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvalprompt"
@@ -19,7 +19,7 @@ import (
 const session = "alpha"
 
 type menuRoom struct {
-	contracts.Gateway
+	gateway.Gateway
 
 	announced []contracts.Event
 	menus     []string
@@ -69,7 +69,7 @@ func prompterOver(published *[]contracts.Event, rooms ...approvalprompt.Room) *a
 }
 
 func question() approvalprompt.Question {
-	return approvalprompt.Question{Announced: []contracts.Event{{T: "asked"}}, Prompt: "allow?", Hint: " (how)"}
+	return approvalprompt.Question{Announced: []contracts.Event{{Body: contracts.ApprovalEvent{ID: "asked"}}}, Prompt: "allow?", Hint: " (how)"}
 }
 
 func TestAQuestionIsPutWhereItCanBeAnswered(t *testing.T) {
@@ -89,8 +89,8 @@ func TestAQuestionIsPutWhereItCanBeAnswered(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var published []contracts.Event
-			gateway := &menuRoom{}
-			room := approvalprompt.Room{Conversation: tt.conversation, Gateway: gateway}
+			chatGateway := &menuRoom{}
+			room := approvalprompt.Room{Conversation: tt.conversation, Gateway: chatGateway}
 			if tt.router != nil {
 				room.Menus = tt.router
 			}
@@ -100,11 +100,11 @@ func TestAQuestionIsPutWhereItCanBeAnswered(t *testing.T) {
 			if tt.router != nil && !slices.Equal(tt.router.asked, tt.wantRouted) {
 				t.Fatalf("routed = %q, want %q", tt.router.asked, tt.wantRouted)
 			}
-			if !slices.Equal(gateway.menus, tt.wantWritten) {
-				t.Fatalf("written = %q, want %q", gateway.menus, tt.wantWritten)
+			if !slices.Equal(chatGateway.menus, tt.wantWritten) {
+				t.Fatalf("written = %q, want %q", chatGateway.menus, tt.wantWritten)
 			}
-			if len(gateway.announced) != 1 || len(published) != 0 {
-				t.Fatalf("announced %+v and published %+v, want one announcement in the room only", gateway.announced, published)
+			if len(chatGateway.announced) != 1 || len(published) != 0 {
+				t.Fatalf("announced %+v and published %+v, want one announcement in the room only", chatGateway.announced, published)
 			}
 		})
 	}
@@ -123,12 +123,12 @@ func TestARoomWithoutGatewayIsOnlyAskedByMenu(t *testing.T) {
 
 func TestAnAnnouncementGoesToTheConversationOfARoutedGateway(t *testing.T) {
 	var published []contracts.Event
-	gateway := &routedRoom{}
+	chatGateway := &routedRoom{}
 
-	prompterOver(&published, approvalprompt.Room{Conversation: contracts.Conversation{ID: "room"}, Gateway: gateway}).Ask(t.Context(), question())
+	prompterOver(&published, approvalprompt.Room{Conversation: contracts.Conversation{ID: "room"}, Gateway: chatGateway}).Ask(t.Context(), question())
 
-	if !slices.Equal(gateway.conversations, []string{"room"}) || len(gateway.announced) != 1 {
-		t.Fatalf("announced %+v to %q, want once to the room", gateway.announced, gateway.conversations)
+	if !slices.Equal(chatGateway.conversations, []string{"room"}) || len(chatGateway.announced) != 1 {
+		t.Fatalf("announced %+v to %q, want once to the room", chatGateway.announced, chatGateway.conversations)
 	}
 }
 
@@ -154,7 +154,7 @@ func TestAnApprovalReachesTheStreamMaskedAndEveryRoomInFull(t *testing.T) {
 
 func requireSame(t *testing.T, who string, got, want []contracts.Event) {
 	t.Helper()
-	if !slices.EqualFunc(got, want, func(a, b contracts.Event) bool { return a.T == b.T && a.Value == b.Value && a.Text == b.Text }) {
+	if !slices.EqualFunc(got, want, func(a, b contracts.Event) bool { return a.Body == b.Body }) {
 		t.Fatalf("%s got %+v, want %+v", who, got, want)
 	}
 }

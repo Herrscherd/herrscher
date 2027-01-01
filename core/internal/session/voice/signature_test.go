@@ -8,7 +8,15 @@ import (
 )
 
 func forged() contracts.Event {
-	return contracts.Event{TurnID: "forged", Agent: "forged", SessionIncarnation: "forged", Turn: &contracts.TurnContext{}}
+	return contracts.Event{TurnID: "forged", Agent: "forged", SessionIncarnation: "forged", Body: contracts.InputEvent{Turn: &contracts.TurnContext{}}}
+}
+
+func turnOf(event contracts.Event) *contracts.TurnContext {
+	input, isInput := event.Body.(contracts.InputEvent)
+	if !isInput {
+		return nil
+	}
+	return input.Turn
 }
 
 func requireSigned(t *testing.T, got contracts.Event, turnID, agent string) {
@@ -44,10 +52,10 @@ func TestOwnKeepsTheTurnThatAnEventNames(t *testing.T) {
 
 func TestStampDropsTheContextOfTheTurn(t *testing.T) {
 	signature := NewSignature("run-1", "agent-1")
-	if signature.Sign(forged()).Turn == nil {
+	if turnOf(signature.Sign(forged())) == nil {
 		t.Fatal("sign dropped the context that the agent needs")
 	}
-	if signature.Stamp(forged()).Turn != nil {
+	if turnOf(signature.Stamp(forged())) != nil {
 		t.Fatal("stamp kept the context of the turn")
 	}
 }

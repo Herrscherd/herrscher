@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
@@ -40,7 +41,7 @@ func (d *desk) lineTooLong(connID string) {
 	}
 }
 
-func (d *desk) groups(input contracts.Input) []callGroup {
+func (d *desk) groups(input command.Input) []callGroup {
 	d.t.Helper()
 	input.JSON = true
 	text := d.mustRun(asOperator(d.t), verbLog, input)
@@ -107,7 +108,7 @@ func TestTheLogNeedsTheManageRight(t *testing.T) {
 	d := newDesk(t, work)
 	d.declare(play, ana)
 	d.lendToAna(work, contracts.LevelRead, connection.ShareOriginCommand)
-	for _, input := range []contracts.Input{args(paramRef, work), args(paramRef, work, paramGroup, flagOn)} {
+	for _, input := range []command.Input{args(paramRef, work), args(paramRef, work, paramGroup, flagOn)} {
 		_, err := d.run(asPerson(t, ana), verbLog, input)
 		requireAccessRefused(t, err, connection.ErrLogRight)
 	}

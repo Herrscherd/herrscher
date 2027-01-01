@@ -6,10 +6,12 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
-func cedarPlugin(declaration *contracts.BackendDeclaration) contracts.Plugin {
-	return contracts.Plugin{
+func cedarPlugin(declaration *backend.Declaration) plugin.Plugin {
+	return plugin.Plugin{
 		Manifest:    contracts.Manifest{Kind: "cedar", Config: []contracts.Setting{{Key: commandKey, Default: "cedar"}}},
 		Declaration: declaration,
 	}
@@ -19,14 +21,14 @@ func TestTheCLIFactsCarryTheProbedVersionAndTheDeclaredInstall(t *testing.T) {
 	install := []string{"npm", "install", "-g", "cedar"}
 	cases := []struct {
 		name        string
-		declaration *contracts.BackendDeclaration
+		declaration *backend.Declaration
 		version     string
 		wantInstall []string
 		wantVersion string
 	}{
-		{name: "declared install and version", declaration: &contracts.BackendDeclaration{Install: install}, version: "1.4.2", wantInstall: install, wantVersion: "1.4.2"},
+		{name: "declared install and version", declaration: &backend.Declaration{Install: install}, version: "1.4.2", wantInstall: install, wantVersion: "1.4.2"},
 		{name: "no declaration", version: "1.4.2", wantVersion: "1.4.2"},
-		{name: "no version reported", declaration: &contracts.BackendDeclaration{Install: install}, wantInstall: install},
+		{name: "no version reported", declaration: &backend.Declaration{Install: install}, wantInstall: install},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

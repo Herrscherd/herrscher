@@ -14,6 +14,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/Herrscherd/herrscher/core/internal/agent/bots"
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
@@ -24,6 +25,7 @@ type Store struct {
 	root       string
 	userBudget int
 	mu         sync.Mutex
+	ledgers    map[string]*bots.Ledger
 }
 
 // NewStore returns a Store rooted at root (created lazily on first Create).

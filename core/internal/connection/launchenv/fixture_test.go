@@ -15,6 +15,8 @@ import (
 	"github.com/zalando/go-keyring"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -170,22 +172,22 @@ func noComputed() (map[string]bool, error) {
 func registerTokenKind(t *testing.T, upstream string) {
 	t.Helper()
 	emptyRegistry(t)
-	contracts.Default.Register(contracts.Plugin{
+	plugin.Default.Register(plugin.Plugin{
 		Manifest: contracts.Manifest{Kind: tokenKind, Category: contracts.CategoryBackend},
-		Declaration: &contracts.BackendDeclaration{
-			Token:    contracts.TokenDeclaration{Env: tokenKindEnv, VaultPrefix: "tokkind-oauth", SetupCommand: []string{tokenKind, "setup-token"}},
-			Gateway:  contracts.GatewayEnv{BaseURLEnv: tokenKindURL, Provider: "tokkind-pool", Auth: contracts.GatewayAuthBearer},
-			Upstream: contracts.UpstreamDeclaration{BaseURL: upstream, Auth: contracts.GatewayAuthBearer},
+		Declaration: &backend.Declaration{
+			Token:    backend.TokenDeclaration{Env: tokenKindEnv, VaultPrefix: "tokkind-oauth", SetupCommand: []string{tokenKind, "setup-token"}},
+			Gateway:  backend.GatewayEnv{BaseURLEnv: tokenKindURL, Provider: "tokkind-pool", Auth: backend.GatewayAuthBearer},
+			Upstream: backend.UpstreamDeclaration{BaseURL: upstream, Auth: backend.GatewayAuthBearer},
 		},
 	})
-	backendfixture.DeclarePool(&contracts.Default, backendfixture.Provider, contracts.UpstreamDeclaration{BaseURL: "https://api.testpool.example", Auth: contracts.GatewayAuthBearer})
+	backendfixture.DeclarePool(&plugin.Default, backendfixture.Provider, backend.UpstreamDeclaration{BaseURL: "https://api.testpool.example", Auth: backend.GatewayAuthBearer})
 }
 
 func emptyRegistry(t *testing.T) {
 	t.Helper()
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
-	contracts.Default = contracts.Registry{}
+	saved := plugin.Default
+	t.Cleanup(func() { plugin.Default = saved })
+	plugin.Default = plugin.Registry{}
 }
 
 func requireNoSecret(t *testing.T, env map[string]string, secret string) {

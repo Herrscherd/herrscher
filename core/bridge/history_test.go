@@ -25,7 +25,7 @@ func (b editingBackend) PruneHistory(_ context.Context, edits []contracts.Histor
 	return contracts.PruneOutcome{Edited: len(edits), CharsBefore: 100, CharsAfter: 10}, nil
 }
 
-func pruneFrame(t *testing.T, edits ...contracts.HistoryEdit) contracts.Event {
+func pruneFrame(t *testing.T, edits ...contracts.HistoryEdit) contracts.HistoryPruneEvent {
 	t.Helper()
 	frame, err := historywire.Prune("p1", edits)
 	if err != nil {
@@ -36,11 +36,11 @@ func pruneFrame(t *testing.T, edits ...contracts.HistoryEdit) contracts.Event {
 
 func TestRunHistoryReadAnswersFromALeasedBackend(t *testing.T) {
 	sink := &collectSink{}
-	runHistoryRead(context.Background(), sink, lease.Wrap(editingBackend{pruned: new([]contracts.HistoryEdit)}, func() {}), nil, historywire.Read("r1"))
-	if len(sink.events) != 1 || sink.events[0].Who != "r1" {
+	runHistoryRead(context.Background(), sink, lease.Wrap(editingBackend{pruned: new([]contracts.HistoryEdit)}, func() {}), nil, contracts.HistoryReadEvent{CallID: "r1"})
+	if len(sink.events) != 1 || bodyAs[contracts.HistoryEvent](sink.events[0]).CallID != "r1" {
 		t.Fatalf("events = %+v, want one history answering r1", sink.events)
 	}
-	history, err := historywire.DecodeHistory(sink.events)
+	history, err := historywire.DecodeHistory([]contracts.HistoryEvent{bodyOf[contracts.HistoryEvent](t, sink.events[0])})
 	if err != nil {
 		t.Fatalf("DecodeHistory: %v", err)
 	}
@@ -53,10 +53,14 @@ func TestRunHistoryPruneAppliesValidEdits(t *testing.T) {
 	var pruned []contracts.HistoryEdit
 	sink := &collectSink{}
 	runHistoryPrune(context.Background(), sink, editingBackend{pruned: &pruned}, nil, pruneFrame(t, contracts.HistoryEdit{CallID: "c1", Action: contracts.PruneCall}))
-	if len(sink.events) != 1 || sink.events[0].T != historywire.EventPruned || sink.events[0].Who != "p1" {
+	if len(sink.events) != 1 {
 		t.Fatalf("events = %+v, want one pruned outcome answering p1", sink.events)
 	}
-	outcome, err := historywire.DecodePruned(sink.events[0])
+	prunedEvent := bodyOf[contracts.HistoryPrunedEvent](t, sink.events[0])
+	if prunedEvent.CallID != "p1" {
+		t.Fatalf("pruned outcome answers %q, want p1", prunedEvent.CallID)
+	}
+	outcome, err := historywire.DecodePruned(prunedEvent)
 	if err != nil {
 		t.Fatalf("DecodePruned: %v", err)
 	}
@@ -70,10 +74,10 @@ func TestRunHistoryPruneValidatesBeforeTheBackend(t *testing.T) {
 	sink := &collectSink{}
 	twice := contracts.HistoryEdit{CallID: "c1", Action: contracts.PruneCall}
 	runHistoryPrune(context.Background(), sink, editingBackend{pruned: &pruned}, nil, pruneFrame(t, twice, twice))
-	if len(sink.events) != 1 || sink.events[0].T != historywire.EventError {
+	if len(sink.events) != 1 {
 		t.Fatalf("events = %+v, want one failure", sink.events)
 	}
-	if err := historywire.DecodeFailure(sink.events[0]); !errors.Is(err, contracts.ErrInvalidHistoryEdit) {
+	if err := historywire.DecodeFailure(bodyOf[contracts.HistoryErrorEvent](t, sink.events[0])); !errors.Is(err, contracts.ErrInvalidHistoryEdit) {
 		t.Fatalf("failure = %v, want ErrInvalidHistoryEdit", err)
 	}
 	if len(pruned) != 0 {
@@ -83,13 +87,14 @@ func TestRunHistoryPruneValidatesBeforeTheBackend(t *testing.T) {
 
 func TestRunHistoryRefusesABackendWithoutThePort(t *testing.T) {
 	sink := &collectSink{}
-	runHistoryRead(context.Background(), sink, fakeBackend{}, nil, historywire.Read("r1"))
+	runHistoryRead(context.Background(), sink, fakeBackend{}, nil, contracts.HistoryReadEvent{CallID: "r1"})
 	runHistoryPrune(context.Background(), sink, fakeBackend{}, nil, pruneFrame(t, contracts.HistoryEdit{CallID: "c1", Action: contracts.PruneCall}))
 	if len(sink.events) != 2 {
 		t.Fatalf("events = %+v, want two refusals", sink.events)
 	}
 	for _, event := range sink.events {
-		if event.T != historywire.EventError || historywire.CodeOf(event) != historywire.FailureNoEditor {
+		failure, isFailure := event.Body.(contracts.HistoryErrorEvent)
+		if !isFailure || failure.Failure != contracts.HistoryFailureNoEditor {
 			t.Fatalf("event = %+v, want a no-port failure", event)
 		}
 	}

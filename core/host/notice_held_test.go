@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -12,29 +14,26 @@ import (
 )
 
 func TestAStartupNoticeWithoutASessionIsKeptForTheFirstSessionOnce(t *testing.T) {
-	notices := &noticeSlot{}
-	notices.hold(ledgerUnreadable())
+	table := idleTable()
 	var delivered []string
-	notices.deliverHeld("early")
-	notices.bind(func(session string, notice contracts.Notice) {
-		delivered = append(delivered, session+" "+notice.Code.Key())
+	table.notices = noticesHeardBy(func(session string, event contracts.Event) {
+		delivered = append(delivered, session+" "+eventview.Of(event).Notice.Code.Key())
 	})
-	notices.deliverHeld("first")
-	notices.deliverHeld("second")
+	table.raise(func() []string { return nil }, ledgerUnreadable())
+	table.tellHeld("first")
+	table.tellHeld("second")
 	if !slices.Equal(delivered, []string{"first " + contracts.CodeOperatorLedgerUnreadable.Key()}) {
 		t.Fatalf("delivered = %v, want the held notice once, to the first session that starts", delivered)
 	}
 }
 
 func TestTheFirstRegisteredSessionReceivesTheHeldNotice(t *testing.T) {
-	notices := &noticeSlot{}
-	notices.hold(ledgerUnreadable())
+	table := idleTable()
 	var delivered []string
-	notices.bind(func(session string, _ contracts.Notice) {
+	table.notices = noticesHeardBy(func(session string, _ contracts.Event) {
 		delivered = append(delivered, session)
 	})
-	table := newSessionTable(clitext.NewMessages(), nil, nil)
-	table.onRegister = notices.deliverHeld
+	table.raise(func() []string { return nil }, ledgerUnreadable())
 	table.register(testDriver(driverNeeds{name: "first"}))
 	table.register(testDriver(driverNeeds{name: "second"}))
 	if !slices.Equal(delivered, []string{"first"}) {
@@ -63,25 +62,23 @@ func TestTheRemovalAdviceNamesWhatRemovingTheFileForgets(t *testing.T) {
 }
 
 func TestASessionRegisteredWhileTheNoticeIsHeldReceivesIt(t *testing.T) {
-	notices := &noticeSlot{}
+	table := idleTable()
 	var delivered []string
-	notices.bind(func(session string, _ contracts.Notice) {
+	table.notices = noticesHeardBy(func(session string, _ contracts.Event) {
 		delivered = append(delivered, session)
 	})
-	table := newSessionTable(clitext.NewMessages(), nil, nil)
-	table.onRegister = notices.deliverHeld
 	sessions := func() []string {
 		table.register(testDriver(driverNeeds{name: "late"}))
 		return nil
 	}
-	unreadableLedgerNotice(notices, sessions)("alpha")
+	operatorThrough(table).Raise(sessions, ledgerUnreadable())
 	if !slices.Equal(delivered, []string{"late"}) {
 		t.Fatalf("delivered to %v, want the notice to reach the session that registered during the read", delivered)
 	}
 }
 
 func ledgerUnreadable() contracts.Notice {
-	return contracts.Notice{Code: contracts.CodeOperatorLedgerUnreadable, Args: []contracts.Arg{contracts.Text(noticeParamFamily, "alpha")}}
+	return contracts.Notice{Code: contracts.CodeOperatorLedgerUnreadable, Args: []contracts.Arg{contracts.Text("Family", "alpha")}}
 }
 
 func renderNoticeIn(t *testing.T, lang i18n.Language, notice contracts.Notice) string {

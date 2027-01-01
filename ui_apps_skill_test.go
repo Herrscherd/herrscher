@@ -8,12 +8,12 @@ import (
 	"strings"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
 func TestTheUIAppsSkillIsShippedWithItsCommands(t *testing.T) {
 	dst := t.TempDir()
-	out, notes := installPluginSkills(context.Background(), testMessages(), testLang(), []contracts.Plugin{herrscherSkillsPlugin()}, noEnv, dst)
+	out, notes := installPluginSkills(context.Background(), testMessages(), testLang(), []plugin.Plugin{herrscherSkillsPlugin()}, noEnv, dst)
 	if len(notes) != 0 {
 		t.Fatalf("the shipped skill has nothing to explain, got %v", notes)
 	}

@@ -10,39 +10,42 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/memory"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/host"
+	"github.com/Herrscherd/herrscher/core/scope"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
 
 type recordingOrchestrator struct {
-	contracts.Orchestrator
+	memory.Orchestrator
 
 	config contracts.PluginConfig
-	memory contracts.Memory
+	memory memory.Memory
 }
 
-type quietMemory struct{ contracts.Memory }
+type quietMemory struct{ memory.Memory }
 
-func (quietMemory) Recall(context.Context, string, int) (contracts.Subgraph, error) {
-	return contracts.Subgraph{Nodes: []contracts.Node{
-		{Key: "agents/bishop/skills/empty", Kind: contracts.KindSkill, Title: "Empty"},
-		{Key: "projects/alpha", Kind: contracts.KindProject, Title: "alpha"},
+func (quietMemory) Recall(context.Context, string, int) (memory.Subgraph, error) {
+	return memory.Subgraph{Nodes: []memory.Node{
+		{Key: "agents/bishop/skills/empty", Kind: memory.KindSkill, Title: "Empty"},
+		{Key: "projects/alpha", Kind: memory.KindProject, Title: "alpha"},
 	}}, nil
 }
 
 func TestBuildOrchestratorHandsThePluginItsScopeAndMemory(t *testing.T) {
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
-	contracts.Default = contracts.Registry{}
-	contracts.Register(contracts.Plugin{
+	saved := plugin.Default
+	t.Cleanup(func() { plugin.Default = saved })
+	plugin.Default = plugin.Registry{}
+	plugin.Register(plugin.Plugin{
 		Manifest: contracts.Manifest{Kind: "fake", Category: contracts.CategoryOrchestrator},
-		Orchestrator: func(_ context.Context, cfg contracts.PluginConfig, mem contracts.Memory) (contracts.Orchestrator, error) {
+		Orchestrator: func(_ context.Context, cfg contracts.PluginConfig, mem memory.Memory) (memory.Orchestrator, error) {
 			return recordingOrchestrator{config: cfg, memory: mem}, nil
 		},
 	})
 	mem := quietMemory{}
-	orch := buildOrchestrator(context.Background(), mem, "sess", "alpha", "bishop",
-		learnConfig{extractor: "distil", journal: "calls.log", consolidateEvery: 3}, host.Logger(false))
+	orch := buildOrchestrator(context.Background(), mem,
+		scope.Work{Session: "sess", Project: "alpha", Agent: "bishop", Extractor: "distil", Journal: "calls.log", ConsolidateEvery: 3}, scope.LearnedSkills{}, host.Logger(false))
 	built, ok := orch.(recordingOrchestrator)
 	if !ok {
 		t.Fatalf("orchestrator = %T, want the registered plugin's", orch)
@@ -65,23 +68,23 @@ func TestBuildOrchestratorHandsThePluginItsScopeAndMemory(t *testing.T) {
 }
 
 type sharedTwinMemory struct {
-	contracts.Memory
+	memory.Memory
 }
 
-func (sharedTwinMemory) Recall(_ context.Context, key string, _ int) (contracts.Subgraph, error) {
+func (sharedTwinMemory) Recall(_ context.Context, key string, _ int) (memory.Subgraph, error) {
 	switch key {
 	case "projects/p":
-		return contracts.Subgraph{Nodes: []contracts.Node{{Key: "projects/p/skills/deploy", Kind: contracts.KindSkill, Title: "Shared", Body: "Run make ship."}}}, nil
+		return memory.Subgraph{Nodes: []memory.Node{{Key: "projects/p/skills/deploy", Kind: memory.KindSkill, Title: "Shared", Body: "Run make ship."}}}, nil
 	case "agents/alpha":
-		return contracts.Subgraph{Nodes: []contracts.Node{{Key: "agents/alpha/skills/deploy", Kind: contracts.KindSkill, Title: "Private"}}}, nil
+		return memory.Subgraph{Nodes: []memory.Node{{Key: "agents/alpha/skills/deploy", Kind: memory.KindSkill, Title: "Private"}}}, nil
 	}
-	return contracts.Subgraph{}, nil
+	return memory.Subgraph{}, nil
 }
 
 func TestLearnedSkillsProjectTheSharedTwinWhenTheAgentsPrivateOneIsEmpty(t *testing.T) {
 	t.Setenv("MEMORY_LEARNED_SKILLS", "true")
 	cwd := t.TempDir()
-	orch := buildOrchestrator(context.Background(), sharedTwinMemory{}, "sess", "p", "alpha", learnConfig{}, host.Logger(false))
+	orch := buildOrchestrator(context.Background(), sharedTwinMemory{}, scope.Work{Session: "sess", Project: "p", Agent: "alpha"}, scope.LearnedSkills{}, host.Logger(false))
 	skills.ProjectLearned(context.Background(), host.Logger(false), orch, cwd)
 	root := skills.LearnedRoots(cwd)[0]
 	if _, err := os.Stat(filepath.Join(root, skills.LearnedDirName("agents/alpha/skills/deploy"), "SKILL.md")); err == nil {
@@ -97,12 +100,12 @@ func TestLearnedSkillsProjectTheSharedTwinWhenTheAgentsPrivateOneIsEmpty(t *test
 }
 
 func TestBuildOrchestratorMarksOnlyAGovernedProjectExplicit(t *testing.T) {
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
-	contracts.Default = contracts.Registry{}
-	contracts.Register(contracts.Plugin{
+	saved := plugin.Default
+	t.Cleanup(func() { plugin.Default = saved })
+	plugin.Default = plugin.Registry{}
+	plugin.Register(plugin.Plugin{
 		Manifest: contracts.Manifest{Kind: "fake", Category: contracts.CategoryOrchestrator},
-		Orchestrator: func(_ context.Context, cfg contracts.PluginConfig, mem contracts.Memory) (contracts.Orchestrator, error) {
+		Orchestrator: func(_ context.Context, cfg contracts.PluginConfig, mem memory.Memory) (memory.Orchestrator, error) {
 			return recordingOrchestrator{config: cfg, memory: mem}, nil
 		},
 	})
@@ -115,8 +118,8 @@ func TestBuildOrchestratorMarksOnlyAGovernedProjectExplicit(t *testing.T) {
 		{name: "personal project", explicit: false, want: ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			orch := buildOrchestrator(context.Background(), quietMemory{}, "sess", "alpha", "",
-				learnConfig{explicitProject: tc.explicit}, host.Logger(false))
+			orch := buildOrchestrator(context.Background(), quietMemory{},
+				scope.Work{Session: "sess", Project: "alpha", ProjectExplicit: tc.explicit}, scope.LearnedSkills{}, host.Logger(false))
 			built, ok := orch.(recordingOrchestrator)
 			if !ok {
 				t.Fatalf("orchestrator = %T, want the registered plugin's", orch)
@@ -166,34 +169,34 @@ func TestBridgeRequestsNameTheLearnedSkillHomeOfTheWorkingDirectory(t *testing.T
 }
 
 func TestBuildOrchestratorHandsThePluginTheDaemonLearnedSkills(t *testing.T) {
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
-	contracts.Default = contracts.Registry{}
-	contracts.Register(contracts.Plugin{
+	saved := plugin.Default
+	t.Cleanup(func() { plugin.Default = saved })
+	plugin.Default = plugin.Registry{}
+	plugin.Register(plugin.Plugin{
 		Manifest: contracts.Manifest{
 			Kind:     "fake",
 			Category: contracts.CategoryOrchestrator,
 			Config:   []contracts.Setting{{Key: "learned-skills", Env: "MEMORY_LEARNED_SKILLS"}},
 		},
-		Orchestrator: func(_ context.Context, cfg contracts.PluginConfig, mem contracts.Memory) (contracts.Orchestrator, error) {
+		Orchestrator: func(_ context.Context, cfg contracts.PluginConfig, mem memory.Memory) (memory.Orchestrator, error) {
 			return recordingOrchestrator{config: cfg, memory: mem}, nil
 		},
 	})
 	for _, tc := range []struct {
 		name    string
 		env     string
-		learned string
+		learned scope.LearnedSkills
 		want    string
 	}{
-		{name: "daemon on", learned: "on", want: "true"},
-		{name: "daemon off", learned: "off", want: "false"},
+		{name: "daemon on", learned: scope.LearnedSkills{Chosen: true, Enabled: true}, want: "true"},
+		{name: "daemon off", learned: scope.LearnedSkills{Chosen: true}, want: "false"},
 		{name: "no daemon default", want: ""},
-		{name: "environment beats the daemon", env: "false", learned: "on", want: "false"},
+		{name: "environment beats the daemon", env: "false", learned: scope.LearnedSkills{Chosen: true, Enabled: true}, want: "false"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("MEMORY_LEARNED_SKILLS", tc.env)
-			orch := buildOrchestrator(context.Background(), quietMemory{}, "sess", "alpha", "",
-				learnConfig{learnedSkills: tc.learned}, host.Logger(false))
+			orch := buildOrchestrator(context.Background(), quietMemory{},
+				scope.Work{Session: "sess", Project: "alpha"}, tc.learned, host.Logger(false))
 			built, ok := orch.(recordingOrchestrator)
 			if !ok {
 				t.Fatalf("orchestrator = %T, want the registered plugin's", orch)
@@ -211,13 +214,13 @@ func TestLearnedSkillsDefaultIsReadFromTheStateFile(t *testing.T) {
 	if err := os.WriteFile(path, []byte(`{"learnedSkills":"on"}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if got := learnedSkillsDefault(path, host.Logger(false)); got != "on" {
-		t.Fatalf("learnedSkillsDefault = %q, want on", got)
+	if got := learnedSkillsDefault(path, host.Logger(false)); !got.Chosen || !got.Enabled {
+		t.Fatalf("learnedSkillsDefault = %+v, want learned skills enabled", got)
 	}
-	if got := learnedSkillsDefault(filepath.Join(dir, "absent.json"), host.Logger(false)); got != "" {
-		t.Fatalf("learnedSkillsDefault without a state file = %q, want empty", got)
+	if got := learnedSkillsDefault(filepath.Join(dir, "absent.json"), host.Logger(false)); got.Chosen {
+		t.Fatalf("learnedSkillsDefault without a state file = %+v, want nothing chosen", got)
 	}
-	if got := learnedSkillsDefault("", host.Logger(false)); got != "" {
-		t.Fatalf("learnedSkillsDefault without a path = %q, want empty", got)
+	if got := learnedSkillsDefault("", host.Logger(false)); got.Chosen {
+		t.Fatalf("learnedSkillsDefault without a path = %+v, want nothing chosen", got)
 	}
 }

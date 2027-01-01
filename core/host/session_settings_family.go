@@ -3,8 +3,7 @@ package host
 import (
 	"errors"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/internal/session/account"
 	"github.com/Herrscherd/herrscher/core/internal/session/budget"
@@ -13,12 +12,12 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state/sessionstore"
 )
 
-func sessionSettingsCommands(sessions *sessionTable, lang languageSource, store *state.State, needs sessioncmd.LifecycleNeeds, accounts *account.Desk, budgets *budget.Budget) ([]contracts.Command, error) {
+func sessionSettingsCommands(sessions *sessionTable, lang languageSource, store *state.State, needs sessioncmd.LifecycleNeeds, accounts *account.Desk, budgets *budget.Budget) ([]command.Command, error) {
 	var failures []error
-	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
+	name := func(text string) command.Name { return cli.TreeName(text, &failures) }
 	choices := sessioncmd.AccountNeeds{Messages: sessions.messages, Language: lang, Accounts: accounts}
 	preferences := sessioncmd.PreferenceNeeds{Messages: sessions.messages, Language: lang, Preferences: sessionstore.Preferences{Store: store}}
-	commands := []contracts.Command{
+	commands := []command.Command{
 		sessioncmd.Lang(name, preferences),
 		sessioncmd.SetCompact(name, preferences),
 		sessioncmd.Accounts(name, choices),

@@ -925,7 +925,7 @@ Sources are the module versions pinned in `go.mod` at the time of writing.
 
 ### What counts as history kept
 
-A backend keeps history for this feature when it implements `contracts.ResumeAware`. That
+A backend keeps history for this feature when it implements `backend.ResumeAware`. That
 signal is a proxy: the bridge cannot see the vendor's history, only the token. The ledger
 does not check the token before it reads the backend as keeping history: a turn that
 leaves the token empty resets the ledger, so the next turn sends the full context. The

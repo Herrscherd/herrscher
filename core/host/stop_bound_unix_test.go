@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/daemonsocket"
 	"github.com/Herrscherd/herrscher/core/internal/inflight"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/session/turn"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/daemontest"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
 )
@@ -55,10 +56,8 @@ func TestStopDurationGrowsWithEachStuckPhase(t *testing.T) {
 
 func stopDuration(t *testing.T, window time.Duration, write, command, drain bool) time.Duration {
 	t.Helper()
-	name := "stop-" + newTurnID()
-	h := newInflightHub(t, name, window, io.Discard)
-	h.persists = inflight.NewWrites(window)
-	h.sessions.persists = h.persists
+	name := "stop-" + turn.NewID()
+	h := newInflightHub(t, name, window, io.Discard, withPersists(inflight.NewWrites(window)))
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	if write {
@@ -82,7 +81,7 @@ func stopDuration(t *testing.T, window time.Duration, write, command, drain bool
 	liveStopped := make(chan struct{})
 	go func() {
 		<-ctx.Done()
-		h.stopLive()
+		h.presence.StopLive()
 		close(liveStopped)
 	}()
 	started := time.Now()
@@ -96,6 +95,10 @@ func stopDuration(t *testing.T, window time.Duration, write, command, drain bool
 		t.Fatal("the stop path never returned")
 	}
 	return time.Since(started)
+}
+
+func withPersists(writes *inflight.Writes) func(*hubNeeds) {
+	return func(needs *hubNeeds) { needs.sessions.persists = writes }
 }
 
 func startStuckCommand(ctx context.Context, t *testing.T, h *hub) <-chan struct{} {
@@ -113,7 +116,7 @@ func startStuckCommand(ctx context.Context, t *testing.T, h *hub) <-chan struct{
 	if err != nil {
 		t.Fatal(err)
 	}
-	server := &daemonsocket.Server{Commands: disp, JoinBudget: h.teardownGrace, OnOverrun: h.warnCommandHandlerOverrun}
+	server := &daemonsocket.Server{Commands: disp, JoinBudget: h.teardownGrace, OnOverrun: h.presence.WarnCommandOverrun}
 	released := server.Serve(ctx, listener).Released
 	client, err := (&net.Dialer{}).DialContext(ctx, "unix", sockPath)
 	if err != nil {

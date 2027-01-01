@@ -86,7 +86,8 @@ func branchesOf(err error) []error {
 	return nil
 }
 
-func joinedBranches(err error) []error {
+// JoinedBranches returns the errors that errors.Join put in err, and none when err has words of its own.
+func JoinedBranches(err error) []error {
 	several, joined := err.(interface{ Unwrap() []error })
 	if !joined {
 		return nil

@@ -5,7 +5,7 @@ import (
 	"errors"
 	"os"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/declaration"
@@ -32,8 +32,13 @@ func NewTokens(dir string) Tokens {
 	return Tokens{dir: dir}
 }
 
+// StoredTokens returns the tokens kept in the vault of this machine.
+func StoredTokens() Tokens {
+	return NewTokens(vault.DefaultDir())
+}
+
 // TokenOf returns the token the backend of a connection declares, and whether it declares one.
-func TokenOf(connID string) (contracts.TokenDeclaration, bool) {
+func TokenOf(connID string) (backend.TokenDeclaration, bool) {
 	return declaration.Token(TypeOf(connID))
 }
 

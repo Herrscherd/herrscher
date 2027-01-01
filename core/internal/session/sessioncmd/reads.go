@@ -6,9 +6,9 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/session/roster"
@@ -52,28 +52,28 @@ type ReadNeeds struct {
 }
 
 // Reads returns the commands that read sessions, each under the name that name gives it.
-func Reads(name func(verb string) contracts.Name, needs ReadNeeds) []contracts.Command {
-	return []contracts.Command{
-		contracts.Leaf(name(verbList), contracts.EffectRead, needs.list).
-			Core(true).Role(contracts.RoleViewer).Sessions(contracts.SessionAll).Reach(contracts.UIReachAll()),
-		contracts.Leaf(name(verbWho), contracts.EffectRead, needs.who).
-			Core(true).Role(contracts.RoleViewer).Sessions(contracts.SessionAll).SessionParam(paramName).
+func Reads(name func(verb string) command.Name, needs ReadNeeds) []command.Command {
+	return []command.Command{
+		command.Leaf(name(verbList), contracts.EffectRead, needs.list).
+			Core(true).Role(contracts.RoleViewer).Sessions(command.SessionAll).Reach(contracts.UIReachAll()),
+		command.Leaf(name(verbWho), contracts.EffectRead, needs.who).
+			Core(true).Role(contracts.RoleViewer).Sessions(command.SessionAll).SessionParam(paramName).
 			Param(paramName, clitext.CmdParamSessionName, true),
-		contracts.Leaf(name(verbLog), contracts.EffectRead, needs.log).
-			Core(true).Role(contracts.RoleViewer).Sessions(contracts.SessionAll).SessionParam(paramName).
+		command.Leaf(name(verbLog), contracts.EffectRead, needs.log).
+			Core(true).Role(contracts.RoleViewer).Sessions(command.SessionAll).SessionParam(paramName).
 			Param(paramName, clitext.CmdParamSessionName, true).
 			Param(paramLimit, clitext.CmdParamSessionLogLimit, false),
-		contracts.Leaf(name(verbHistory), contracts.EffectRead, needs.history).
-			Core(true).Role(contracts.RoleViewer).Sessions(contracts.SessionAll).SessionParam(paramName).
+		command.Leaf(name(verbHistory), contracts.EffectRead, needs.history).
+			Core(true).Role(contracts.RoleViewer).Sessions(command.SessionAll).SessionParam(paramName).
 			Param(paramName, clitext.CmdParamSessionName, true).
 			Param(paramSince, clitext.CmdParamSessionHistorySince, false),
-		contracts.Leaf(name(verbGetMode), contracts.EffectRead, needs.mode).
+		command.Leaf(name(verbGetMode), contracts.EffectRead, needs.mode).
 			Role(contracts.RoleViewer).SessionParam(paramName).
 			Param(paramName, clitext.CmdParamSessionName, true),
 	}
 }
 
-func (n ReadNeeds) list(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (n ReadNeeds) list(ctx context.Context, input command.Input) (contracts.Result, error) {
 	if input.JSON {
 		return cli.JSONText(cli.Rows(n.Roster.DetailedRows(ctx))), nil
 	}
@@ -103,7 +103,7 @@ func (n ReadNeeds) pullRequestText(pull roster.PullRequest) string {
 	})
 }
 
-func (n ReadNeeds) who(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (n ReadNeeds) who(ctx context.Context, input command.Input) (contracts.Result, error) {
 	name, given := input.Lookup(paramName)
 	if !given {
 		return contracts.Result{}, errMissingName
@@ -134,7 +134,7 @@ func (n ReadNeeds) whoText(name string, ids []string) string {
 	return out.String()
 }
 
-func (n ReadNeeds) mode(_ context.Context, input contracts.Input) (contracts.Result, error) {
+func (n ReadNeeds) mode(_ context.Context, input command.Input) (contracts.Result, error) {
 	name, given := input.Lookup(paramName)
 	if !given {
 		return contracts.Result{}, errMissingName

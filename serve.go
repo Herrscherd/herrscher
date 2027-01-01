@@ -13,17 +13,25 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
+	"github.com/Herrscherd/herrscher/core/agentlaunch"
 	"github.com/Herrscherd/herrscher/core/backends"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/daemonclient"
 	"github.com/Herrscherd/herrscher/core/daemonlock"
 	"github.com/Herrscherd/herrscher/core/envx"
+	"github.com/Herrscherd/herrscher/core/errortext"
+	"github.com/Herrscherd/herrscher/core/gateways"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/instance"
 	"github.com/Herrscherd/herrscher/core/language"
+	"github.com/Herrscherd/herrscher/core/plugincmd"
 	"github.com/Herrscherd/herrscher/core/scope"
+	"github.com/Herrscherd/herrscher/core/statedir"
 	"github.com/Herrscherd/herrscher/platformtext"
 )
 
@@ -38,7 +46,7 @@ type serveFunc func(ctx context.Context, layout host.RuntimeLayout, messages *cl
 func runServe(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, args []string, serve serveFunc) error {
 	cfg, err := host.LoadConfig(messages, scanFlag(args, "config", config.DefaultPath()))
 	if err != nil {
-		return host.LocalizeError(messages, clitext.ClientLanguage(), err)
+		return errortext.Localize(messages, clitext.ClientLanguage(), err)
 	}
 	langs, err := serveLanguages(slog.Default(), cfg, args)
 	if err != nil {
@@ -106,13 +114,13 @@ func serveWith(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 	if err != nil {
 		return err
 	}
-	prices := host.PriceSourceFor(*parsed.state)
-	models := host.ModelDiscoveryFor(messages, *parsed.state, prices)
+	prices := agentlaunch.PriceSourceFor(*parsed.state)
+	models := agentlaunch.ModelDiscoveryFor(messages, *parsed.state, prices)
 	home := homeRef(cfg)
 
 	unlock, err := daemonlock.State(*parsed.state)
 	if err != nil {
-		return host.LocalizeError(messages, langs.Operator, err)
+		return errortext.Localize(messages, langs.Operator, err)
 	}
 	defer unlock()
 
@@ -120,10 +128,7 @@ func serveWith(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 		return skillsErr
 	}
 
-	started, err := startGateways(ctx, messages, langs.Operator)
-	if err != nil {
-		return err
-	}
+	started := startGateways(ctx, messages, langs.Operator)
 	opts := started.hubOptions(host.Options{
 		Warnings:        os.Stderr,
 		StatePath:       *parsed.state,
@@ -146,10 +151,10 @@ func serveWith(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 
 	withCompactionConfig(&opts, cfg)
 
-	if listErr := models.EnsureListed(ctx, contracts.Default.Backends()); listErr != nil {
+	if listErr := models.EnsureListed(ctx, plugin.Default.Backends()); listErr != nil {
 		slog.Warn("no model listed yet", "err", listErr)
 	}
-	stopModels := models.Start(ctx, contracts.Default.Backends())
+	stopModels := models.Start(ctx, plugin.Default.Backends())
 	defer stopModels()
 	restoreLog, err := captureDaemonLog(*parsed.state)
 	if err != nil {
@@ -179,7 +184,7 @@ func gatewayNotices(ctx context.Context, hub gatewayStatus, emit func(clitext.Ke
 	for _, kind := range hub.Refused() {
 		emit(clitext.ServeGatewayRefused, escapedParam(clitext.ParamKind, kind), "")
 	}
-	hub.AwaitPending(ctx, host.GatewayRetryWindow, func(failures []string, wait time.Duration) {
+	hub.AwaitPending(ctx, gateways.RetryWindow, func(failures []string, wait time.Duration) {
 		for _, f := range failures {
 			emit(clitext.ServeGatewayRetrying, clitext.Params{clitext.ParamWait: wait.String()}, f)
 		}
@@ -191,18 +196,17 @@ func gatewayNotices(ctx context.Context, hub gatewayStatus, emit func(clitext.Ke
 
 type startedGateways struct {
 	gws      []host.Deps
-	closers  []contracts.Gateway
-	families []host.ContributedFamily
-	refusals error
+	closers  []gateway.Gateway
+	commands plugincmd.Collected
 	live     func() []host.Deps
 }
 
-func startGateways(ctx context.Context, messages *clitext.Messages, lang i18n.Language) (startedGateways, error) {
+func startGateways(ctx context.Context, messages *clitext.Messages, lang i18n.Language) startedGateways {
 	return startGatewaysWith(ctx, messages, lang, os.Stderr, buildConfiguredHub)
 }
 
-func buildConfiguredHub(ctx context.Context) (*host.GatewayHub, error) {
-	return host.BuildHub(ctx, contracts.Default.Gateways(), os.Getenv)
+func buildConfiguredHub(ctx context.Context) (*gateways.Hub, error) {
+	return gateways.Build(ctx, plugin.Default.Gateways(), os.Getenv)
 }
 
 func reportGatewayLine(stderr io.Writer, line string) {
@@ -211,11 +215,11 @@ func reportGatewayLine(stderr io.Writer, line string) {
 	}
 }
 
-func startGatewaysWith(ctx context.Context, messages *clitext.Messages, lang i18n.Language, stderr io.Writer, buildHub func(context.Context) (*host.GatewayHub, error)) (startedGateways, error) {
+func startGatewaysWith(ctx context.Context, messages *clitext.Messages, lang i18n.Language, stderr io.Writer, buildHub func(context.Context) (*gateways.Hub, error)) startedGateways {
 	hub, err := buildHub(ctx)
 	if err != nil {
 		reportGatewayLine(stderr, gatewayUnavailableLine(messages, lang, err))
-		return startedGateways{live: func() []host.Deps { return nil }}, nil
+		return startedGateways{live: func() []host.Deps { return nil }}
 	}
 	gatewayNotices(ctx, hub, func(key clitext.Key, params clitext.Params, cause string) {
 		reportGatewayLine(stderr, renderCausedLine(messages, lang, key, params, cause))
@@ -223,30 +227,29 @@ func startGatewaysWith(ctx context.Context, messages *clitext.Messages, lang i18
 	return startedFrom(hub)
 }
 
-func startedFrom(hub *host.GatewayHub) (startedGateways, error) {
+func startedFrom(hub *gateways.Hub) startedGateways {
 	raw := hubGateways(hub)
-	gws, closers, families, refusals := bindGateways(raw)
-	return startedGateways{gws: gws, closers: closers, families: families, refusals: refusals, live: liveGateways(hub)}, nil
+	gws, closers, commands := bindGateways(raw)
+	return startedGateways{gws: gws, closers: closers, commands: commands, live: liveGateways(hub)}
 }
 
 func (started startedGateways) hubOptions(opts host.Options) host.Options {
-	opts.ContributedFamilies = started.families
-	opts.ContributedRefusals = started.refusals
+	opts.GatewayCommands = started.commands
 	opts.LiveGateways = started.live
 	return opts
 }
 
-func liveGateways(hub *host.GatewayHub) func() []host.Deps {
+func liveGateways(hub *gateways.Hub) func() []host.Deps {
 	return func() []host.Deps {
 		sets := hubGateways(hub)
 		for idx := range sets {
-			sets[idx].Gateway = contracts.Degrade(sets[idx].Gateway)
+			sets[idx].Gateway = gateway.Degrade(sets[idx].Gateway)
 		}
 		return sets
 	}
 }
 
-func hubGateways(hub *host.GatewayHub) []host.Deps {
+func hubGateways(hub *gateways.Hub) []host.Deps {
 	var sets []host.Deps
 	for _, kind := range hub.Kinds() {
 		if set, ok := hub.Get(kind); ok {
@@ -256,35 +259,35 @@ func hubGateways(hub *host.GatewayHub) []host.Deps {
 	return sets
 }
 
-func runHub(ctx context.Context, messages *clitext.Messages, gws []host.Deps, closers []contracts.Gateway, opts host.Options) error {
+func runHub(ctx context.Context, messages *clitext.Messages, gws []host.Deps, closers []gateway.Gateway, opts host.Options) error {
 	return host.RunHub(ctx, messages, gws, closers, opts)
 }
 
-func bindGateways(sets []host.Deps) ([]host.Deps, []contracts.Gateway, []host.ContributedFamily, error) {
-	families, refusals := host.CollectCommands(sets)
+func bindGateways(sets []host.Deps) ([]host.Deps, []gateway.Gateway, plugincmd.Collected) {
+	commands := plugincmd.Collect(sets)
 	gws := make([]host.Deps, 0, len(sets))
-	closers := make([]contracts.Gateway, 0, len(sets))
+	closers := make([]gateway.Gateway, 0, len(sets))
 	for _, set := range sets {
 		closers = append(closers, set.Gateway)
-		set.Gateway = contracts.Degrade(set.Gateway)
+		set.Gateway = gateway.Degrade(set.Gateway)
 		gws = append(gws, set)
 	}
-	return gws, closers, families, refusals
+	return gws, closers, commands
 }
 
 func loadOperator(messages *clitext.Messages) (config.Config, language.Languages, error) {
 	cfg, err := host.LoadConfig(messages, config.DefaultPath())
 	if err != nil {
-		return config.Config{}, language.Languages{}, host.LocalizeError(messages, clitext.ClientLanguage(), err)
+		return config.Config{}, language.Languages{}, errortext.Localize(messages, clitext.ClientLanguage(), err)
 	}
-	langs, err := prepareLanguages(slog.Default(), cfg, host.DefaultStatePath())
+	langs, err := prepareLanguages(slog.Default(), cfg, statedir.DefaultStatePath())
 	return cfg, langs, err
 }
 
 func defaultCommand(messages *clitext.Messages, lang i18n.Language, configured string) (string, error) {
-	command, err := backends.DefaultCommand(configured, backends.Preferred(), contracts.Default.Backends())
+	command, err := backends.DefaultCommand(configured, backends.Preferred(), plugin.Default.Backends())
 	if err != nil {
-		return "", host.LocalizeError(messages, lang, err)
+		return "", errortext.Localize(messages, lang, err)
 	}
 	return command, nil
 }
@@ -299,7 +302,7 @@ func newOperatorRegistry(ctx context.Context, layout host.RuntimeLayout, message
 	opts := host.Options{
 		Warnings:   os.Stderr,
 		Runtime:    layout,
-		StatePath:  host.DefaultStatePath(),
+		StatePath:  statedir.DefaultStatePath(),
 		DefaultCmd: defaultCmd,
 		Instance:   instanceRequest(cfg),
 		Home:       home,
@@ -373,12 +376,12 @@ func runPrompt(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 }
 
 func newPromptRegistry(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, cfg config.Config, lang i18n.Language) (*cli.Registry, error) {
-	unlock, lockErr := daemonlock.State(host.DefaultStatePath())
+	unlock, lockErr := daemonlock.State(statedir.DefaultStatePath())
 	if _, held := errors.AsType[*daemonlock.HeldError](lockErr); held {
 		return newOperatorRegistry(ctx, layout, messages, cfg, lang, false)
 	}
 	if lockErr != nil {
-		return nil, host.LocalizeError(messages, lang, lockErr)
+		return nil, errortext.Localize(messages, lang, lockErr)
 	}
 	defer unlock()
 	return newOperatorRegistry(ctx, layout, messages, cfg, lang, true)
@@ -430,7 +433,7 @@ func forwardUnknownVerb(ctx context.Context, layout host.RuntimeLayout, argv []s
 func forwardWithin(ctx context.Context, timeout time.Duration, layout host.RuntimeLayout, argv []string) (string, bool, error) {
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	return host.ForwardToDaemon(ctx, layout, host.DefaultStatePath(), configuredInstanceID(), argv)
+	return daemonclient.Forward(ctx, layout, statedir.DefaultStatePath(), configuredInstanceID(), argv)
 }
 
 func configuredInstanceID() string {
@@ -449,7 +452,7 @@ type builtGateways struct {
 }
 
 func buildGateways(ctx context.Context) builtGateways {
-	hub, err := host.BuildHub(ctx, contracts.Default.Gateways(), os.Getenv)
+	hub, err := gateways.Build(ctx, plugin.Default.Gateways(), os.Getenv)
 	if err != nil {
 		return builtGateways{}
 	}
@@ -472,7 +475,7 @@ func settingFrom(variable, configured string) instance.Setting {
 }
 
 func stateFlagPath(args []string) string {
-	return scanFlag(args, "state", host.DefaultStatePath())
+	return scanFlag(args, "state", statedir.DefaultStatePath())
 }
 
 type serveFlagUsage struct {
@@ -502,7 +505,7 @@ func defineServeFlags(flags *flag.FlagSet, cfg config.Config, usage serveFlagUsa
 	return serveFlagValues{
 		envFile:       flags.String("env-file", "", usage.envFile),
 		config:        flags.String("config", config.DefaultPath(), usage.config),
-		state:         flags.String("state", host.DefaultStatePath(), usage.state),
+		state:         flags.String("state", statedir.DefaultStatePath(), usage.state),
 		cmd:           flags.String("cmd", cfg.Cmd, usage.cmd),
 		healthAddr:    flags.String("health-addr", cfg.HealthAddr, usage.healthAddr),
 		statusChannel: flags.String("status-channel", cfg.StatusChannel, usage.statusChannel),
@@ -582,7 +585,7 @@ func adoptEnvFile(ctx context.Context, messages *clitext.Messages, path string, 
 }
 
 func gatewayUnavailableLine(messages *clitext.Messages, lang i18n.Language, err error) string {
-	if host.IsNoGateway(err) {
+	if gateways.IsNone(err) {
 		return render(messages, lang, clitext.ServeGatewayNone, clitext.Params{clitext.ParamCommand: setupCommand()})
 	}
 	return renderCausedLine(messages, lang, clitext.ServeGatewayUnavailable, nil, err.Error())

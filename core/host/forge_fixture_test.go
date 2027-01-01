@@ -1,18 +1,18 @@
 package host
 
 import (
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/forge"
 )
 
-func testIssueWebhook() *contracts.IssueWebhook {
-	return &contracts.IssueWebhook{
+func testIssueWebhook() *forge.IssueWebhook {
+	return &forge.IssueWebhook{
 		Route:           "/webhooks/test",
 		EventHeader:     "X-Test-Event",
 		DeliveryHeader:  "X-Test-Delivery",
 		SignatureHeader: "X-Test-Signature",
 		SignaturePrefix: "sha256=",
-		Parse: func(string, []byte) (contracts.IssueAnnouncement, bool, error) {
-			return contracts.IssueAnnouncement{}, false, nil
+		Parse: func(string, []byte) (forge.IssueAnnouncement, bool, error) {
+			return forge.IssueAnnouncement{}, false, nil
 		},
 	}
 }

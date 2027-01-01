@@ -9,8 +9,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -56,28 +56,28 @@ func stateKey(message waitingMessage) clitext.Key {
 }
 
 // Family returns the commands that read and change the messages a session has not read yet.
-func Family(needs Needs) (contracts.FamilyNode, error) {
+func Family(needs Needs) (command.FamilyNode, error) {
 	var failures []error
-	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
-	node := contracts.Family(
+	name := func(text string) command.Name { return cli.TreeName(text, &failures) }
+	node := command.Family(
 		name(familyName), contracts.RoleMember,
-		contracts.Leaf(name("list"), contracts.EffectRead, needs.list).Role(contracts.RoleViewer).
+		command.Leaf(name("list"), contracts.EffectRead, needs.list).Role(contracts.RoleViewer).
 			Param(paramName, clitext.CmdParamSessionName, true).SessionParam(paramName),
-		contracts.Leaf(name("drop"), contracts.EffectWrite, needs.drop).Access(authz.SessionResource).
+		command.Leaf(name("drop"), contracts.EffectWrite, needs.drop).Access(authz.SessionResource).
 			Param(paramName, clitext.CmdParamSessionName, true).
 			Param(paramID, clitext.CmdParamQueueID, true).SessionParam(paramName),
-		contracts.Leaf(name("edit"), contracts.EffectWrite, needs.edit).Access(authz.SessionResource).
+		command.Leaf(name("edit"), contracts.EffectWrite, needs.edit).Access(authz.SessionResource).
 			Param(paramName, clitext.CmdParamSessionName, true).
 			Param(paramID, clitext.CmdParamQueueID, true).
 			Param(paramText, clitext.CmdParamQueueText, true).SessionParam(paramName),
-	).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever)
+	).Sessions(command.SessionNever).Stewards(command.SessionNever)
 	if len(failures) > 0 {
-		return contracts.FamilyNode{}, errors.Join(failures...)
+		return command.FamilyNode{}, errors.Join(failures...)
 	}
 	return node, nil
 }
 
-func (needs Needs) recorded(input contracts.Input) (string, error) {
+func (needs Needs) recorded(input command.Input) (string, error) {
 	name := slug.Of(input.Get(paramName))
 	if !needs.Recorded(name) {
 		return "", &roster.NotFoundError{Name: name}
@@ -85,7 +85,7 @@ func (needs Needs) recorded(input contracts.Input) (string, error) {
 	return name, nil
 }
 
-func (needs Needs) list(_ context.Context, input contracts.Input) (contracts.Result, error) {
+func (needs Needs) list(_ context.Context, input command.Input) (contracts.Result, error) {
 	name, err := needs.recorded(input)
 	if err != nil {
 		return contracts.Result{}, err
@@ -149,7 +149,7 @@ func (l listing) RenderText(messages *clitext.Messages, lang i18n.Language) (str
 	return strings.Join(rows, "\n"), nil
 }
 
-func (needs Needs) drop(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (needs Needs) drop(ctx context.Context, input command.Input) (contracts.Result, error) {
 	name, err := needs.recorded(input)
 	if err != nil {
 		return contracts.Result{}, err
@@ -165,7 +165,7 @@ func (needs Needs) drop(ctx context.Context, input contracts.Input) (contracts.R
 	return cli.Data(needs.Messages.For(needs.Language()).Text(clitext.QueueDropped, clitext.Params{clitext.ParamID: messageID, clitext.ParamName: name}), nil)
 }
 
-func (needs Needs) edit(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (needs Needs) edit(ctx context.Context, input command.Input) (contracts.Result, error) {
 	name, err := needs.recorded(input)
 	if err != nil {
 		return contracts.Result{}, err
@@ -176,7 +176,7 @@ func (needs Needs) edit(ctx context.Context, input contracts.Input) (contracts.R
 		return contracts.Result{}, needs.refusal(turnqueue.ErrNotWaiting, messageID)
 	}
 	text := input.Get(paramText)
-	route, routed, err := needs.Mentions(ctx, name, text, session.Backlog.CarriesAttachments(messageID))
+	route, routed, err := needs.mentioned(ctx, name, text, session.Backlog.CarriesAttachments(messageID))
 	if err != nil {
 		return contracts.Result{}, err
 	}
@@ -188,6 +188,13 @@ func (needs Needs) edit(ctx context.Context, input contracts.Input) (contracts.R
 		return contracts.Result{}, needs.refusal(err, messageID)
 	}
 	return cli.Data(needs.Messages.For(needs.Language()).Text(clitext.QueueEdited, clitext.Params{clitext.ParamID: messageID, clitext.ParamName: name}), nil)
+}
+
+func (needs Needs) mentioned(ctx context.Context, name, text string, attached bool) (mention.Route, bool, error) {
+	if needs.Mentions == nil {
+		return mention.Route{}, false, nil
+	}
+	return needs.Mentions(ctx, name, text, attached)
 }
 
 func (needs Needs) refusal(err error, messageID string) error {

@@ -2,65 +2,36 @@ package host
 
 import (
 	"context"
-	"fmt"
-	"log/slog"
-	"slices"
+	"errors"
 	"strings"
-	"sync"
-	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/eventwire"
-	"github.com/Herrscherd/herrscher/core/internal/operatorpost"
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher/core/connectors/connectorcmd"
+	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/settings"
-	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 const (
-	selfRestartWindow = 10 * time.Minute
-	verbEnvSet        = "env set"
-	verbEnvUnset      = "env unset"
-	verbSetBudget     = "session set-budget"
+	verbEnvSet    = "env set"
+	verbEnvUnset  = "env unset"
+	verbSetBudget = "session set-budget"
 )
 
-type selfRestarts struct {
-	mu    sync.Mutex
-	store *state.State
-	now   func() time.Time
-}
-
-func newSelfRestarts(store *state.State) *selfRestarts {
-	return &selfRestarts{store: store, now: time.Now}
-}
-
-func (r *selfRestarts) admit(session string) error {
-	if r == nil || r.store == nil {
-		return nil
-	}
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	now := r.now()
-	if previous, ok := r.store.LastSelfRestart(session); ok && now.Sub(previous) < selfRestartWindow {
-		return &accessDeniedError{Reason: fmt.Sprintf(
-			"herrscher: session %q already restarted the daemon %s ago; a session restarts it once every %s.",
-			session, now.Sub(previous).Round(time.Second), selfRestartWindow,
-		)}
-	}
-	return r.store.RecordSelfRestart(session, now, now.Add(-selfRestartWindow))
-}
-
-func (h *hub) guardSessionCall(ctx context.Context, session string, path []string, input contracts.Input, args []string) error {
-	if guarded, err := h.connectors.guard(ctx, session, path, input, args); guarded {
+func (d *frontDoor) guardSessionCall(ctx context.Context, session string, path []string, input command.Input, args []string) error {
+	if guarded, err := d.connectors.Guard(ctx, session, path, input, args); guarded {
+		if refused, proposeOnly := errors.AsType[*connectorcmd.ProposeOnlyError](err); proposeOnly {
+			return admission.Denied(refused.Reason)
+		}
 		return err
 	}
 	switch strings.Join(path, " ") {
 	case verbEnvSet, verbEnvUnset:
 		if err := settings.CheckSessionWrites(input.Get(paramKey)); err != nil {
-			return &accessDeniedError{Reason: err.Error()}
+			return admission.DeniedBecause(err)
 		}
 	case verbSetBudget:
-		return withinParentBudget(h.budget, session, input)
+		return withinParentBudget(d.budget, session, input)
 	}
 	return nil
 }
@@ -75,64 +46,6 @@ func clippedSubject(subject string) string {
 	return string(runes[:announcedSubjectRunes]) + "…"
 }
 
-func (h *hub) operatorChannel() operatorChannel {
-	return operatorChannel{
-		reaches: func(session string) bool { return h.sessions != nil && h.sessions.reachesOperator(session) },
-		post: func(ctx context.Context, session string, notice contracts.Notice, ledger *operatorpost.Ledger) (func(context.Context) bool, bool, error) {
-			if h.sessions == nil {
-				return func(context.Context) bool { return true }, false, nil
-			}
-			return h.sessions.postToOperator(ctx, session, notice, operatorpost.Wait{}, ledger)
-		},
-		language: func(session string) i18n.Language { return h.sessionLanguageSource(session)() },
-		tell: func(ctx context.Context, session string, notice contracts.Notice) {
-			if h.sessions != nil {
-				h.sessions.Tell(ctx, session, notice)
-			}
-		},
-	}
-}
-
-func (h *hub) announce(session string, notice contracts.Notice) {
-	if h.eventPublisher == nil || session == "" {
-		return
-	}
-	h.eventPublisher(session, contracts.Event{T: eventwire.EventNotice, Notice: &notice})
-}
-
-const (
-	resumeWait  = 2 * time.Minute
-	resumeRetry = 2 * time.Second
-)
-
-func resumeAfterSelfRestart(ctx context.Context, store *state.State, seed func(session, task string) bool, text func(session string) string, postpone func(session string), log *slog.Logger) {
-	pending, err := store.TakeRestartResumes()
-	if err != nil {
-		log.Warn("self restart: the sessions to resume were not read, they remain pending until the next start", "err", err)
-	}
-	deadline := time.Now().Add(resumeWait)
-	defer func() {
-		if len(pending) == 0 {
-			return
-		}
-		if keepErr := store.KeepRestartResumes(pending); keepErr != nil {
-			log.Error("self restart: the sessions not resumed could not be kept for the next start", "err", keepErr, "sessions", pending)
-			return
-		}
-		for _, session := range pending {
-			log.Warn("self restart: the session was not resumed in this run, it stays pending for the next start", "session", session)
-			postpone(session)
-		}
-	}()
-	for len(pending) > 0 {
-		pending = slices.DeleteFunc(pending, func(session string) bool { return seed(session, text(session)) })
-		if len(pending) == 0 || time.Now().After(deadline) {
-			break
-		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-time.After(resumeRetry):
-		}
-	}
+func (d *frontDoor) announce(session string, notice contracts.Notice) {
+	d.sessions.notices.Announce(session, notice)
 }

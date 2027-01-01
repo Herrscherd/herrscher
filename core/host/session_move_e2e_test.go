@@ -24,6 +24,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove"
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove/relocation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/hostview"
+	"github.com/Herrscherd/herrscher/core/internal/state/sessionstore"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 	"github.com/Herrscherd/herrscher/core/service"
@@ -43,7 +45,7 @@ var errLinkCut = errors.New("the ssh link was cut in the middle of the transfer"
 type moveWorld struct {
 	t        *testing.T
 	st       *state.State
-	hosts    moveHosts
+	hosts    hostview.Moves
 	host     fleet.Host
 	local    string
 	restarts []string
@@ -64,18 +66,18 @@ func newMoveWorld(t *testing.T, target string) *moveWorld {
 	}
 	host := provisionE2EHost(ctx, t, st, target, src)
 	initE2EProject(t, workspace)
-	placement := newPlacement(st, testHostDialer(noMultiplexingLayout()), func() string { return service.SourceVersion(ctx, src) })
+	placement := hostview.NewPlacement(st, testHostDialer(noMultiplexingLayout()), func() string { return service.SourceVersion(ctx, src) })
 	placer := newHostPlacer(clitext.NewMessages(), st, placement, moveInstance, worktree.NewWorktreer(clitext.NewMessages(), moveInstance), agent.Workspaces{})
 	repo := host.Workspace + "/" + moveProject
 	if err := placer.EnsureProject(ctx, moveInstance, moveProject, repo); err != nil {
 		t.Fatalf("clone onto the host: %v", err)
 	}
-	return &moveWorld{t: t, st: st, hosts: moveHosts{hostPlacer: placer}, host: host, local: workspace}
+	return &moveWorld{t: t, st: st, hosts: hostview.Moves{Placer: placer}, host: host, local: workspace}
 }
 
 func (w *moveWorld) startSession() string {
 	w.t.Helper()
-	path, err := w.hosts.local.Create(w.t.Context(), projects.RepoDirectory(w.local, moveProject), moveSessionName, "")
+	path, err := w.hosts.Placer.Local.Create(w.t.Context(), projects.RepoDirectory(w.local, moveProject), moveSessionName, "")
 	if err != nil {
 		w.t.Fatalf("local worktree: %v", err)
 	}
@@ -124,12 +126,12 @@ func (w *moveWorld) RestartWithin(sess supervisor.Session, _ time.Duration) erro
 }
 
 func (w *moveWorld) move(host string, hosts relocation.Hosts) error {
-	seat := movingSessions{
-		store:      w.st,
-		supervisor: w,
-		claim:      func(string) (func(), bool) { return func() {}, true },
+	seat := sessionstore.Moving{
+		Store:     w.st,
+		Restarter: w,
+		Claim:     func(string) (func(), bool) { return func() {}, true },
 	}
-	mover := relocation.New(w.t.Context(), relocation.Needs{Sessions: seat, Hosts: hosts, CheckWriter: seat.checkWriter})
+	mover := relocation.New(w.t.Context(), relocation.Needs{Sessions: seat, Hosts: hosts, CheckWriter: seat.CheckWriter})
 	_, err := mover.Move(WithLocalOperator(w.t.Context()), relocation.Request{Session: moveSessionName, Host: host})
 	return err
 }
@@ -186,13 +188,13 @@ type cutOff struct{}
 func (cutOff) Read([]byte) (int, error) { return 0, errLinkCut }
 
 type cutHosts struct {
-	moveHosts
+	hostview.Moves
 
 	after int64
 }
 
 func (h cutHosts) Sides(session relocation.Session, host string) (relocation.Sides, error) {
-	sides, err := h.moveHosts.Sides(session, host)
+	sides, err := h.Moves.Sides(session, host)
 	sides.Destination = cutLink{Target: sides.Destination, after: h.after}
 	return sides, err
 }
@@ -244,12 +246,13 @@ func TestE2EAnInterruptedMoveLeavesTheSessionOnItsOrigin(t *testing.T) {
 	w := newMoveWorld(t, target)
 	local := w.startSession()
 	before := w.localSnapshot(local)
-	remote, err := w.hosts.sessionDirOn(moveInstance, moveProject, moveSessionName)
+	onHost, err := w.hosts.Placer.Worktrees(moveInstance)
 	if err != nil {
 		t.Fatal(err)
 	}
+	remote := onHost.Path(projects.RepoDirectory(w.host.Workspace, moveProject), moveSessionName)
 
-	moveErr := w.move(moveInstance, cutHosts{moveHosts: w.hosts, after: moveCutAfterBytes})
+	moveErr := w.move(moveInstance, cutHosts{Moves: w.hosts, after: moveCutAfterBytes})
 	if !errors.Is(moveErr, relocation.ErrFailed) {
 		t.Fatalf("err = %v, want relocation.ErrFailed", moveErr)
 	}

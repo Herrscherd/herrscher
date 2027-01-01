@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/ui"
 )
 
 const (
@@ -64,7 +64,7 @@ func numberedApp(index int) string {
 }
 
 func TestAppsRefuseWhatTheyCannotKeep(t *testing.T) {
-	apps := newTestApps(t, drawingPlugin(t, "album", func(*contracts.UIDeclaration) {}))
+	apps := newTestApps(t, drawingPlugin(t, "album", func(*ui.Declaration) {}))
 	cases := []struct {
 		name     string
 		caller   string
@@ -137,7 +137,7 @@ func TestAppsListSaysWhichAppsAreServed(t *testing.T) {
 	if got := listed(ctx, t, apps); len(got) != 1 || !got[0].Served {
 		t.Fatalf("list = %+v, want chess served", got)
 	}
-	collided := NewApps(apps.dir, linkedPerson, installed(nil, drawingPlugin(t, "chess", func(*contracts.UIDeclaration) {})), slog.New(slog.DiscardHandler))
+	collided := NewApps(apps.dir, linkedPerson, installed(nil, drawingPlugin(t, "chess", func(*ui.Declaration) {})), slog.New(slog.DiscardHandler))
 	if got := listed(ctx, t, collided); len(got) != 1 || got[0].Served {
 		t.Fatalf("list with a plugin of the same kind = %+v, want chess not served", got)
 	}

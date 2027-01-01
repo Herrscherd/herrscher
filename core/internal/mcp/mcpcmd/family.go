@@ -11,8 +11,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/mcp"
@@ -71,10 +71,10 @@ type commands struct {
 }
 
 // Family returns the mcp commands built from needs.
-func Family(needs Needs) (contracts.FamilyNode, error) {
+func Family(needs Needs) (command.FamilyNode, error) {
 	verbs := commands{Needs: needs}
 	var failures []error
-	node := contracts.Family(
+	node := command.Family(
 		cli.TreeName(FamilyName, &failures), contracts.RoleOperator,
 		verbs.add(cli.TreeName(verbAdd, &failures)),
 		verbs.connect(cli.TreeName(verbConnect, &failures)),
@@ -87,9 +87,9 @@ func Family(needs Needs) (contracts.FamilyNode, error) {
 		verbs.restart(cli.TreeName(verbRestart, &failures)),
 		verbs.rule(cli.TreeName(verbRule, &failures)),
 		verbs.weight(cli.TreeName(verbWeight, &failures)),
-	).Daemon(contracts.DaemonIfRunning)
+	).Daemon(command.DaemonIfRunning)
 	if len(failures) > 0 {
-		return contracts.FamilyNode{}, errors.Join(failures...)
+		return command.FamilyNode{}, errors.Join(failures...)
 	}
 	return node, nil
 }
@@ -119,8 +119,8 @@ func ToolRuleNames() []string {
 	return names
 }
 
-func (c commands) add(name contracts.Name) contracts.LeafNode {
-	return ownerDecides(contracts.Leaf(name, contracts.EffectAdmin, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) add(name command.Name) command.LeafNode {
+	return ownerDecides(command.Leaf(name, contracts.EffectAdmin, func(ctx context.Context, input command.Input) (contracts.Result, error) {
 		declared, err := c.declarationOf(input)
 		if err != nil {
 			return contracts.Result{}, err
@@ -135,8 +135,8 @@ func (c commands) add(name contracts.Name) contracts.LeafNode {
 		ValueParam(paramEnv, clitext.CmdParamMCPEnv, false).Secret()
 }
 
-func (c commands) connect(name contracts.Name) contracts.LeafNode {
-	return contracts.Leaf(name, contracts.EffectWrite, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) connect(name command.Name) command.LeafNode {
+	return command.Leaf(name, contracts.EffectWrite, func(ctx context.Context, input command.Input) (contracts.Result, error) {
 		restarted, err := c.Registry.Connect(ctx, serverOf(input), c.prompt())
 		return c.replyStarted(restarted, err)
 	}).Bound(c.startLimit()).Access(contracts.Resource(FamilyName)).
@@ -144,11 +144,11 @@ func (c commands) connect(name contracts.Name) contracts.LeafNode {
 }
 
 func (c commands) use(
-	name contracts.Name,
+	name command.Name,
 	change func(ctx context.Context, server string, target mcpregistry.Target) error,
 	done func(text *clitext.Translator, server string, target mcpregistry.Target) string,
-) contracts.LeafNode {
-	return ownerDecides(contracts.Leaf(name, contracts.EffectAdmin, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+) command.LeafNode {
+	return ownerDecides(command.Leaf(name, contracts.EffectAdmin, func(ctx context.Context, input command.Input) (contracts.Result, error) {
 		server, target := serverOf(input), targetOf(input)
 		return c.reply(done(c.text(), server, target), change(ctx, server, target))
 	})).Bound(c.ChangeLimit).
@@ -158,8 +158,8 @@ func (c commands) use(
 		Param(paramDefault, clitext.CmdParamMCPDefault, false)
 }
 
-func (c commands) header(name contracts.Name) contracts.LeafNode {
-	return outsideSessions(contracts.Leaf(name, contracts.EffectAdmin, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) header(name command.Name) command.LeafNode {
+	return outsideSessions(command.Leaf(name, contracts.EffectAdmin, func(ctx context.Context, input command.Input) (contracts.Result, error) {
 		renew := trimmed(input, paramRenew) == renewRequested
 		headers, err := c.Registry.SessionHeaders(ctx, trimmed(input, paramSession), trimmed(input, paramName), renew)
 		if err != nil {
@@ -174,8 +174,8 @@ func (c commands) header(name contracts.Name) contracts.LeafNode {
 		ValueParam(paramRenew, clitext.CmdParamMCPHeaderRenew, false)
 }
 
-func (c commands) importFile(name contracts.Name) contracts.LeafNode {
-	return ownerDecides(contracts.Leaf(name, contracts.EffectAdmin, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) importFile(name command.Name) command.LeafNode {
+	return ownerDecides(command.Leaf(name, contracts.EffectAdmin, func(ctx context.Context, input command.Input) (contracts.Result, error) {
 		from := input.Get(paramFrom)
 		count, err := c.Registry.Import(ctx, from, input.Bool(paramTrust))
 		return c.reply(c.phrase(clitext.MCPImported, clitext.Params{clitext.ParamCount: count, clitext.ParamFrom: from}), err)
@@ -184,8 +184,8 @@ func (c commands) importFile(name contracts.Name) contracts.LeafNode {
 		Param(paramTrust, clitext.CmdParamMCPTrust, false)
 }
 
-func (c commands) list(name contracts.Name) contracts.LeafNode {
-	return contracts.Leaf(name, contracts.EffectRead, func(context.Context, contracts.Input) (contracts.Result, error) {
+func (c commands) list(name command.Name) command.LeafNode {
+	return command.Leaf(name, contracts.EffectRead, func(context.Context, command.Input) (contracts.Result, error) {
 		listing, text := c.Registry.Listing(), c.text()
 		return cli.Rendered(cli.Rows(entriesOf(listing)), func(*clitext.Messages, i18n.Language) (string, error) {
 			return listingText(text, listing), nil
@@ -193,16 +193,16 @@ func (c commands) list(name contracts.Name) contracts.LeafNode {
 	})
 }
 
-func (c commands) remove(name contracts.Name) contracts.LeafNode {
-	return ownerDecides(contracts.Leaf(name, contracts.EffectAdmin, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) remove(name command.Name) command.LeafNode {
+	return ownerDecides(command.Leaf(name, contracts.EffectAdmin, func(ctx context.Context, input command.Input) (contracts.Result, error) {
 		server := serverOf(input)
 		return c.reply(c.phrase(clitext.MCPRemoved, clitext.Params{clitext.ParamName: server}), c.Registry.Remove(ctx, server))
 	})).
 		ValueParam(paramName, clitext.CmdParamMCPName, false)
 }
 
-func (c commands) restart(name contracts.Name) contracts.LeafNode {
-	return ownerDecides(contracts.Leaf(name, contracts.EffectAdmin, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) restart(name command.Name) command.LeafNode {
+	return ownerDecides(command.Leaf(name, contracts.EffectAdmin, func(ctx context.Context, input command.Input) (contracts.Result, error) {
 		bounded, cancel := context.WithTimeout(ctx, c.startLimit())
 		defer cancel()
 		restarted, err := c.Registry.Restart(bounded, serverOf(input))
@@ -211,8 +211,8 @@ func (c commands) restart(name contracts.Name) contracts.LeafNode {
 		ValueParam(paramName, clitext.CmdParamMCPName, false)
 }
 
-func (c commands) rule(name contracts.Name) contracts.LeafNode {
-	return ownerDecides(contracts.Leaf(name, contracts.EffectAdmin, func(_ context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) rule(name command.Name) command.LeafNode {
+	return ownerDecides(command.Leaf(name, contracts.EffectAdmin, func(_ context.Context, input command.Input) (contracts.Result, error) {
 		tool := trimmed(input, paramTool)
 		server, err := c.Registry.SetToolRule(serverOf(input), tool, trimmed(input, paramRule))
 		return c.reply(toolRuleText(c.text(), server, tool), err)
@@ -222,8 +222,8 @@ func (c commands) rule(name contracts.Name) contracts.LeafNode {
 		ValueParam(paramRule, clitext.CmdParamMCPRule, false)
 }
 
-func (c commands) weight(name contracts.Name) contracts.LeafNode {
-	return contracts.Leaf(name, contracts.EffectAdmin, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) weight(name command.Name) command.LeafNode {
+	return command.Leaf(name, contracts.EffectAdmin, func(ctx context.Context, input command.Input) (contracts.Result, error) {
 		agent, text := input.Get(paramAgent), c.text()
 		weighing, err := c.Registry.Weigh(ctx, agent, input.Get(paramRole), input.Bool(paramDeep))
 		if err != nil {
@@ -232,17 +232,17 @@ func (c commands) weight(name contracts.Name) contracts.LeafNode {
 		return cli.Rendered(weighing.Results, func(*clitext.Messages, i18n.Language) (string, error) {
 			return weighingText(text, agent, weighing), nil
 		}), nil
-	}).Daemon(contracts.DaemonRequired).Reconciled(false).Access(contracts.Resource(FamilyName)).
+	}).Daemon(command.DaemonRequired).Reconciled(false).Access(contracts.Resource(FamilyName)).
 		ValueParam(paramAgent, clitext.CmdParamToolWeightAgent, true).
 		Param(paramDeep, clitext.CmdParamToolWeightDeep, false).
 		ValueParam(paramRole, clitext.CmdParamToolWeightRole, false)
 }
 
-func outsideSessions(leaf contracts.LeafNode) contracts.LeafNode {
-	return leaf.Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).Access(contracts.Resource(FamilyName))
+func outsideSessions(leaf command.LeafNode) command.LeafNode {
+	return leaf.Sessions(command.SessionNever).Stewards(command.SessionNever).Access(contracts.Resource(FamilyName))
 }
 
-func ownerDecides(leaf contracts.LeafNode) contracts.LeafNode {
+func ownerDecides(leaf command.LeafNode) command.LeafNode {
 	return outsideSessions(leaf.HumanDecides(cli.AlwaysHuman)).Role(contracts.RoleOwner)
 }
 
@@ -269,14 +269,14 @@ func (c commands) reply(text string, err error) (contracts.Result, error) {
 	return contracts.DataResult(text), nil
 }
 
-func serverOf(input contracts.Input) string {
+func serverOf(input command.Input) string {
 	return cli.FirstOperand(input.Get(paramName), input.Rest)
 }
 
-func targetOf(input contracts.Input) mcpregistry.Target {
+func targetOf(input command.Input) mcpregistry.Target {
 	return mcpregistry.Target{Agent: trimmed(input, paramAgent), Session: trimmed(input, paramSession), Default: input.Bool(paramDefault)}
 }
 
-func trimmed(input contracts.Input, param string) string {
+func trimmed(input command.Input, param string) string {
 	return strings.TrimSpace(input.Get(param))
 }

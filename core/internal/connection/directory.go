@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -65,7 +65,7 @@ func ProviderID(provider string) string {
 
 // DeclaredTypes lists the kinds of backend a connection can be declared for.
 func DeclaredTypes() []string {
-	return declaration.Kinds(func(decl *contracts.BackendDeclaration) bool { return decl.Gateway.BaseURLEnv != "" })
+	return declaration.Kinds(func(decl *backend.Declaration) bool { return decl.Gateway.BaseURLEnv != "" })
 }
 
 // Declarable reports whether a connection of the given type can be declared here.

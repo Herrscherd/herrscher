@@ -10,15 +10,15 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
 type promptRecorder struct {
 	prompts chan contracts.Prompt
 }
 
-func (b *promptRecorder) Respond(_ context.Context, prompt contracts.Prompt, _ func(contracts.BackendEvent)) (string, error) {
+func (b *promptRecorder) Respond(_ context.Context, prompt contracts.Prompt, _ func(backend.Event)) (string, error) {
 	b.prompts <- prompt
 	return "ok", nil
 }
@@ -86,7 +86,7 @@ func runPromptContext(t *testing.T, stable bool) string {
 		}
 	}()
 
-	backend := &promptRecorder{prompts: make(chan contracts.Prompt, 4)}
+	engine := &promptRecorder{prompts: make(chan contracts.Prompt, 4)}
 	opts := Options{
 		HubSocket:    path,
 		ApprovalWait: time.Second,
@@ -96,7 +96,7 @@ func runPromptContext(t *testing.T, stable bool) string {
 	}
 	runErr := make(chan error, 1)
 	go func() {
-		runErr <- Run(ctx, func(string) (contracts.Backend, error) { return backend, nil }, stubMemory{recall: "MEM ONE"}, opts)
+		runErr <- Run(ctx, func(string) (backend.Backend, error) { return engine, nil }, stubMemory{recall: "MEM ONE"}, opts)
 	}()
 
 	var conn net.Conn
@@ -107,7 +107,7 @@ func runPromptContext(t *testing.T, stable bool) string {
 	}
 	defer closeAndWarn(testLogger(), conn)
 	go drainUntilClosed(conn)
-	line, err := json.Marshal(contracts.Event{T: eventwire.EventInput, Text: "hello"})
+	line, err := json.Marshal(contracts.Event{Body: contracts.InputEvent{Text: "hello"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,7 +117,7 @@ func runPromptContext(t *testing.T, stable bool) string {
 
 	var prompt contracts.Prompt
 	select {
-	case prompt = <-backend.prompts:
+	case prompt = <-engine.prompts:
 	case <-ctx.Done():
 		t.Fatal("the backend never received a prompt through Run")
 	}

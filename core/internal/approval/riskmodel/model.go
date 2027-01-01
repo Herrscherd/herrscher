@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
@@ -28,7 +28,7 @@ var errAnswerUnknown = localized.NewSentinel(clitext.HostFaultRiskAnswerUnknown,
 // Needs is what a rater works with. Backends lists the plugins that may hold a model, and Getenv reads their settings.
 type Needs struct {
 	Messages *clitext.Messages
-	Backends func() []contracts.Plugin
+	Backends func() []plugin.Plugin
 	Getenv   func(name string) string
 }
 

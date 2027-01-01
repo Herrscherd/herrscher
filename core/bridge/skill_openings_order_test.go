@@ -9,8 +9,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
 type blockingOpeningSink struct {
@@ -29,7 +29,7 @@ type replySink struct {
 }
 
 func (s *replySink) Emit(e contracts.Event) {
-	if e.T == eventwire.EventReply && e.Done {
+	if e.Body.Type() == contracts.EventReply && isDone(e) {
 		close(s.replied)
 	}
 }
@@ -38,10 +38,10 @@ type skillCallBackend struct {
 	skill string
 }
 
-func (b skillCallBackend) Respond(_ context.Context, _ contracts.Prompt, onEvent func(contracts.BackendEvent)) (string, error) {
+func (b skillCallBackend) Respond(_ context.Context, _ contracts.Prompt, onEvent func(backend.Event)) (string, error) {
 	if onEvent != nil {
-		onEvent(contracts.BackendEvent{Kind: backendKindTool, Tool: "skill", ToolCall: startedSkillToolCall("c1", b.skill)})
-		onEvent(contracts.BackendEvent{Kind: backendKindToolDone, ToolCall: finishedSkillToolCall("c1", contracts.ToolCallSucceeded)})
+		onEvent(backend.Event{Kind: backendKindTool, Tool: "skill", ToolCall: startedSkillToolCall("c1", b.skill)})
+		onEvent(backend.Event{Kind: backendKindToolDone, ToolCall: finishedSkillToolCall("c1", contracts.ToolCallSucceeded)})
 	}
 	return "ok", nil
 }
@@ -58,10 +58,10 @@ func TestTheReplyGoesOutWhileTheOpeningRegistryIsStuck(t *testing.T) {
 		log:       slog.New(slog.DiscardHandler),
 		skillSess: &skillSession{provided: map[string]int{"deploy": 1}, offered: Skills{Projection: Projection{Openings: sink}}},
 	}
-	event := contracts.Event{T: eventwire.EventInput, Text: "go", SessionIncarnation: "inc-1"}
+	event := contracts.Event{SessionIncarnation: "inc-1", Body: contracts.InputEvent{Text: "go"}}
 	finished := make(chan error, 1)
 	go func() {
-		finished <- runOneTurn(context.Background(), replies, skillCallBackend{skill: "deploy"}, stubMemory{}, event, &turnController{}, nil, aff, nil, i18n.Language(0))
+		finished <- runOneTurn(context.Background(), replies, skillCallBackend{skill: "deploy"}, stubMemory{}, event, bodyAs[contracts.InputEvent](event), &turnController{}, nil, aff, nil, i18n.Language(0))
 	}()
 	select {
 	case <-replies.replied:

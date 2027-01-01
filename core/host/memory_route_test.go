@@ -10,31 +10,34 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/memory"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/memorylink"
 )
 
 type routeMem struct {
 	dir   string
-	nodes map[string]contracts.Node
+	nodes map[string]memory.Node
 }
 
-func (m *routeMem) Recall(_ context.Context, key string, _ int) (contracts.Subgraph, error) {
+func (m *routeMem) Recall(_ context.Context, key string, _ int) (memory.Subgraph, error) {
 	n, ok := m.nodes[key]
 	if !ok {
-		return contracts.Subgraph{}, fmt.Errorf("routeMem: no node at key %q", key)
+		return memory.Subgraph{}, fmt.Errorf("routeMem: no node at key %q", key)
 	}
-	return contracts.Subgraph{Root: n}, nil
+	return memory.Subgraph{Root: n}, nil
 }
 
-func (m *routeMem) Record(_ context.Context, n contracts.Node) error {
+func (m *routeMem) Record(_ context.Context, n memory.Node) error {
 	m.nodes[n.Key] = n
 	return os.WriteFile(m.fileOf(n.Key), []byte(n.Body), 0o600)
 }
 
-func (m *routeMem) Search(_ context.Context, q contracts.Query) ([]contracts.Node, error) {
-	var hits []contracts.Node
+func (m *routeMem) Search(_ context.Context, q memory.Query) ([]memory.Node, error) {
+	var hits []memory.Node
 	for _, n := range m.nodes {
 		if strings.Contains(n.Body, q.Text) {
 			hits = append(hits, n)
@@ -43,11 +46,11 @@ func (m *routeMem) Search(_ context.Context, q contracts.Query) ([]contracts.Nod
 	return hits, nil
 }
 
-func (m *routeMem) Locate(_ context.Context, key string) (contracts.Location, error) {
+func (m *routeMem) Locate(_ context.Context, key string) (memory.Location, error) {
 	if _, ok := m.nodes[key]; !ok {
-		return contracts.Location{}, fmt.Errorf("routeMem: no node at key %q", key)
+		return memory.Location{}, fmt.Errorf("routeMem: no node at key %q", key)
 	}
-	return contracts.Location{File: fileURI(m.fileOf(key))}, nil
+	return memory.Location{File: fileURI(m.fileOf(key))}, nil
 }
 
 func (m *routeMem) fileOf(key string) string {
@@ -60,13 +63,13 @@ func (m *routeMem) Close() error                                        { return
 
 func useRouteMem(t *testing.T) *routeMem {
 	t.Helper()
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
-	contracts.Default = contracts.Registry{}
-	mem := &routeMem{dir: t.TempDir(), nodes: make(map[string]contracts.Node)}
-	contracts.Default.Register(contracts.Plugin{
+	saved := plugin.Default
+	t.Cleanup(func() { plugin.Default = saved })
+	plugin.Default = plugin.Registry{}
+	mem := &routeMem{dir: t.TempDir(), nodes: make(map[string]memory.Node)}
+	plugin.Default.Register(plugin.Plugin{
 		Manifest: contracts.Manifest{Kind: "fake-route", Category: contracts.CategoryMemory},
-		Memory: func(context.Context, contracts.PluginConfig) (contracts.Memory, error) {
+		Memory: func(context.Context, contracts.PluginConfig) (memory.Memory, error) {
 			return mem, nil
 		},
 	})
@@ -76,7 +79,7 @@ func useRouteMem(t *testing.T) *routeMem {
 func TestMemoryCutRouteReachesTheCutBodyThroughTheDefaultStore(t *testing.T) {
 	mem := useRouteMem(t)
 	ctx := context.Background()
-	first, err := buildFirstMemory(ctx, clitext.NewMessages())
+	first, _, err := memorylink.BuildFirst(ctx, clitext.NewMessages())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,7 +89,7 @@ func TestMemoryCutRouteReachesTheCutBodyThroughTheDefaultStore(t *testing.T) {
 	}
 	const marker = "cut-body-marker-7431"
 	const key = "decisions/route-proof"
-	if err = first.Record(ctx, contracts.Node{Key: key, Kind: contracts.KindDecision, Title: "Route proof", Body: "the part cut from the recall says " + marker}); err != nil {
+	if err = first.Record(ctx, memory.Node{Key: key, Kind: memory.KindDecision, Title: "Route proof", Body: "the part cut from the recall says " + marker}); err != nil {
 		t.Fatal(err)
 	}
 

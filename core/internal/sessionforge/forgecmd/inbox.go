@@ -4,7 +4,7 @@ import (
 	"context"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
@@ -41,15 +41,15 @@ type fileView struct {
 	Line    int    `json:"line"`
 }
 
-func (c commands) inbox(name naming) contracts.LeafNode {
-	return contracts.Leaf(name(verbInbox), contracts.EffectRead, func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
+func (c commands) inbox(name naming) command.LeafNode {
+	return command.Leaf(name(verbInbox), contracts.EffectRead, func(ctx context.Context, _ command.Input) (contracts.Result, error) {
 		waiting := c.Desk.Inbox(ctx, func(session string) bool { return c.Listed(ctx, session) })
 		views := make([]inboxView, 0, len(waiting))
 		for index := range waiting {
 			views = append(views, viewOfWaiting(waiting[index]))
 		}
 		return cli.JSONText(views), nil
-	}).Bound(c.Limit).Sessions(contracts.SessionAll).Role(contracts.RoleViewer).AcrossPersons(true)
+	}).Bound(c.Limit).Sessions(command.SessionAll).Role(contracts.RoleViewer).AcrossPersons(true)
 }
 
 func viewOfWaiting(waiting sessionforge.Waiting) inboxView {
@@ -74,14 +74,14 @@ func viewOfWaiting(waiting sessionforge.Waiting) inboxView {
 	}
 }
 
-func (c commands) file(name naming) contracts.LeafNode {
+func (c commands) file(name naming) command.LeafNode {
 	return c.onPull(name(verbFile), contracts.EffectRead, func(ctx context.Context, asked request) (contracts.Result, error) {
 		place, err := c.Desk.File(ctx, asked.session, asked.Get(paramPath), asked.Get(paramLine))
 		if err != nil {
 			return contracts.Result{}, err
 		}
 		return cli.JSONText(fileView{Host: place.Host, Session: place.Session, Path: place.Path, Line: place.Line}), nil
-	}).Sessions(contracts.SessionAsks).Role(contracts.RoleMember).
+	}).Sessions(command.SessionAsks).Role(contracts.RoleMember).
 		ValueParam(paramPath, clitext.CmdParamSessionPRPath, true).
 		ValueParam(paramLine, clitext.CmdParamSessionPRLine, false)
 }

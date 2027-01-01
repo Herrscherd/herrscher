@@ -5,7 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher/core/agentlaunch"
+	"github.com/Herrscherd/herrscher/core/agenttools"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/startupsecret"
 )
@@ -15,7 +17,7 @@ func TestEveryBridgeEnvKeyIsAllowedOrRemovedForRemoteRuns(t *testing.T) {
 	t.Setenv(startupsecret.GatewayTokenVar, "gw-token")
 	t.Setenv(startupsecret.AnnounceKeyVar, "announce-value")
 
-	specs := []contracts.Spec{{Path: []string{"session", "list"}}}
+	specs := []command.Spec{{Path: []string{"session", "list"}}}
 	produced := hubBridgeEnv(specs, operatorRegistryForTest(t).Index().Verb, 128, "core", true, true)
 	gateway, announce := startupsecret.Gateway.EnvPairs(), startupsecret.AnnounceKey.EnvPairs()
 	produced = append(produced, gateway...)
@@ -42,7 +44,7 @@ func TestDaemonCredentialsAreNeverAllowedForRemoteRuns(t *testing.T) {
 }
 
 func TestRemoteRunsKeepTheVariablesTheBridgeNeedsThere(t *testing.T) {
-	for _, needed := range []string{EnvCapabilities, EnvSelfToolsBytes, EnvSelfToolsExpose, EnvContextDelta, EnvStablePrefix} {
+	for _, needed := range []string{agentlaunch.EnvCapabilities, agenttools.EnvSelfToolsBytes, agenttools.EnvSelfToolsExpose, agentlaunch.EnvContextDelta, agentlaunch.EnvStablePrefix} {
 		if !slices.Contains(remoteBridgeEnvNames(), needed) {
 			t.Fatalf("%s is dropped for remote runs, the far bridge cannot work without it", needed)
 		}

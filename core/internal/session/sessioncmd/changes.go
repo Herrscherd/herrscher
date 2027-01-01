@@ -5,12 +5,12 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/session/lifecycle"
 )
 
-func (n LifecycleNeeds) switchBackend(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (n LifecycleNeeds) switchBackend(ctx context.Context, input command.Input) (contracts.Result, error) {
 	name, given := input.Lookup(paramName)
 	if !given {
 		return contracts.Result{}, errMissingName
@@ -28,15 +28,25 @@ func (n LifecycleNeeds) switchBackend(ctx context.Context, input contracts.Input
 	return contracts.DataResult(n.switchedText(wanted, switched)), nil
 }
 
-func (n LifecycleNeeds) wantedHandoff(word string) (lifecycle.HandoffMode, error) {
+func (n LifecycleNeeds) wantedHandoff(word string) (contracts.HandoffMode, error) {
 	if word == "" {
-		return lifecycle.HandoffNone, nil
+		return contracts.HandoffNone, nil
 	}
-	mode, known := lifecycle.ParseHandoffMode(word)
-	if !known {
-		return "", n.invalid(paramHandoff, word, clitext.SessionHintChoice, clitext.Params{clitext.ParamChoices: clitext.Choices(lifecycle.HandoffModeNames()).Text(n.Language())})
+	mode, err := contracts.ParseHandoffMode(word)
+	if err != nil {
+		return "", n.invalid(paramHandoff, word, clitext.SessionHintChoice, clitext.Params{clitext.ParamChoices: clitext.Choices(HandoffWords()).Text(n.Language())})
 	}
 	return mode, nil
+}
+
+// HandoffWords lists the words that name a handoff mode, in the order they are offered.
+func HandoffWords() []string {
+	modes := contracts.HandoffModes()
+	words := make([]string, 0, len(modes))
+	for _, mode := range modes {
+		words = append(words, string(mode))
+	}
+	return words
 }
 
 func (n LifecycleNeeds) switchedText(wanted lifecycle.Switch, switched lifecycle.Switched) string {
@@ -57,7 +67,7 @@ func (n LifecycleNeeds) handedText(key clitext.Key, wanted lifecycle.Switch, not
 	return n.text(key, clitext.Params{clitext.ParamName: wanted.Session, clitext.ParamVendor: wanted.Vendor, clitext.ParamHandoff: string(wanted.Handoff), clitext.ParamNote: note})
 }
 
-func (n LifecycleNeeds) effort(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (n LifecycleNeeds) effort(ctx context.Context, input command.Input) (contracts.Result, error) {
 	name, given := input.Lookup(paramName)
 	if !given {
 		return contracts.Result{}, errMissingName
@@ -69,7 +79,7 @@ func (n LifecycleNeeds) effort(ctx context.Context, input contracts.Input) (cont
 	return contracts.DataResult(n.text(clitext.SessionEffortSet, clitext.Params{clitext.ParamName: name, clitext.ParamEffort: effort})), nil
 }
 
-func (n LifecycleNeeds) setMode(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (n LifecycleNeeds) setMode(ctx context.Context, input command.Input) (contracts.Result, error) {
 	name, given := input.Lookup(paramName)
 	if !given {
 		return contracts.Result{}, errMissingName
@@ -100,7 +110,7 @@ type projectView struct {
 	Repo    string `json:"repo"`
 }
 
-func (n LifecycleNeeds) setProject(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (n LifecycleNeeds) setProject(ctx context.Context, input command.Input) (contracts.Result, error) {
 	name, given := input.Lookup(paramName)
 	if !given {
 		return contracts.Result{}, errMissingName
@@ -112,7 +122,7 @@ func (n LifecycleNeeds) setProject(ctx context.Context, input contracts.Input) (
 	return n.joined(session, clitext.SessionProjectSet), nil
 }
 
-func (n LifecycleNeeds) openProject(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (n LifecycleNeeds) openProject(ctx context.Context, input command.Input) (contracts.Result, error) {
 	name, given := input.Lookup(paramName)
 	if !given {
 		return contracts.Result{}, errMissingName

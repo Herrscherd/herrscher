@@ -8,8 +8,6 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
 )
 
@@ -40,7 +38,7 @@ func newFixture() *fixture {
 	}
 	fx.Book = New(Needs{
 		Model: func() Model {
-			return Model{Vendor: "oak", Name: "opal", Price: func(event contracts.Event) float64 { return float64(event.TokensIn) / 1000 }}
+			return Model{Vendor: "oak", Name: "opal", Price: func(spend contracts.Spend) float64 { return float64(spend.TokensIn) / 1000 }}
 		},
 		Marks:       fx,
 		Write:       fx.write,
@@ -96,7 +94,7 @@ func (fx *fixture) Settled(string) {
 	fx.step(stepSettled)
 }
 
-func (fx *fixture) finish(ctx context.Context, turn *Turn, event contracts.Event) {
+func (fx *fixture) finish(ctx context.Context, turn *Turn, event contracts.ReplyEvent) {
 	event = turn.End(ctx, event)
 	turn.Reply(ctx, event, event.Text)
 }
@@ -108,10 +106,10 @@ func (fx *fixture) expectSteps(t *testing.T, want ...string) {
 	}
 }
 
-func reply(text string) contracts.Event {
-	return contracts.Event{T: eventwire.EventReply, Text: text, Done: true}
+func reply(text string) contracts.ReplyEvent {
+	return contracts.ReplyEvent{Text: text}
 }
 
 func toolCall(id string, state contracts.ToolCallState) contracts.Event {
-	return contracts.Event{T: eventwire.EventStatus, ToolCall: &contracts.ToolCall{ID: id, Tool: "bash", State: state}}
+	return contracts.Event{Body: contracts.StatusToolEvent{ToolCall: contracts.ToolCall{ID: id, Tool: "bash", State: state}}}
 }

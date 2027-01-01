@@ -3,12 +3,12 @@ package host
 import (
 	"context"
 	"errors"
-	"io"
 	"strings"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/agentlaunch"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -58,7 +58,7 @@ func TestTheConnectionFamilyAdmitsOnlyTheRolesItsLeavesGive(t *testing.T) {
 	}
 	for _, decision := range connectionDecisions() {
 		for _, principal := range principals {
-			_, err := h.authorize(principal.context(), []string{nsConnection, decision.verb})
+			_, err := h.door.authorize(principal.context(), []string{nsConnection, decision.verb})
 			if admitted := err == nil; admitted != principal.granted(decision) {
 				t.Errorf("%s running connection %s: admitted = %v (%v), want %v", principal.name, decision.verb, admitted, err, principal.granted(decision))
 			}
@@ -82,7 +82,7 @@ func TestTheAgentBlockPromisesConnectionRequestAndNothingElseOfTheFamily(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
-	pair := CapabilityEnvPair(specs, reg.Index().Verb)
+	pair := agentlaunch.CapabilityEnvPair(specs, reg.Index().Verb)
 	if !strings.Contains(pair, "connection: request") {
 		t.Fatalf("the agent block does not promise connection request: %s", pair)
 	}
@@ -106,7 +106,7 @@ func TestRemoteConnectionRightRefusalReachesTheClientInTheCallerLanguage(t *test
 			linkedGateway(t, store, "operator")
 			leases, _ := shareTestRelay(t)
 			reg := connectionTestRegistry(t, store, connectionTestCatalog(t), leases, nil)
-			h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: store, reg: reg, live: make(map[string]liveSession)})
+			h := testHub(t, hubNeeds{store: store, reg: reg})
 			ctx := clitext.WithCallerLanguage(contracts.WithPrincipal(context.Background(), linkedChatIdentity), tc.tag)
 			_, err := h.Dispatch(ctx, []string{"connection", "share", shareTestConnection, "ana"})
 			want := clitext.NewMessages().For(tc.lang).Text(clitext.HostFaultConnectionRight, nil)

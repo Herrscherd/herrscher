@@ -4,12 +4,13 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 )
 
 func TestASessionNeverApprovesRequestsChangesOrMerges(t *testing.T) {
 	session := SessionPrincipal("revue")
 	for _, path := range [][]string{{"session", "pr", "approve"}, {"session", "pr", "request-changes"}, {"session", "pr", "merge"}} {
-		rule := Rule{Role: contracts.RoleOperator, Level: contracts.LevelSend, Sessions: contracts.SessionAsks, Stewards: contracts.SessionAsks}
+		rule := Rule{Role: contracts.RoleOperator, Level: contracts.LevelSend, Sessions: command.SessionAsks, Stewards: command.SessionAsks}
 		if path[2] == "merge" {
 			rule.Level = contracts.LevelAdmin
 		}

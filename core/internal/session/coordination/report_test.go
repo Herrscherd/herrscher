@@ -9,9 +9,8 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 )
 
@@ -23,7 +22,7 @@ func TestReportDeliversBranchRefAndSummaryToParent(t *testing.T) {
 			{Name: "worker", Worktree: "/wt/worker", Parent: "lead"},
 		}, &seeded)
 
-	parent, err := c.Report(t.Context(), contracts.ReportRequest{
+	parent, err := c.Report(t.Context(), gateway.ReportRequest{
 		FromSession: "worker", Summary: "module commité, 12 tests verts",
 	})
 	if err != nil {
@@ -64,7 +63,7 @@ func TestADeliveredReportMarksTheWorkerDone(t *testing.T) {
 				}
 				return tc.delivered
 			})
-			if _, err := c.Report(ctx, contracts.ReportRequest{FromSession: "worker", Summary: "done"}); (err == nil) != tc.delivered {
+			if _, err := c.Report(ctx, gateway.ReportRequest{FromSession: "worker", Summary: "done"}); (err == nil) != tc.delivered {
 				t.Fatalf("report err = %v with a delivery %v", err, tc.delivered)
 			}
 			if !slices.Equal(closer.done, tc.want) {
@@ -78,7 +77,7 @@ func TestReportWorkerWithoutParentErrors(t *testing.T) {
 	var seeded []string
 	c := newTestCoordinator(&fakeCreator{}, nil, true,
 		[]Session{{Name: "orphan", Worktree: "/wt/orphan"}}, &seeded)
-	if _, err := c.Report(t.Context(), contracts.ReportRequest{
+	if _, err := c.Report(t.Context(), gateway.ReportRequest{
 		FromSession: "orphan", Summary: "x",
 	}); err == nil {
 		t.Fatalf("worker sans parent devrait échouer")
@@ -91,7 +90,7 @@ func TestReportWorkerWithoutParentErrors(t *testing.T) {
 func TestReportUnknownWorkerErrors(t *testing.T) {
 	var seeded []string
 	c := newTestCoordinator(&fakeCreator{}, nil, true, nil, &seeded)
-	if _, err := c.Report(t.Context(), contracts.ReportRequest{
+	if _, err := c.Report(t.Context(), gateway.ReportRequest{
 		FromSession: "ghost", Summary: "x",
 	}); err == nil {
 		t.Fatalf("worker inconnu devrait échouer")
@@ -102,7 +101,7 @@ func TestReportParentGoneErrors(t *testing.T) {
 	var seeded []string
 	c := newTestCoordinator(&fakeCreator{}, nil, true,
 		[]Session{{Name: "worker", Worktree: "/wt/worker", Parent: "lead"}}, &seeded)
-	if _, err := c.Report(t.Context(), contracts.ReportRequest{
+	if _, err := c.Report(t.Context(), gateway.ReportRequest{
 		FromSession: "worker", Summary: "x",
 	}); err == nil {
 		t.Fatalf("parent disparu devrait échouer")
@@ -119,7 +118,7 @@ func TestReportDirtyWorkerRefused(t *testing.T) {
 			{Name: "lead", Worktree: "/wt/lead"},
 			{Name: "worker", Worktree: "/wt/worker", Parent: "lead"},
 		}, &seeded)
-	if _, err := c.Report(t.Context(), contracts.ReportRequest{
+	if _, err := c.Report(t.Context(), gateway.ReportRequest{
 		FromSession: "worker", Summary: "x",
 	}); err == nil {
 		t.Fatalf("worker non commité devrait être refusé")
@@ -140,7 +139,7 @@ func TestReportCountsSiblingProgress(t *testing.T) {
 		}, &seeded)
 
 	for _, w := range []string{"w1", "w2", "w3"} {
-		if _, err := c.Report(t.Context(), contracts.ReportRequest{FromSession: w, Summary: "ok"}); err != nil {
+		if _, err := c.Report(t.Context(), gateway.ReportRequest{FromSession: w, Summary: "ok"}); err != nil {
 			t.Fatalf("report %s: %v", w, err)
 		}
 	}
@@ -167,13 +166,13 @@ func TestReportAllDoneSuffixOnlyOnLast(t *testing.T) {
 			{Name: "w2", Worktree: "/wt/w2", Parent: "lead"},
 		}, &seeded)
 
-	if _, err := c.Report(t.Context(), contracts.ReportRequest{FromSession: "w1", Summary: "ok"}); err != nil {
+	if _, err := c.Report(t.Context(), gateway.ReportRequest{FromSession: "w1", Summary: "ok"}); err != nil {
 		t.Fatalf("report w1: %v", err)
 	}
 	if strings.Contains(seeded[0], "every worker has delivered") {
 		t.Fatalf("suffixe prématuré au 1er report: %q", seeded[0])
 	}
-	if _, err := c.Report(t.Context(), contracts.ReportRequest{FromSession: "w2", Summary: "ok"}); err != nil {
+	if _, err := c.Report(t.Context(), gateway.ReportRequest{FromSession: "w2", Summary: "ok"}); err != nil {
 		t.Fatalf("report w2: %v", err)
 	}
 	if !strings.Contains(seeded[1], "every worker has delivered") {
@@ -191,7 +190,7 @@ func TestReportDoubleReportIdempotent(t *testing.T) {
 		}, &seeded)
 
 	for i := range 2 {
-		if _, err := c.Report(t.Context(), contracts.ReportRequest{FromSession: "w1", Summary: "ok"}); err != nil {
+		if _, err := c.Report(t.Context(), gateway.ReportRequest{FromSession: "w1", Summary: "ok"}); err != nil {
 			t.Fatalf("report w1 #%d: %v", i, err)
 		}
 	}
@@ -211,7 +210,7 @@ func TestReportUnsealedStaysBestEffort(t *testing.T) {
 			{Name: "w1", Worktree: "/wt/w1", Parent: "lead"},
 		}, &seeded)
 
-	if _, err := c.Report(t.Context(), contracts.ReportRequest{FromSession: "w1", Summary: "ok"}); err != nil {
+	if _, err := c.Report(t.Context(), gateway.ReportRequest{FromSession: "w1", Summary: "ok"}); err != nil {
 		t.Fatalf("report: %v", err)
 	}
 	if !strings.Contains(seeded[0], "(1/1)") || !strings.Contains(seeded[0], "every worker has delivered") {
@@ -231,7 +230,7 @@ func TestReportRefusesWhenTheWorkerBranchCannotBeRead(t *testing.T) {
 		}, &seeded)
 	worktreesOf(t, c).branchErr = errors.New("HEAD detached")
 
-	if _, err := c.Report(t.Context(), contracts.ReportRequest{
+	if _, err := c.Report(t.Context(), gateway.ReportRequest{
 		FromSession: "worker", Summary: "module commité",
 	}); err == nil {
 		t.Fatal("expected refusal when the worker branch cannot be read")
@@ -252,11 +251,11 @@ func TestReportDoesNotCountAWorkerWhoseBranchCannotBeRead(t *testing.T) {
 	fake := worktreesOf(t, c)
 
 	fake.branchErr = errors.New("HEAD detached")
-	if _, err := c.Report(t.Context(), contracts.ReportRequest{FromSession: "w1", Summary: "ok"}); err == nil {
+	if _, err := c.Report(t.Context(), gateway.ReportRequest{FromSession: "w1", Summary: "ok"}); err == nil {
 		t.Fatal("expected refusal when the worker branch cannot be read")
 	}
 	fake.branchErr = nil
-	if _, err := c.Report(t.Context(), contracts.ReportRequest{FromSession: "w2", Summary: "ok"}); err != nil {
+	if _, err := c.Report(t.Context(), gateway.ReportRequest{FromSession: "w2", Summary: "ok"}); err != nil {
 		t.Fatalf("report w2: %v", err)
 	}
 	if len(seeded) != 1 || !strings.Contains(seeded[0], "(1/2)") || strings.Contains(seeded[0], "every worker has delivered") {
@@ -284,12 +283,12 @@ func TestReportRollsBackItsCountWhenDeliveryFails(t *testing.T) {
 
 	cancelled, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, err := c.Report(cancelled, contracts.ReportRequest{FromSession: "w1", Summary: "ok"}); err == nil {
+	if _, err := c.Report(cancelled, gateway.ReportRequest{FromSession: "w1", Summary: "ok"}); err == nil {
 		t.Fatal("expected delivery failure")
 	}
 
 	deliver = true
-	if _, err := c.Report(t.Context(), contracts.ReportRequest{FromSession: "w2", Summary: "ok"}); err != nil {
+	if _, err := c.Report(t.Context(), gateway.ReportRequest{FromSession: "w2", Summary: "ok"}); err != nil {
 		t.Fatalf("report w2: %v", err)
 	}
 	if len(seeded) != 1 || !strings.Contains(seeded[0], "(1/2)") {
@@ -319,13 +318,13 @@ func TestReportFailedRepeatKeepsEarlierDelivery(t *testing.T) {
 	c := newCoordinator(&fakeCreator{}, fakeAgents{known: make(map[string]bool)},
 		&fakeWorktrees{clean: true}, fakeSessions{list: sessions}, &fakeCloser{}, seed)
 
-	if _, err := c.Report(t.Context(), contracts.ReportRequest{FromSession: "w1", Summary: "ok"}); err != nil {
+	if _, err := c.Report(t.Context(), gateway.ReportRequest{FromSession: "w1", Summary: "ok"}); err != nil {
 		t.Fatalf("report w1: %v", err)
 	}
-	if _, err := c.Report(repeatCtx, contracts.ReportRequest{FromSession: "w1", Summary: "ok"}); err == nil {
+	if _, err := c.Report(repeatCtx, gateway.ReportRequest{FromSession: "w1", Summary: "ok"}); err == nil {
 		t.Fatal("expected the repeated delivery of w1 to fail")
 	}
-	if _, err := c.Report(t.Context(), contracts.ReportRequest{FromSession: "w2", Summary: "ok"}); err != nil {
+	if _, err := c.Report(t.Context(), gateway.ReportRequest{FromSession: "w2", Summary: "ok"}); err != nil {
 		t.Fatalf("report w2: %v", err)
 	}
 	last := delivered[len(delivered)-1]
@@ -379,21 +378,21 @@ func reportWhileFirstDeliveryBlocked(t *testing.T, first, second, then string) [
 	wg.Add(2)
 	go func() {
 		defer wg.Done()
-		if _, err := c.Report(firstCtx, contracts.ReportRequest{FromSession: first, Summary: "ok"}); err == nil {
+		if _, err := c.Report(firstCtx, gateway.ReportRequest{FromSession: first, Summary: "ok"}); err == nil {
 			t.Error("expected the first delivery to fail")
 		}
 	}()
 	<-firstSeen
 	go func() {
 		defer wg.Done()
-		if _, err := c.Report(t.Context(), contracts.ReportRequest{FromSession: second, Summary: "ok"}); err != nil {
+		if _, err := c.Report(t.Context(), gateway.ReportRequest{FromSession: second, Summary: "ok"}); err != nil {
 			t.Errorf("report %s: %v", second, err)
 		}
 	}()
 	wg.Wait()
 
 	if then != "" {
-		if _, err := c.Report(t.Context(), contracts.ReportRequest{FromSession: then, Summary: "ok"}); err != nil {
+		if _, err := c.Report(t.Context(), gateway.ReportRequest{FromSession: then, Summary: "ok"}); err != nil {
 			t.Fatalf("report %s: %v", then, err)
 		}
 	}
@@ -440,7 +439,7 @@ func TestReportCancelledWhileTheDeliveryGateIsHeldLeavesNoMark(t *testing.T) {
 
 	firstDone := make(chan error, 1)
 	go func() {
-		_, err := c.Report(t.Context(), contracts.ReportRequest{FromSession: "w1", Summary: "ok"})
+		_, err := c.Report(t.Context(), gateway.ReportRequest{FromSession: "w1", Summary: "ok"})
 		firstDone <- err
 	}()
 	<-entered
@@ -449,7 +448,7 @@ func TestReportCancelledWhileTheDeliveryGateIsHeldLeavesNoMark(t *testing.T) {
 	cancel()
 	secondDone := make(chan error, 1)
 	go func() {
-		_, err := c.Report(cancelled, contracts.ReportRequest{FromSession: "w2", Summary: "ok"})
+		_, err := c.Report(cancelled, gateway.ReportRequest{FromSession: "w2", Summary: "ok"})
 		secondDone <- err
 	}()
 
@@ -463,9 +462,9 @@ func TestReportCancelledWhileTheDeliveryGateIsHeldLeavesNoMark(t *testing.T) {
 		t.Fatal("the cancelled report waited for the gate instead of giving up")
 	}
 
-	c.cohorts.mu.Lock()
-	marked := c.cohorts.reported["lead"]["w2"]
-	c.cohorts.mu.Unlock()
+	c.Cohorts.mu.Lock()
+	marked := c.Cohorts.reported["lead"]["w2"]
+	c.Cohorts.mu.Unlock()
 	if marked {
 		t.Fatal("w2 is marked as delivered although its report was cancelled")
 	}
@@ -488,7 +487,7 @@ func TestTheLeadIsToldInItsOwnLanguage(t *testing.T) {
 					{Name: "w1", Worktree: "/wt/w1", Parent: "lead"},
 				}, &seeded)
 
-			if _, err := c.Report(t.Context(), contracts.ReportRequest{FromSession: "w1", Summary: "ok"}); err != nil {
+			if _, err := c.Report(t.Context(), gateway.ReportRequest{FromSession: "w1", Summary: "ok"}); err != nil {
 				t.Fatalf("report: %v", err)
 			}
 			if len(seeded) != 1 || !strings.Contains(seeded[0], want) {

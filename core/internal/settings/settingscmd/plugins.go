@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/settings"
@@ -62,21 +62,21 @@ type valuesView struct {
 	Settings []valueView `json:"settings"`
 }
 
-func (c commands) settingsFamily(name func(string) contracts.Name) contracts.FamilyNode {
-	return contracts.Family(
+func (c commands) settingsFamily(name func(string) command.Name) command.FamilyNode {
+	return command.Family(
 		name(familySettings), contracts.RoleMember,
-		contracts.Leaf(name(verbDescribe), contracts.EffectRead, c.settingsDescribe).Role(contracts.RoleViewer).Sessions(contracts.SessionAll).
+		command.Leaf(name(verbDescribe), contracts.EffectRead, c.settingsDescribe).Role(contracts.RoleViewer).Sessions(command.SessionAll).
 			ValueParam(paramPlugin, clitext.CmdParamSettingsPlugin, false),
-		contracts.Leaf(name(verbGet), contracts.EffectRead, c.settingsGet).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).
+		command.Leaf(name(verbGet), contracts.EffectRead, c.settingsGet).Sessions(command.SessionNever).Stewards(command.SessionNever).
 			ValueParam(paramPlugin, clitext.CmdParamSettingsPlugin, false),
-		contracts.Leaf(name(verbSet), contracts.EffectAdmin, c.settingsSet).Role(contracts.RoleOwner).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).Access(settingsResource).
+		command.Leaf(name(verbSet), contracts.EffectAdmin, c.settingsSet).Role(contracts.RoleOwner).Sessions(command.SessionNever).Stewards(command.SessionNever).Access(settingsResource).
 			Param(paramPlugin, clitext.CmdParamSettingsPlugin, true).
 			Param(paramKey, clitext.CmdParamSettingsKey, true).
 			Param(paramValue, clitext.CmdParamSettingsValue, false).Secret(),
 	)
 }
 
-func (c commands) settingsDescribe(_ context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) settingsDescribe(_ context.Context, input command.Input) (contracts.Result, error) {
 	plugin := namedOrPlaced(input, paramPlugin, pluginIndex)
 	declared, err := c.Plugins.Declared(plugin)
 	if err != nil {
@@ -89,7 +89,7 @@ func (c commands) settingsDescribe(_ context.Context, input contracts.Input) (co
 	return encoded(view)
 }
 
-func (c commands) settingsGet(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) settingsGet(ctx context.Context, input command.Input) (contracts.Result, error) {
 	plugin := namedOrPlaced(input, paramPlugin, pluginIndex)
 	values, err := c.Plugins.Current(ctx, plugin)
 	if err != nil {
@@ -102,7 +102,7 @@ func (c commands) settingsGet(ctx context.Context, input contracts.Input) (contr
 	return encoded(view)
 }
 
-func (c commands) settingsSet(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) settingsSet(ctx context.Context, input command.Input) (contracts.Result, error) {
 	value, given := rawArgument(input, paramValue, valueIndex)
 	if !given {
 		return contracts.Result{}, errNoValue
@@ -142,12 +142,12 @@ func kindName(kind contracts.SettingKind) string {
 	return string(kind)
 }
 
-func namedOrPlaced(input contracts.Input, name string, index int) string {
+func namedOrPlaced(input command.Input, name string, index int) string {
 	value, _ := rawArgument(input, name, index)
 	return strings.TrimSpace(value)
 }
 
-func rawArgument(input contracts.Input, name string, index int) (string, bool) {
+func rawArgument(input command.Input, name string, index int) (string, bool) {
 	if value, given := input.Lookup(name); given {
 		return value, true
 	}

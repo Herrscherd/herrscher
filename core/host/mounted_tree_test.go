@@ -8,8 +8,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpcmd"
@@ -26,12 +26,12 @@ func productionRegistry(t *testing.T) *cli.Registry {
 }
 
 type mountedCommand struct {
-	contracts.Facts
+	command.Facts
 
 	reg *cli.Registry
 }
 
-func (c mountedCommand) Run(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c mountedCommand) Run(ctx context.Context, input command.Input) (contracts.Result, error) {
 	return c.reg.Run(ctx, c.Path, input)
 }
 
@@ -66,7 +66,7 @@ func mountedFamilies(reg *cli.Registry) map[string]bool {
 }
 
 type leafRoute struct {
-	daemon      contracts.Daemon
+	daemon      command.Daemon
 	stateLocked bool
 	writes      bool
 }
@@ -78,7 +78,7 @@ func mountedRoute(t *testing.T, reg *cli.Registry, path []string) leafRoute {
 }
 
 func TestADeclaredUnreconciledLeafSkipsTheReconciliationAndAnOrdinaryLeafDoesNot(t *testing.T) {
-	h := &hub{reg: productionRegistry(t)}
+	h := testHub(t, hubNeeds{reg: productionRegistry(t)})
 	if h.reconciles([]string{mcpcmd.FamilyName, "weight", "--agent", "scout"}) {
 		t.Fatal("mcp weight reconciles, but it is declared unreconciled")
 	}
@@ -93,7 +93,7 @@ func TestADeclaredUnreconciledLeafSkipsTheReconciliationAndAnOrdinaryLeafDoesNot
 		}
 	}
 	for args, want := range map[string]time.Duration{
-		nsSession + " " + verbSeed: seedLimit,
+		nsSession + " " + verbSeed: oneShotLimit,
 		nsSession + " fork":        sessionSpawnLimit,
 		nsSession + " handoff":     handoffLimit,
 		nsSession + " seal":        sessionMergeLimit,

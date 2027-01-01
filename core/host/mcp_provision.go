@@ -3,15 +3,14 @@ package host
 import (
 	"context"
 	"errors"
+	"path/filepath"
 
-	"github.com/Herrscherd/herrscher-contracts/i18n"
-
-	"github.com/Herrscherd/herrscher/core/cli"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/agent/provision"
 	"github.com/Herrscherd/herrscher/core/internal/mcp"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
+	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/statedir"
 )
 
 func sessionMCPSource(catalog *mcpregistry.Catalog) provision.SourceOf {
@@ -23,6 +22,15 @@ func sessionMCPSource(catalog *mcpregistry.Catalog) provision.SourceOf {
 			}
 			return provisionedServers(servers), nil
 		}
+	}
+}
+
+const mcpSessionsDir = "mcp-sessions"
+
+func sessionMCPConfigs(store *state.State, keeper *mcpregistry.Keeper) provision.SessionConfigs {
+	return provision.SessionConfigs{
+		Dir:    filepath.Join(filepath.Dir(statedir.DefaultStatePath()), mcpSessionsDir),
+		Source: sessionMCPSource(mcpregistry.NewCatalog(store, keeper)),
 	}
 }
 
@@ -65,18 +73,6 @@ func provisionFailure(err error) error {
 		return err
 	}
 	return &missingEnvError{cause: err, missing: agent.MissingMCPEnvError{Server: missing.Server, Key: missing.Key}}
-}
-
-func localizedMCPProfileError(messages *clitext.Messages, lang i18n.Language, agentName string, err error) error {
-	key, params, ok := agent.MaterializeProblem(err, agentName)
-	if !ok {
-		return err
-	}
-	text, textErr := messages.Text(i18n.Resolve(lang), key, params)
-	if textErr != nil {
-		return err
-	}
-	return cli.Phrase(text, err)
 }
 
 func agentMCPServers(catalog *mcpregistry.Catalog) func(context.Context, string) agent.MCPSource {

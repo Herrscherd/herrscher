@@ -6,14 +6,14 @@ import (
 	"strings"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/forge"
 )
 
 // Filter selects the issues of one repository by a label or by a mention of one login.
 type Filter struct {
 	key       string
 	labels    []string
-	mentioned contracts.ForgeLogin
+	mentioned forge.Login
 }
 
 // LabelFilter selects the issues that carry label.
@@ -22,7 +22,7 @@ func LabelFilter(label string) Filter {
 }
 
 // MentionFilter selects the issues that mention login.
-func MentionFilter(login contracts.ForgeLogin) Filter {
+func MentionFilter(login forge.Login) Filter {
 	return Filter{key: "mention:" + login.String(), mentioned: login}
 }
 
@@ -30,7 +30,7 @@ func MentionFilter(login contracts.ForgeLogin) Filter {
 func (f Filter) Key() string { return f.key }
 
 // Matches reports whether issue, whose texts may mention a login, is selected by the filter. A label filter reads the labels of the issue, a mention filter reads the texts.
-func (f Filter) Matches(issue contracts.Issue, texts []string) bool {
+func (f Filter) Matches(issue forge.Issue, texts []string) bool {
 	if !f.mentioned.IsZero() {
 		return slices.ContainsFunc(texts, func(text string) bool { return mentions(text, f.mentioned) })
 	}
@@ -39,7 +39,7 @@ func (f Filter) Matches(issue contracts.Issue, texts []string) bool {
 	})
 }
 
-func mentions(text string, login contracts.ForgeLogin) bool {
+func mentions(text string, login forge.Login) bool {
 	lowered := strings.ToLower(text)
 	needle := "@" + strings.ToLower(login.String())
 	for from := 0; ; {
@@ -60,22 +60,22 @@ func isLoginByte(b byte) bool {
 	return b >= 'a' && b <= 'z' || b >= '0' && b <= '9' || b == '-' || b == '_'
 }
 
-func (f Filter) query(since time.Time) contracts.IssueQuery {
-	return contracts.IssueQuery{
+func (f Filter) query(since time.Time) forge.IssueQuery {
+	return forge.IssueQuery{
 		Labels:       f.labels,
 		Mentioned:    f.mentioned,
 		UpdatedSince: since,
-		Sort:         contracts.IssueSortUpdated,
-		Direction:    contracts.SortAscending,
+		Sort:         forge.IssueSortUpdated,
+		Direction:    forge.SortAscending,
 	}
 }
 
 // Trusted reports whether actor may open sessions: an owner, a member or a collaborator.
-func Trusted(actor contracts.ForgeActor) bool {
+func Trusted(actor forge.Actor) bool {
 	switch actor.Association {
-	case contracts.AssociationOwner, contracts.AssociationMember, contracts.AssociationCollaborator:
+	case forge.AssociationOwner, forge.AssociationMember, forge.AssociationCollaborator:
 		return true
-	case contracts.AssociationNone, contracts.AssociationContributor, contracts.AssociationFirstTimer, contracts.AssociationOther:
+	case forge.AssociationNone, forge.AssociationContributor, forge.AssociationFirstTimer, forge.AssociationOther:
 		return false
 	}
 	return false

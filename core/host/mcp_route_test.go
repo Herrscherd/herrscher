@@ -3,10 +3,11 @@ package host
 import (
 	"context"
 	"errors"
-	"io"
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/internal/state/mcpview"
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -19,8 +20,8 @@ func mcpCommandsOver(t *testing.T, st *state.State) *cli.Registry {
 	t.Helper()
 	messages := clitext.NewMessages()
 	reg := cli.NewRegistry(messages)
-	agents := mcpAgents{messages: messages, lang: testLanguage(), agents: singleAgent{name: "arc"}}
-	sessions := mcpSessions{messages: messages, lang: testLanguage(), store: st, table: newSessionTable(messages, nil, nil)}
+	agents := mcpAgents{agents: singleAgent{name: "arc"}}
+	sessions := mcpSessions{Sessions: mcpview.Sessions{Store: st}, table: newSessionTable(tableNeeds{messages: messages})}
 	if err := mountMCPFamily(reg, messages, testLanguage(), newMCPRegistry(agents, sessions, testKeeper(t), mcpweight.NewMeasurer())); err != nil {
 		t.Fatalf("mountMCPFamily: %v", err)
 	}
@@ -35,14 +36,13 @@ func mcpRouteRegistry(t *testing.T) *cli.Registry {
 func mcpRouteHub(t *testing.T) *hub {
 	t.Helper()
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	return testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: mcpCommandsOver(t, st), live: make(map[string]liveSession)})
+	return testHub(t, hubNeeds{store: st, reg: mcpCommandsOver(t, st)})
 }
 
 func TestMCPWeightDoesNotWaitForTheDispatchLock(t *testing.T) {
 	h := mcpRouteHub(t)
 
-	h.dispatchMu.Lock()
-	defer h.dispatchMu.Unlock()
+	holdDispatch(t, h)
 	done := make(chan struct{})
 	var out string
 	var err error
@@ -57,14 +57,14 @@ func TestMCPWeightDoesNotWaitForTheDispatchLock(t *testing.T) {
 			t.Fatalf("Dispatch = (%q, %v), want an empty report", out, err)
 		}
 	case <-time.After(10 * time.Second):
-		t.Fatal("mcp weight waited for dispatchMu: a report that changes nothing must not hold up the other commands")
+		t.Fatal("mcp weight waited for the dispatch lock: a report that changes nothing must not hold up the other commands")
 	}
 }
 
 func TestEveryOtherMCPLeafWaitsForTheDispatchLock(t *testing.T) {
 	h := mcpRouteHub(t)
 
-	h.dispatchMu.Lock()
+	release := holdDispatch(t, h)
 	done := make(chan error, 1)
 	go func() {
 		_, err := h.Dispatch(WithLocalOperator(context.Background()), []string{mcpcmd.FamilyName, "list"})
@@ -72,11 +72,10 @@ func TestEveryOtherMCPLeafWaitsForTheDispatchLock(t *testing.T) {
 	}()
 	select {
 	case err := <-done:
-		h.dispatchMu.Unlock()
-		t.Fatalf("mcp list ran while dispatchMu was held (err %v): only mcp weight skips the reconciliation", err)
+		t.Fatalf("mcp list ran while the dispatch lock was held (err %v): only mcp weight skips the reconciliation", err)
 	case <-time.After(200 * time.Millisecond):
 	}
-	h.dispatchMu.Unlock()
+	release()
 	select {
 	case err := <-done:
 		if err != nil {

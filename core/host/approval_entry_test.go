@@ -2,7 +2,6 @@ package host
 
 import (
 	"context"
-	"encoding/json"
 	"io"
 	"net"
 	"sync"
@@ -11,8 +10,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/consent"
 	"github.com/Herrscherd/herrscher/core/internal/control"
@@ -93,11 +92,40 @@ func TestTheSessionEntryPointRefusesAnUnansweredBridgeQuestionAtItsDeskBound(t *
 	})
 }
 
+func TestTheBridgeOfASessionGetsTheOperatorsDecisionAndNeverChoosesTheSession(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		desk, approvalTab, reg := newTestDesk(t)
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		listener := newMemoryListener()
+		defer obs.CloseRead(listener)
+		startSessionEntry(ctx, desk, control.Serve(ctx, listener))
+		bridge, err := listener.dial()
+		if err != nil {
+			t.Fatalf("dial: %v", err)
+		}
+		defer obs.CloseRead(bridge)
+
+		sendBridgeQuestion(t, bridge, contracts.ApprovalRequest{ID: "req-9", Tool: "Bash", Subject: "git push"})
+		pending := awaitPendingLive(t, approvalTab, 1)
+		if pending[0].Session != "s1" {
+			t.Fatalf("the request was asked for session %q, want s1: the payload must not choose the session", pending[0].Session)
+		}
+		answers := scanBridgeAnswers(bridge)
+		if _, err := dispatchText(ctx, reg, []string{"approve", "allow", pending[0].ID}); err != nil {
+			t.Fatalf("allow: %v", err)
+		}
+		if answer := <-answers; answer.ID != "req-9" || !answer.Allowed() {
+			t.Fatalf("answer %+v, want req-9 allowed", answer)
+		}
+	})
+}
+
 func startSessionEntry(ctx context.Context, desk testDesk, acc *control.Acceptor) {
 	gw := &fanRecorder{}
 	go runSession(ctx, desk.sessions, acc, desk.Broker, driverNeeds{
 		name:      "s1",
-		following: followedBy(contracts.GatewaySet{Gateway: gw, Reader: gw}),
+		following: followedBy(plugin.GatewaySet{Gateway: gw, Reader: gw}),
 		warnings:  io.Discard,
 	})
 }
@@ -105,11 +133,12 @@ func startSessionEntry(ctx context.Context, desk testDesk, acc *control.Acceptor
 func sendBridgeQuestion(t *testing.T, bridge net.Conn, req contracts.ApprovalRequest) {
 	t.Helper()
 	req.Protocol = protocol.Version
-	payload, err := json.Marshal(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := control.WriteEvent(bridge, contracts.Event{T: eventwire.EventApprovalAsk, Value: string(payload)}); err != nil {
+	writeBridgeQuestion(t, bridge, req)
+}
+
+func writeBridgeQuestion(t *testing.T, bridge net.Conn, request contracts.ApprovalRequest) {
+	t.Helper()
+	if err := control.WriteEvent(bridge, contracts.Event{Body: contracts.ApprovalAskEvent{Request: request}}); err != nil {
 		t.Fatalf("write question: %v", err)
 	}
 }
@@ -118,9 +147,8 @@ func scanBridgeAnswers(bridge net.Conn) <-chan contracts.ApprovalAnswer {
 	answers := make(chan contracts.ApprovalAnswer, 1)
 	go func() {
 		obs.LogCleanup(control.ScanEvents(bridge, func(event contracts.Event) error {
-			var answer contracts.ApprovalAnswer
-			if event.T == eventwire.ApprovalAnswerMessage && json.Unmarshal([]byte(event.Value), &answer) == nil {
-				answers <- answer
+			if body, ok := event.Body.(contracts.ApprovalAnswerEvent); ok {
+				answers <- body.Answer
 			}
 			return nil
 		}))

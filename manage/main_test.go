@@ -5,12 +5,12 @@ import (
 	"path/filepath"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/language"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
 func TestMain(m *testing.M) {
-	if err := os.Setenv(language.EnvVar, "en"); err != nil {
+	if err := os.Setenv(i18n.OperatorLanguageEnv, "en"); err != nil {
 		panic(err)
 	}
 	home, err := os.MkdirTemp("", "manage-test-home-")
@@ -32,7 +32,7 @@ func TestMain(m *testing.M) {
 	}
 	plugins := fixturePlugins()
 	for index := range plugins {
-		contracts.Register(plugins[index])
+		plugin.Register(plugins[index])
 	}
 	code := m.Run()
 	if err := os.RemoveAll(home); err != nil {

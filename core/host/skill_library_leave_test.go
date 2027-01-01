@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/memory"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
@@ -102,7 +102,7 @@ func TestTheLastMemberIsRefusedWithoutNamingAThirdPartysUnreadableSkill(t *testi
 	if strings.Contains(err.Error(), "secret") || !strings.Contains(err.Error(), skillTestOrg) {
 		t.Fatalf("the refusal = %q, want the organisation named and no skill name", err)
 	}
-	useFakeMemory(t, &fakeMemory{nodes: make(map[string]contracts.Node)})
+	useFakeMemory(t, &fakeMemory{nodes: make(map[string]memory.Node)})
 	if skillTestLists(principalCtx(t, skillTestAlice), t, h, "secret") {
 		t.Fatal("a member lists the unreadable skill of a third party")
 	}

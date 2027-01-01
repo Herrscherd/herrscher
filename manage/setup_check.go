@@ -7,22 +7,22 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/envx"
-	"github.com/Herrscherd/herrscher/core/host"
+	"github.com/Herrscherd/herrscher/core/terminalcmd"
 )
 
 const setupCheckVerb = "check"
 
 // SectionCheck is the state of one section of the setup, as the hub screen shows it.
 type SectionCheck struct {
-	Section string         `json:"section"`
-	Tone    host.SetupTone `json:"tone"`
-	State   string         `json:"state"`
+	Section string                `json:"section"`
+	Tone    terminalcmd.SetupTone `json:"tone"`
+	State   string                `json:"state"`
 }
 
 // SetupReport is every section of the setup and whether one of them needs fixing.
@@ -33,7 +33,7 @@ type SetupReport struct {
 // Broken reports whether a section is red, the state that stops the daemon from serving it.
 func (r SetupReport) Broken() bool {
 	for _, section := range r.Sections {
-		if section.Tone == host.SetupToneBad {
+		if section.Tone == terminalcmd.SetupToneBad {
 			return true
 		}
 	}
@@ -73,7 +73,7 @@ func configCheck(messages *clitext.Messages, path string) (SectionCheck, bool) {
 	section := SectionCheck{Section: msg(messages, clitext.SetupSectionConfig, nil)}
 	cfg, err := config.Load(path)
 	if err != nil {
-		section.Tone, section.State = host.SetupToneBad, msgCaused(messages, clitext.SetupConfigUnreadable, nil, err)
+		section.Tone, section.State = terminalcmd.SetupToneBad, msgCaused(messages, clitext.SetupConfigUnreadable, nil, err)
 		return section, true
 	}
 	if len(cfg.Ignored) == 0 {
@@ -87,21 +87,21 @@ func configCheck(messages *clitext.Messages, path string) (SectionCheck, bool) {
 			clitext.ParamMode:  msg(messages, clitext.ConfigFallbackKey(ignored.Fallback.String()), nil),
 		}, ignored.Reason))
 	}
-	section.Tone, section.State = host.SetupToneWarning, strings.Join(values, "; ")
+	section.Tone, section.State = terminalcmd.SetupToneWarning, strings.Join(values, "; ")
 	return section, true
 }
 
-func toneWord(tone lineTone) host.SetupTone {
+func toneWord(tone lineTone) terminalcmd.SetupTone {
 	switch tone {
 	case toneOK:
-		return host.SetupToneOK
+		return terminalcmd.SetupToneOK
 	case toneWarn:
-		return host.SetupToneWarning
+		return terminalcmd.SetupToneWarning
 	case toneBad:
-		return host.SetupToneBad
+		return terminalcmd.SetupToneBad
 	case toneText, toneDim, toneBold, toneGroup, toneInfo:
 	}
-	return host.SetupToneOff
+	return terminalcmd.SetupToneOff
 }
 
 func (model *setupModel) readForgeStatus(ctx context.Context) {
@@ -129,8 +129,8 @@ func (model *setupModel) checksUnattended(mod *setupModule) bool {
 }
 
 // SetupCheck runs the setup check and returns its report with the exit code.
-func SetupCheck(ctx context.Context, messages *clitext.Messages, input contracts.Input) (contracts.Result, int) {
-	report := CheckSetup(ctx, messages, input.Bool(host.ProbeParam))
+func SetupCheck(ctx context.Context, messages *clitext.Messages, input command.Input) (contracts.Result, int) {
+	report := CheckSetup(ctx, messages, input.Bool(terminalcmd.ProbeParam))
 	code := 0
 	if report.Broken() {
 		code = 1

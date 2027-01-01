@@ -2,15 +2,11 @@ package host
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"strings"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/cli"
-	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
@@ -46,10 +42,10 @@ func TestAGatewayIdentityLinkedToAlexCannotActForSam(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := contracts.WithPrincipal(context.Background(), "chat:1")
-	if _, err := h.authorize(ctx, []string{"session", "send", "revue"}); err == nil {
+	if _, err := h.door.authorize(ctx, []string{"session", "send", "revue"}); err == nil {
 		t.Fatal("an identity linked to alex acted for sam")
 	}
-	if _, err := h.authorize(ctx, []string{"session", "send", "alexs"}); err != nil {
+	if _, err := h.door.authorize(ctx, []string{"session", "send", "alexs"}); err != nil {
 		t.Fatalf("an identity linked to alex was refused on alex's own session: %v", err)
 	}
 }
@@ -59,9 +55,9 @@ func TestAnUnlinkedGatewayIdentityIsRefusedOnceRolesExist(t *testing.T) {
 	if _, err := st.SetRole("chat:9", "operator", ""); err != nil {
 		t.Fatal(err)
 	}
-	_, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:9"), []string{"vault", "rm"})
-	if !errors.Is(err, errIdentityUnlinked) {
-		t.Fatalf("an unlinked identity gave %v, want errIdentityUnlinked", err)
+	_, err := h.door.authorize(contracts.WithPrincipal(context.Background(), "chat:9"), []string{"vault", "rm"})
+	if !errors.Is(err, admission.ErrIdentityUnlinked) {
+		t.Fatalf("an unlinked identity gave %v, want an unlinked identity refused", err)
 	}
 }
 
@@ -74,9 +70,9 @@ func TestAnUnlinkedDeviceIsRefusedOnceRolesExist(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := authz.WithPrincipal(context.Background(), authz.DevicePrincipal("laptop"))
-	_, err := h.authorize(ctx, []string{"session", "send", "revue"})
-	if !errors.Is(err, errIdentityUnlinked) {
-		t.Fatalf("an unlinked operator device gave %v on sam's session, want errIdentityUnlinked", err)
+	_, err := h.door.authorize(ctx, []string{"session", "send", "revue"})
+	if !errors.Is(err, admission.ErrIdentityUnlinked) {
+		t.Fatalf("an unlinked operator device gave %v on sam's session, want an unlinked identity refused", err)
 	}
 }
 
@@ -94,10 +90,10 @@ func TestADeviceLinkedToAlexCannotActForSam(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := authz.WithPrincipal(context.Background(), authz.DevicePrincipal("laptop"))
-	if _, err := h.authorize(ctx, []string{"session", "send", "revue"}); err == nil {
+	if _, err := h.door.authorize(ctx, []string{"session", "send", "revue"}); err == nil {
 		t.Fatal("a device linked to alex acted for sam")
 	}
-	if _, err := h.authorize(ctx, []string{"session", "send", "alexs"}); err != nil {
+	if _, err := h.door.authorize(ctx, []string{"session", "send", "alexs"}); err != nil {
 		t.Fatalf("a device linked to alex was refused on alex's own session: %v", err)
 	}
 }
@@ -105,10 +101,10 @@ func TestADeviceLinkedToAlexCannotActForSam(t *testing.T) {
 func TestWithNoRoleAnUnlinkedGatewayIdentityIsRefusedWithItsRemedy(t *testing.T) {
 	h, _ := linkedHub(t, nil)
 	ctx := contracts.WithPrincipal(context.Background(), "chat:9")
-	if _, err := h.authorize(ctx, []string{"person", "link", "local", "chat:9"}); !errors.Is(err, errIdentityUnlinked) {
+	if _, err := h.door.authorize(ctx, []string{"person", "link", "local", "chat:9"}); !errors.Is(err, admission.ErrIdentityUnlinked) {
 		t.Fatalf("an unlinked identity linked a person with no role granted: %v", err)
 	}
-	if _, err := h.authorize(ctx, []string{"vault", "rm", "build1"}); !errors.Is(err, errIdentityUnlinked) {
+	if _, err := h.door.authorize(ctx, []string{"vault", "rm", "build1"}); !errors.Is(err, admission.ErrIdentityUnlinked) {
 		t.Fatalf("an unlinked identity ran a vault verb with no role granted: %v", err)
 	}
 }
@@ -122,17 +118,17 @@ func TestWithNoRoleALinkedIdentityCannotRunAPersonVerb(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := contracts.WithPrincipal(context.Background(), "chat:1")
-	if _, err := h.authorize(ctx, []string{"person", "link", "local", "chat:9"}); !errors.Is(err, organisationcmd.ErrPersonNeedsOperator) {
+	if _, err := h.door.authorize(ctx, []string{"person", "link", "local", "chat:9"}); !errors.Is(err, organisationcmd.ErrPersonNeedsOperator) {
 		t.Fatalf("a linked identity with no role ran a person verb: %v, want organisationcmd.ErrPersonNeedsOperator", err)
 	}
-	if _, err := h.authorize(ctx, []string{"vault", "rm", "build1"}); err != nil {
+	if _, err := h.door.authorize(ctx, []string{"vault", "rm", "build1"}); err != nil {
 		t.Fatalf("a linked identity with no role was refused a vault verb: %v", err)
 	}
 }
 
 func TestWithNoRoleTheLocalOwnerRunsThePersonVerbs(t *testing.T) {
 	h, _ := linkedHub(t, nil)
-	if _, err := h.authorize(WithLocalOperator(context.Background()), []string{"person", "link", "local", "chat:9"}); err != nil {
+	if _, err := h.door.authorize(WithLocalOperator(context.Background()), []string{"person", "link", "local", "chat:9"}); err != nil {
 		t.Fatalf("the local owner was refused a person verb: %v", err)
 	}
 }
@@ -140,39 +136,8 @@ func TestWithNoRoleTheLocalOwnerRunsThePersonVerbs(t *testing.T) {
 func TestASessionMayNotAddAPersonThroughTheHub(t *testing.T) {
 	h, _ := linkedHub(t, []state.Session{{Name: "revue"}})
 	ctx := authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue"))
-	if _, err := h.authorize(ctx, []string{"person", "add", "sam"}); err == nil {
+	if _, err := h.door.authorize(ctx, []string{"person", "add", "sam"}); err == nil {
 		t.Fatal("a session added a person")
-	}
-}
-
-func TestWhoamiNamesThePersonRoleAndOrganisations(t *testing.T) {
-	st, err := state.LoadState(t.TempDir() + "/state.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	out, err := renderWhoami(WithLocalOperator(context.Background()), st, false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, want := range []string{"person local, named local", "role owner on the daemon", "organisations: none yet"} {
-		if !strings.Contains(out, want) {
-			t.Fatalf("whoami %q lacks %q", out, want)
-		}
-	}
-	raw, err := renderWhoami(WithLocalOperator(context.Background()), st, true)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var body struct {
-		Person        string   `json:"person"`
-		Role          string   `json:"role"`
-		Organisations []string `json:"organisations"`
-	}
-	if err := json.Unmarshal([]byte(raw), &body); err != nil {
-		t.Fatal(err)
-	}
-	if body.Person != authz.LocalPersonID || body.Role != "owner" || body.Organisations == nil {
-		t.Fatalf("whoami JSON = %+v, want local, owner and an empty organisation list", body)
 	}
 }
 
@@ -188,7 +153,7 @@ func TestAMemberOfAnotherPersonAnswersNoApprovalAddressedToSam(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := contracts.WithPrincipal(context.Background(), "chat:1")
-	if _, err := h.authorize(ctx, []string{"approve", "allow", "abc"}); err == nil {
+	if _, err := h.door.authorize(ctx, []string{"approve", "allow", "abc"}); err == nil {
 		t.Fatal("a member linked to alex answered an approval addressed to sam")
 	}
 }
@@ -233,7 +198,7 @@ func TestAnOperatorLinkedToSamAnswersAnApprovalAddressedToSam(t *testing.T) {
 	if _, err := h.st.SetRole("chat:2", "operator", ""); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:2"), []string{"approve", "allow", "abc"}); err != nil {
+	if _, err := h.door.authorize(contracts.WithPrincipal(context.Background(), "chat:2"), []string{"approve", "allow", "abc"}); err != nil {
 		t.Fatalf("an operator linked to sam was refused an approval addressed to sam: %v", err)
 	}
 }
@@ -246,8 +211,8 @@ func TestAnOperatorLinkedToAlexCannotAnswerAnApprovalAddressedToSam(t *testing.T
 	if _, err := h.st.SetRole("chat:1", "operator", ""); err != nil {
 		t.Fatal(err)
 	}
-	_, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:1"), []string{"approve", "allow", "abc"})
-	if addressed, found := errors.AsType[*approvalPersonError](err); !found || addressed.person != "sam" {
+	_, err := h.door.authorize(contracts.WithPrincipal(context.Background(), "chat:1"), []string{"approve", "allow", "abc"})
+	if addressed, found := errors.AsType[*admission.PersonError](err); !found || addressed.Person != "sam" {
 		t.Fatalf("an operator linked to alex answered an approval addressed to sam: %v", err)
 	}
 }
@@ -260,7 +225,7 @@ func TestAnOwnerLinkedToAlexAnswersAnApprovalAddressedToSam(t *testing.T) {
 	if _, err := h.st.SetRole("chat:3", "owner", ""); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:3"), []string{"approve", "allow", "abc"}); err != nil {
+	if _, err := h.door.authorize(contracts.WithPrincipal(context.Background(), "chat:3"), []string{"approve", "allow", "abc"}); err != nil {
 		t.Fatalf("an owner linked to alex was refused an approval addressed to sam: %v", err)
 	}
 }
@@ -274,13 +239,8 @@ func TestADeviceLinkedToAlexCannotAnswerAnApprovalAddressedToSam(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := authz.WithPrincipal(context.Background(), authz.DevicePrincipal("laptop"))
-	_, err := h.authorize(ctx, []string{"approve", "allow", "abc"})
-	if addressed, found := errors.AsType[*approvalPersonError](err); !found || addressed.person != "sam" {
+	_, err := h.door.authorize(ctx, []string{"approve", "allow", "abc"})
+	if addressed, found := errors.AsType[*admission.PersonError](err); !found || addressed.Person != "sam" {
 		t.Fatalf("a device linked to alex answered an approval addressed to sam: %v", err)
 	}
-}
-
-func renderWhoami(ctx context.Context, st *state.State, asJSON bool) (string, error) {
-	res, err := whoamiDaemonOut(ctx, clitext.NewMessages(), i18n.English, st)
-	return cli.Render(clitext.NewMessages(), res, err, asJSON, i18n.English)
 }

@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
 func kindsOf(rooms []Room) []string {
@@ -19,16 +19,15 @@ func kindsOf(rooms []Room) []string {
 
 func TestAGatewayAtAgreementsHearsOnlyWhatNeedsTheOperator(t *testing.T) {
 	audience := New("", Following{
-		Gateways: []contracts.GatewaySet{setOf("chat"), setOf("relay")},
+		Gateways: []plugin.GatewaySet{setOf("chat"), setOf("relay")},
 		Levels:   map[string]string{"chat": LevelAgreements, "relay": LevelAll},
 	})
 	for name, tt := range map[string]struct {
 		class Class
 		want  []string
 	}{
-		"the course of a turn":  {ClassOf(contracts.Event{T: eventwire.EventChunk}), []string{"relay"}},
-		"a half written reply":  {ClassOf(contracts.Event{T: eventwire.EventReply}), []string{"relay"}},
-		"the final reply":       {ClassOf(contracts.Event{T: eventwire.EventReply, Done: true}), []string{"chat", "relay"}},
+		"the course of a turn":  {ClassOf(contracts.Event{Body: contracts.ChunkEvent{}}), []string{"relay"}},
+		"the final reply":       {ClassOf(contracts.Event{Body: contracts.ReplyEvent{}}), []string{"chat", "relay"}},
 		"a question to approve": {Agreement, []string{"chat", "relay"}},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -40,9 +39,9 @@ func TestAGatewayAtAgreementsHearsOnlyWhatNeedsTheOperator(t *testing.T) {
 }
 
 func TestAKindKeepsItsPlacesWhenOthersLeaveAndComeBack(t *testing.T) {
-	audience := New("", Following{Gateways: []contracts.GatewaySet{setOf("a"), setOf("b"), setOf("b")}})
-	audience.Bind(Following{Gateways: []contracts.GatewaySet{setOf("b"), setOf("c")}})
-	audience.Bind(Following{Gateways: []contracts.GatewaySet{setOf("c"), setOf("b"), setOf("b"), setOf("a")}})
+	audience := New("", Following{Gateways: []plugin.GatewaySet{setOf("a"), setOf("b"), setOf("b")}})
+	audience.Bind(Following{Gateways: []plugin.GatewaySet{setOf("b"), setOf("c")}})
+	audience.Bind(Following{Gateways: []plugin.GatewaySet{setOf("c"), setOf("b"), setOf("b"), setOf("a")}})
 
 	var places []int
 	for _, room := range audience.Rooms(Agreement) {
@@ -54,7 +53,7 @@ func TestAKindKeepsItsPlacesWhenOthersLeaveAndComeBack(t *testing.T) {
 }
 
 func TestAFollowerWithoutAGatewayTakesNoPlaceAndNeverSpeaks(t *testing.T) {
-	audience := New("", Following{Gateways: []contracts.GatewaySet{{Reader: &homeReader{home: "HOME"}}, setOf("chat")}})
+	audience := New("", Following{Gateways: []plugin.GatewaySet{{Reader: &homeReader{home: "HOME"}}, setOf("chat")}})
 	rooms := audience.Rooms(Agreement)
 	if rooms[0].Place != noPlace || rooms[1].Place != 0 {
 		t.Fatalf("places = %d and %d, want none then the first one", rooms[0].Place, rooms[1].Place)
@@ -71,7 +70,7 @@ func TestNoFollowerIsFirstWhenNobodyFollows(t *testing.T) {
 }
 
 func TestAGatewayIsReleasedFromTheMomentItLeavesUntilItFollowsAgain(t *testing.T) {
-	audience := New("", Following{Gateways: []contracts.GatewaySet{setOf("chat")}})
+	audience := New("", Following{Gateways: []plugin.GatewaySet{setOf("chat")}})
 	if audience.Released("chat") || audience.Released("relay") || !audience.Follows("chat") {
 		t.Fatal("a gateway is released before it ever left")
 	}
@@ -79,7 +78,7 @@ func TestAGatewayIsReleasedFromTheMomentItLeavesUntilItFollowsAgain(t *testing.T
 	if !audience.Released("chat") || audience.Follows("chat") {
 		t.Fatal("a gateway that left is not released")
 	}
-	audience.Bind(Following{Gateways: []contracts.GatewaySet{setOf("chat")}})
+	audience.Bind(Following{Gateways: []plugin.GatewaySet{setOf("chat")}})
 	if audience.Released("chat") || !audience.Follows("chat") {
 		t.Fatal("a gateway that follows again is still released")
 	}
@@ -90,7 +89,7 @@ func TestASessionIsShownInTheSalonThenTheSharedChannelThenTheHomeOfTheGateway(t 
 	for name, tt := range map[string]struct {
 		shared string
 		salons map[string]string
-		set    contracts.GatewaySet
+		set    plugin.GatewaySet
 		want   string
 	}{
 		"its salon":            {"C0", map[string]string{"chat": "S1"}, set, "S1"},
@@ -100,7 +99,7 @@ func TestASessionIsShownInTheSalonThenTheSharedChannelThenTheHomeOfTheGateway(t 
 		"the shared by itself": {"C0", nil, setOf("chat"), "C0"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			audience := New(tt.shared, Following{Gateways: []contracts.GatewaySet{tt.set}, Salons: tt.salons})
+			audience := New(tt.shared, Following{Gateways: []plugin.GatewaySet{tt.set}, Salons: tt.salons})
 			if got := audience.Conversation(onlyRoom(audience)); got != (contracts.Conversation{Gateway: "chat", ID: tt.want}) {
 				t.Fatalf("shown in %+v, want channel %q of chat", got, tt.want)
 			}
@@ -111,7 +110,7 @@ func TestASessionIsShownInTheSalonThenTheSharedChannelThenTheHomeOfTheGateway(t 
 func TestAFeedSharedByTwoGatewaysIsReadOnce(t *testing.T) {
 	shared, own := &homeReader{home: "HOME"}, &homeReader{home: "OWN"}
 	audience := New("", Following{
-		Gateways: []contracts.GatewaySet{readingSet("a", shared), readingSet("b", shared), readingSet("c", own), setOf("mute")},
+		Gateways: []plugin.GatewaySet{readingSet("a", shared), readingSet("b", shared), readingSet("c", own), setOf("mute")},
 		Salons:   map[string]string{"c": "S1"},
 	})
 	want := []Source{
@@ -124,24 +123,24 @@ func TestAFeedSharedByTwoGatewaysIsReadOnce(t *testing.T) {
 }
 
 func TestTheSharedChannelIsAPinnedFeed(t *testing.T) {
-	audience := New("C0", Following{Gateways: []contracts.GatewaySet{readingSet("chat", &homeReader{home: "HOME"})}})
+	audience := New("C0", Following{Gateways: []plugin.GatewaySet{readingSet("chat", &homeReader{home: "HOME"})}})
 	if got := audience.Sources()[0]; got.Channel != "C0" || !got.Pinned {
 		t.Fatalf("source = %+v, want the shared channel pinned", got)
 	}
 }
 
 func TestAttachmentHostsAreThoseTheFollowersDeclareInLowerCase(t *testing.T) {
-	declaring := func(hosts ...string) contracts.GatewaySet {
-		return contracts.GatewaySet{Gateway: &postingGateway{hosts: hosts}}
+	declaring := func(hosts ...string) plugin.GatewaySet {
+		return plugin.GatewaySet{Gateway: &postingGateway{hosts: hosts}}
 	}
 	for name, tt := range map[string]struct {
-		sets []contracts.GatewaySet
+		sets []plugin.GatewaySet
 		want map[string]bool
 	}{
-		"several declared":     {[]contracts.GatewaySet{declaring("cdn.example.test", "media.example.test"), declaring()}, map[string]bool{"cdn.example.test": true, "media.example.test": true}},
-		"none declared":        {[]contracts.GatewaySet{declaring()}, make(map[string]bool)},
-		"written loosely":      {[]contracts.GatewaySet{declaring("  CDN.Example.Test  ", "", "   ")}, map[string]bool{"cdn.example.test": true}},
-		"an entry without one": {[]contracts.GatewaySet{{Reader: &homeReader{}}, declaring("cdn.example.test")}, map[string]bool{"cdn.example.test": true}},
+		"several declared":     {[]plugin.GatewaySet{declaring("cdn.example.test", "media.example.test"), declaring()}, map[string]bool{"cdn.example.test": true, "media.example.test": true}},
+		"none declared":        {[]plugin.GatewaySet{declaring()}, make(map[string]bool)},
+		"written loosely":      {[]plugin.GatewaySet{declaring("  CDN.Example.Test  ", "", "   ")}, map[string]bool{"cdn.example.test": true}},
+		"an entry without one": {[]plugin.GatewaySet{{Reader: &homeReader{}}, declaring("cdn.example.test")}, map[string]bool{"cdn.example.test": true}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if got := New("", Following{Gateways: tt.sets}).AttachmentHosts(); !maps.Equal(got, tt.want) {

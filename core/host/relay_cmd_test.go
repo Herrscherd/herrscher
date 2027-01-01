@@ -54,8 +54,7 @@ func TestRemovingAConnectionThroughItsVerbEndsItsGrants(t *testing.T) {
 	fx.declareWithToken(t, shareTestConnection)
 	proxy := relayTestProxy(t)
 	grantRelayed(t, proxy, shareTestConnection)
-	leases := &relay.Hub{}
-	leases.Attach(proxy, nil)
+	leases := relay.New(proxy, nil)
 	reg := connectionTestRegistry(t, fx.store, fx.catalog, leases, nil)
 
 	if _, err := reg.Dispatch(WithLocalOperator(t.Context()), []string{"connection", "remove", shareTestConnection}); err != nil {

@@ -7,30 +7,29 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/internal/devicelink"
-	"github.com/Herrscherd/herrscher/core/internal/devices"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/devicelink"
+	"github.com/Herrscherd/herrscher/core/internal/devices"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/internal/ui"
 )
 
-func mountedUIRegistry(t *testing.T) (*cli.Registry, *hub, *state.State) {
+func mountedUIRegistry(t *testing.T, adjustments ...func(*hubNeeds)) (*cli.Registry, *hub, *state.State) {
 	t.Helper()
 	ctx := t.Context()
 	st := authzState(t, nil, map[string]string{"chat:2": "operator"})
-	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
 	options := Options{Runtime: testRuntime(t), StatePath: t.TempDir() + "/s.json", DefaultCmd: "banyan", Language: i18n.English}
-	reg, _, err := buildTestRegistry(ctx, options, st, sup, nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil))
+	reg, _, err := buildTestRegistry(ctx, options, st, testApprovals(t), idleTable())
 	if err != nil {
 		t.Fatal(err)
 	}
-	return reg, authzHubOver(t, st, reg), st
+	return reg, authzHubOver(t, st, reg, adjustments...), st
 }
 
 func TestAnUnlinkedGatewayGivenArgumentsForAMountedLeafGetsTheTreeRefusal(t *testing.T) {
@@ -40,24 +39,26 @@ func TestAnUnlinkedGatewayGivenArgumentsForAMountedLeafGetsTheTreeRefusal(t *tes
 		if _, err := reg.Dispatch(context.Background(), args); err == nil {
 			t.Fatalf("%v parses, the test proves nothing about unparseable arguments", args)
 		}
-		if _, err := h.authorize(gateway, args); !errors.Is(err, errIdentityUnlinked) {
-			t.Fatalf("%v gave %v, want errIdentityUnlinked before its arguments are analysed", args, err)
+		if _, err := h.door.authorize(gateway, args); !errors.Is(err, admission.ErrIdentityUnlinked) {
+			t.Fatalf("%v gave %v, want an unlinked identity refused before its arguments are analysed", args, err)
 		}
 	}
 }
 
 func TestTheDeviceAuditKeepsTheVerbOfAMountedLeafGivenArgumentsItCannotParse(t *testing.T) {
-	reg, h, _ := mountedUIRegistry(t)
+	spans := &recordedCommands{}
+	reg, h, _ := mountedUIRegistry(t, func(needs *hubNeeds) { needs.deviceSpans = spans })
 	args := []string{"ui", "prefs", "set", "--bogus"}
 	if _, err := reg.Dispatch(context.Background(), args); err == nil {
 		t.Fatal("the arguments parse, the test proves nothing about unparseable arguments")
 	}
-	call, err := h.beginDeviceCall(devicelink.Identity{Principal: authz.Principal{ID: "chat:2"}, Route: devices.RouteLocal}, args)
+	call, err := h.devices.Begin(devicelink.Identity{Principal: authz.Principal{ID: "chat:2"}, Route: devices.RouteLocal}, args)
 	if err != nil {
-		t.Fatalf("beginDeviceCall: %v", err)
+		t.Fatalf("Begin: %v", err)
 	}
-	if call.verb != "ui" || call.subverb != "prefs" {
-		t.Fatalf("the device audit recorded %q %q for a mounted leaf, want ui prefs", call.verb, call.subverb)
+	h.devices.End(t.Context(), call, nil)
+	if executed := requireOneCommand(t, spans); executed.Verb != "ui" || executed.Subverb != "prefs" {
+		t.Fatalf("the device audit recorded %q %q for a mounted leaf, want ui prefs", executed.Verb, executed.Subverb)
 	}
 }
 
@@ -74,24 +75,24 @@ func TestMountedLeafRouteIsReadFromItsNode(t *testing.T) {
 		{[]string{"ui", "apps", "delete"}, true},
 	} {
 		route := mountedRoute(t, reg, tc.path)
-		if route.daemon != contracts.DaemonNone || route.stateLocked || route.writes != tc.writes {
+		if route.daemon != command.DaemonNone || route.stateLocked || route.writes != tc.writes {
 			t.Fatalf("%v routed as %+v, want daemon none, unlocked, writes %v", tc.path, route, tc.writes)
 		}
 	}
 }
 
-func mountWriteProbe(t *testing.T, reg *cli.Registry, family string, run func(context.Context, contracts.Input) (contracts.Result, error)) {
+func mountWriteProbe(t *testing.T, reg *cli.Registry, family string, run func(context.Context, command.Input) (contracts.Result, error)) {
 	t.Helper()
-	root, err := contracts.ParseName(family)
+	root, err := command.ParseName(family)
 	if err != nil {
 		t.Fatal(err)
 	}
-	write, err := contracts.ParseName("write")
+	write, err := command.ParseName("write")
 	if err != nil {
 		t.Fatal(err)
 	}
-	node := contracts.Family(root, contracts.RoleMember, contracts.Leaf(write, contracts.EffectWrite, run).Daemon(contracts.DaemonIfRunning))
-	if err := reg.Mount(contracts.Native(), node); err != nil {
+	node := command.Family(root, contracts.RoleMember, command.Leaf(write, contracts.EffectWrite, run).Daemon(command.DaemonIfRunning))
+	if err := reg.Mount(command.Native(), node); err != nil {
 		t.Fatalf("mount %s: %v", family, err)
 	}
 }
@@ -99,7 +100,7 @@ func mountWriteProbe(t *testing.T, reg *cli.Registry, family string, run func(co
 func TestTheForwarderTakesAMountedDaemonLeafThroughTheHub(t *testing.T) {
 	reg, h, _ := mountedUIRegistry(t)
 	ran := false
-	mountWriteProbe(t, reg, "probe", func(context.Context, contracts.Input) (contracts.Result, error) {
+	mountWriteProbe(t, reg, "probe", func(context.Context, command.Input) (contracts.Result, error) {
 		ran = true
 		return contracts.Result{}, nil
 	})
@@ -123,7 +124,7 @@ func TestTheForwarderTakesAMountedDaemonLeafThroughTheHub(t *testing.T) {
 func TestTheSessionWriteGuardRefusesAMountedSessionWriteThroughTheHub(t *testing.T) {
 	reg, h, _ := mountedUIRegistry(t)
 	ran := false
-	mountWriteProbe(t, reg, "session", func(context.Context, contracts.Input) (contracts.Result, error) {
+	mountWriteProbe(t, reg, "session", func(context.Context, command.Input) (contracts.Result, error) {
 		ran = true
 		return contracts.Result{}, nil
 	})
@@ -141,7 +142,7 @@ func TestTheSessionWriteGuardRefusesAMountedSessionWriteThroughTheHub(t *testing
 func TestTheErrorLocalizerTranslatesAMountedUILeafError(t *testing.T) {
 	reg, _, st := mountedUIRegistry(t)
 	localizeCommandErrors(clitext.NewMessages(), reg, st, newOperatorLanguage(i18n.French))
-	_, err := reg.Run(context.Background(), []string{"ui", "prefs", "get"}, contracts.Input{})
+	_, err := reg.Run(context.Background(), []string{"ui", "prefs", "get"}, command.Input{})
 	if !errors.Is(err, ui.ErrProfileNoPerson) {
 		t.Fatalf("ui prefs get gave %v, want the no-person refusal", err)
 	}
@@ -164,8 +165,8 @@ func TestTheStartupCheckAcceptsTheUIKeys(t *testing.T) {
 func TestAnUnlinkedGatewayIsRefusedAtTheHubForAMountedUILeaf(t *testing.T) {
 	_, h, _ := mountedUIRegistry(t)
 	gateway := contracts.WithPrincipal(context.Background(), "chat:9")
-	if _, err := h.Dispatch(gateway, []string{"ui", "catalog"}); !errors.Is(err, errIdentityUnlinked) {
-		t.Fatalf("an unlinked gateway ran ui catalog through the hub: %v, want errIdentityUnlinked", err)
+	if _, err := h.Dispatch(gateway, []string{"ui", "catalog"}); !errors.Is(err, admission.ErrIdentityUnlinked) {
+		t.Fatalf("an unlinked gateway ran ui catalog through the hub: %v, want an unlinked identity refused", err)
 	}
 }
 

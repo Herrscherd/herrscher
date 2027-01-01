@@ -13,7 +13,7 @@ import (
 	"sync"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 )
 
 const (
@@ -51,8 +51,8 @@ func newFakeProvider(t *testing.T) *fakeProvider {
 	return provider
 }
 
-func (p *fakeProvider) endpoint() contracts.OAuthEndpoint {
-	return contracts.OAuthEndpoint{
+func (p *fakeProvider) endpoint() connector.OAuthEndpoint {
+	return connector.OAuthEndpoint{
 		AuthURL:            p.server.URL + "/authorize",
 		TokenURL:           p.server.URL + "/token",
 		ClientID:           clientID,

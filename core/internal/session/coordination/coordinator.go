@@ -6,9 +6,8 @@ package coordination
 import (
 	"context"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 )
@@ -114,26 +113,21 @@ type Needs struct {
 	Worktrees Worktrees
 	Postures  Postures
 	Inbox     Inbox
+	Cohorts   *Cohorts
 }
 
 // Coordinator runs the exchanges between the leads and their workers.
 type Coordinator struct {
 	Needs
 
-	cohorts *cohorts
 	merging gate
 }
 
-var _ contracts.Coordinator = (*Coordinator)(nil)
+var _ gateway.Coordinator = (*Coordinator)(nil)
 
-// New returns a coordinator that knows no cohort yet.
+// New returns a coordinator over needs.
 func New(needs Needs) *Coordinator {
-	return &Coordinator{Needs: needs, cohorts: newCohorts(), merging: newGate()}
-}
-
-// Forget drops what is held about a session that is gone.
-func (c *Coordinator) Forget(name string) {
-	c.cohorts.forget(name)
+	return &Coordinator{Needs: needs, merging: newGate()}
 }
 
 func (c *Coordinator) failure(cause error, key clitext.Key) error {

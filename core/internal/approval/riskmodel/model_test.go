@@ -7,7 +7,9 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
@@ -23,7 +25,7 @@ type model struct {
 	closed bool
 }
 
-func (m *model) Respond(_ context.Context, prompt contracts.Prompt, _ func(contracts.BackendEvent)) (string, error) {
+func (m *model) Respond(_ context.Context, prompt contracts.Prompt, _ func(backend.Event)) (string, error) {
 	m.asked = prompt.Content
 	return m.answer, m.failed
 }
@@ -34,20 +36,20 @@ func (m *model) Close() error {
 }
 
 func (m *model) rater(env map[string]string) *Rater {
-	plugin := contracts.Plugin{
+	declared := plugin.Plugin{
 		Manifest: contracts.Manifest{Config: []contracts.Setting{{Key: "model", Env: settingName}, {Key: "home", Env: "BANYAN_HOME"}}},
-		Backend: func(_ context.Context, config contracts.PluginConfig) (contracts.Backend, error) {
+		Backend: func(_ context.Context, config contracts.PluginConfig) (backend.Backend, error) {
 			m.config = config
 			return m, nil
 		},
 	}
-	return raterOver(env, contracts.Plugin{}, plugin)
+	return raterOver(env, plugin.Plugin{}, declared)
 }
 
-func raterOver(env map[string]string, plugins ...contracts.Plugin) *Rater {
+func raterOver(env map[string]string, plugins ...plugin.Plugin) *Rater {
 	return New(Needs{
 		Messages: clitext.NewMessages(),
-		Backends: func() []contracts.Plugin { return plugins },
+		Backends: func() []plugin.Plugin { return plugins },
 		Getenv:   func(name string) string { return env[name] },
 	})
 }
@@ -71,7 +73,7 @@ func TestTheRiskIsTheWordOfTheModel(t *testing.T) {
 }
 
 func TestWithoutAModelNobodyJudges(t *testing.T) {
-	rater := raterOver(nil, contracts.Plugin{})
+	rater := raterOver(nil, plugin.Plugin{})
 	if rater.Configured() {
 		t.Error("a rater without a backend says it has a model")
 	}

@@ -7,7 +7,7 @@ import (
 	"os"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
@@ -46,18 +46,15 @@ func approvalTroubleReporter(messages *clitext.Messages, lang languageSource, wa
 }
 
 func newRiskRater(messages *clitext.Messages) *riskmodel.Rater {
-	return riskmodel.New(riskmodel.Needs{Messages: messages, Backends: contracts.Default.Backends, Getenv: os.Getenv})
+	return riskmodel.New(riskmodel.Needs{Messages: messages, Backends: plugin.Default.Backends, Getenv: os.Getenv})
 }
 
 func newConsent(messages *clitext.Messages, lang languageSource, warn io.Writer, store *state.State, agents *agent.Store, desk *approvaldesk.Desk) *consent.Broker {
 	return consent.New(consent.Needs{
-		Messages: messages,
-		Language: lang,
-		Desk:     desk,
-		PostureOf: func(session string) consent.Posture {
-			policy, mode := sessionPolicy(messages, lang, warn, store, agents, session)
-			return consent.Posture{Policy: policy, Mode: mode, Person: store.PersonOfSession(session), Wait: store.ApprovalWait()}
-		},
+		Messages:  messages,
+		Language:  lang,
+		Desk:      desk,
+		PostureOf: posturesOf(messages, lang, warn, store, agents).Of,
 	})
 }
 

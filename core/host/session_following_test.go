@@ -8,13 +8,14 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/gateway"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/commandregistry"
 	"github.com/Herrscherd/herrscher/core/internal/session/home"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
 
 const (
@@ -45,18 +46,18 @@ func (a salonAdmin) Archive(_ context.Context, salon string) error {
 }
 
 type salonReader struct {
-	contracts.ChannelReader
+	gateway.ChannelReader
 }
 
 func (salonReader) DefaultChannel() string { return "ROOT" }
 
 func followedRegistry(t *testing.T, recorded state.Session, onArchive func(sessions *sessionTable, salon string)) (*cli.Registry, *state.State) {
 	t.Helper()
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	saved := plugin.Default
+	t.Cleanup(func() { plugin.Default = saved })
+	sessions := idleTable()
 	for _, kind := range []string{followProbeKind, followTargetKind} {
-		contracts.Default.Register(contracts.Plugin{Manifest: contracts.Manifest{Kind: kind, Category: contracts.CategoryGateway}})
+		plugin.Default.Register(plugin.Plugin{Manifest: contracts.Manifest{Kind: kind, Category: contracts.CategoryGateway}})
 		admin := salonAdmin{labeledAdmin: labeledAdmin{kind}, onArchive: func(salon string) { onArchive(sessions, salon) }}
 		sessions.gateways = append(sessions.gateways, Deps{Gateway: kindedGateway{kind: kind}, Reader: salonReader{}, Admin: admin})
 	}
@@ -66,9 +67,19 @@ func followedRegistry(t *testing.T, recorded state.Session, onArchive func(sessi
 	}
 	sessions.register(testDriver(driverNeeds{name: recorded.Name}))
 	options := Options{Runtime: testRuntime(t), StatePath: filepath.Join(t.TempDir(), "state.json"), DefaultCmd: "banyan"}
-	sup := supervisor.NewSupervisor(t.Context(), "/nonexistent/herrscher", testRuntime(t), nil)
-	reg := newRegistry(clitext.NewMessages())
-	if _, err := buildRegistry(t.Context(), channelAdminsOf(sessions.gateways, home.Ref{}), options, st, sup, "", nil, reg, testApprovals(t), sessions); err != nil {
+	giveLocalSources(sessions, options)
+	reg := commandregistry.New(clitext.NewMessages())
+	err := buildRegistry(t.Context(), registryAssembly{
+		admins:    channelAdminsOf(sessions.gateways, home.Ref{}),
+		options:   options,
+		store:     st,
+		registry:  reg,
+		approvals: testApprovals(t),
+		sessions:  sessions,
+		line:      offlineLine{},
+		bridges:   idleBridges(options.Runtime),
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
 	return reg, st

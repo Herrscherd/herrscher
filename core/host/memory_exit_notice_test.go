@@ -8,9 +8,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
-	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
@@ -20,12 +17,13 @@ func exitOf(t *testing.T, script string) error {
 	return exec.CommandContext(t.Context(), "sh", "-c", script).Run()
 }
 
-func exitHub() *hub {
-	return &hub{st: &state.State{}, messages: clitext.NewMessages(), lang: i18n.English}
+func exitHub(t *testing.T) *hub {
+	t.Helper()
+	return testHub(t, hubNeeds{store: &state.State{}, languages: spokenLanguages{fallback: fixedLanguageSource(i18n.English)}})
 }
 
 func TestASigkillWithoutACeilingKeepsTheExitedNotice(t *testing.T) {
-	notice, ok := exitHub().exitNotice(supervisor.Session{Name: "alpha"}, exitOf(t, "kill -9 $$"))
+	notice, ok := failuresOf(exitHub(t)).exitNotice(supervisor.Session{Name: "alpha"}, exitOf(t, "kill -9 $$"))
 	if !ok {
 		t.Fatal("the exit of a killed bridge gives no notice")
 	}
@@ -35,7 +33,7 @@ func TestASigkillWithoutACeilingKeepsTheExitedNotice(t *testing.T) {
 
 func TestACeilingWithoutALimitIsAMemoryCeilingNoticeNamingTheSession(t *testing.T) {
 	cause := &supervisor.MemoryCeilingError{Cause: exitOf(t, "kill -9 $$")}
-	notice, ok := exitHub().exitNotice(supervisor.Session{Name: "alpha"}, cause)
+	notice, ok := failuresOf(exitHub(t)).exitNotice(supervisor.Session{Name: "alpha"}, cause)
 	if !ok {
 		t.Fatal("a memory ceiling gives no notice")
 	}
@@ -47,7 +45,7 @@ func TestACeilingWithoutALimitIsAMemoryCeilingNoticeNamingTheSession(t *testing.
 
 func TestACeilingNamesTheHostOfTheSessionWhenItHasOne(t *testing.T) {
 	cause := &supervisor.MemoryCeilingError{Cause: exitOf(t, "kill -9 $$")}
-	notice, ok := exitHub().exitNotice(supervisor.Session{Name: "alpha", Host: "box"}, cause)
+	notice, ok := failuresOf(exitHub(t)).exitNotice(supervisor.Session{Name: "alpha", Host: "box"}, cause)
 	if !ok {
 		t.Fatal("a memory ceiling gives no notice")
 	}
@@ -59,7 +57,7 @@ func TestACeilingNamesTheHostOfTheSessionWhenItHasOne(t *testing.T) {
 
 func TestACeilingWithALimitNamesTheLimitInBytes(t *testing.T) {
 	cause := &supervisor.MemoryCeilingError{Cause: exitOf(t, "kill -9 $$"), Limit: 1073741824, Bounded: true}
-	notice, ok := exitHub().exitNotice(supervisor.Session{Name: "alpha"}, cause)
+	notice, ok := failuresOf(exitHub(t)).exitNotice(supervisor.Session{Name: "alpha"}, cause)
 	if !ok {
 		t.Fatal("a bounded ceiling gives no notice")
 	}
@@ -71,7 +69,7 @@ func TestACeilingWithALimitNamesTheLimitInBytes(t *testing.T) {
 }
 
 func TestABridgeThatFailsOnItsOwnKeepsTheExitedNotice(t *testing.T) {
-	notice, ok := exitHub().exitNotice(supervisor.Session{Name: "alpha"}, exitOf(t, "exit 1"))
+	notice, ok := failuresOf(exitHub(t)).exitNotice(supervisor.Session{Name: "alpha"}, exitOf(t, "exit 1"))
 	if !ok {
 		t.Fatal("a failing bridge gives no notice")
 	}
@@ -79,21 +77,21 @@ func TestABridgeThatFailsOnItsOwnKeepsTheExitedNotice(t *testing.T) {
 }
 
 func shellStarted(id, command string) contracts.Event {
-	return contracts.Event{T: eventwire.EventStatus, ToolCall: &contracts.ToolCall{ID: id, Tool: "Bash", State: contracts.ToolCallStarted, Command: command}}
+	return contracts.Event{Body: contracts.StatusToolEvent{ToolCall: contracts.ToolCall{ID: id, Tool: "Bash", State: contracts.ToolCallStarted, Command: command}}}
 }
 
 func shellFinished(id string) contracts.Event {
-	return contracts.Event{T: eventwire.EventToolDone, ToolCall: &contracts.ToolCall{ID: id, Tool: "Bash", State: contracts.ToolCallSucceeded}}
+	return contracts.Event{Body: contracts.ToolDoneEvent{ToolCall: contracts.ToolCall{ID: id, Tool: "Bash", State: contracts.ToolCallSucceeded}}}
 }
 
 func ceilingOpenDuringShell(t *testing.T, events ...contracts.Event) contracts.Notice {
 	t.Helper()
-	h := exitHub()
+	h := exitHub(t)
 	for i := range events {
-		h.shells.observe("alpha", events[i])
+		h.rooms.shells.open.Observe("alpha", events[i])
 	}
 	cause := &supervisor.MemoryCeilingError{Cause: exitOf(t, "kill -9 $$")}
-	notice, ok := h.exitNotice(supervisor.Session{Name: "alpha"}, cause)
+	notice, ok := failuresOf(h).exitNotice(supervisor.Session{Name: "alpha"}, cause)
 	if !ok {
 		t.Fatal("a memory ceiling gives no notice")
 	}
@@ -109,10 +107,10 @@ func TestACeilingNamesTheShellCommandRunningWhenItStopped(t *testing.T) {
 }
 
 func TestACeilingWithALimitNamesTheShellCommandToo(t *testing.T) {
-	h := exitHub()
-	h.shells.observe("alpha", shellStarted("c1", "go test -count=1 ./core/..."))
+	h := exitHub(t)
+	h.rooms.shells.open.Observe("alpha", shellStarted("c1", "go test -count=1 ./core/..."))
 	cause := &supervisor.MemoryCeilingError{Cause: exitOf(t, "kill -9 $$"), Limit: 4096, Bounded: true}
-	notice, ok := h.exitNotice(supervisor.Session{Name: "alpha"}, cause)
+	notice, ok := failuresOf(h).exitNotice(supervisor.Session{Name: "alpha"}, cause)
 	if !ok {
 		t.Fatal("a bounded ceiling gives no notice")
 	}
@@ -146,13 +144,13 @@ func TestACeilingNamesTheShellStillRunningWhenALaterOneFinished(t *testing.T) {
 }
 
 func TestACeilingDoesNotNameACommandOfATurnThatEnded(t *testing.T) {
-	reply := contracts.Event{T: eventwire.EventReply, Done: true}
+	reply := contracts.Event{Body: contracts.ReplyEvent{}}
 	notice := ceilingOpenDuringShell(t, shellStarted("c1", "go test ./..."), reply)
 	requireArgNames(t, notice, "Name")
 }
 
 func TestACallWithoutACommandDoesNotHideTheOpenShell(t *testing.T) {
-	plain := contracts.Event{T: eventwire.EventStatus, ToolCall: &contracts.ToolCall{ID: "c2", Tool: "Read", State: contracts.ToolCallStarted}}
+	plain := contracts.Event{Body: contracts.StatusToolEvent{ToolCall: contracts.ToolCall{ID: "c2", Tool: "Read", State: contracts.ToolCallStarted}}}
 	notice := ceilingOpenDuringShell(t, shellStarted("c1", "go test ./..."), plain)
 	if args := requireArgNames(t, notice, "Name", "Command"); args["Command"] != "go test ./..." {
 		t.Fatalf("the ceiling names command %q, want the shell still running", args["Command"])

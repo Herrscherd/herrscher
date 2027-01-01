@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -17,7 +18,7 @@ var (
 	errOrgMemberOperand = localized.NewSentinel(clitext.HostFaultOrgMemberOperand, "herrscher: name the member to remove, by identifier, after the organisation")
 )
 
-func (c commands) create(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) create(ctx context.Context, input command.Input) (contracts.Result, error) {
 	name, err := c.orgOperand(input)
 	if err != nil {
 		return contracts.Result{}, err
@@ -28,7 +29,7 @@ func (c commands) create(ctx context.Context, input contracts.Input) (contracts.
 	return c.said(clitext.HostOrgCreated, clitext.Params{clitext.ParamName: name}), nil
 }
 
-func (c commands) invite(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) invite(ctx context.Context, input command.Input) (contracts.Result, error) {
 	name, err := c.orgOperand(input)
 	if err != nil {
 		return contracts.Result{}, err
@@ -50,7 +51,7 @@ func (c commands) invite(ctx context.Context, input contracts.Input) (contracts.
 	return contracts.DataResult(invited + "\n" + c.text(clitext.ProjectInviteWarning, nil)), nil
 }
 
-func (c commands) join(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) join(ctx context.Context, input command.Input) (contracts.Result, error) {
 	token := operand(input, 0)
 	if token == "" {
 		return contracts.Result{}, c.Messages.CausedFailure(i18n.English, errOrgOperand, clitext.OrgTokenMissing, nil)
@@ -62,7 +63,7 @@ func (c commands) join(ctx context.Context, input contracts.Input) (contracts.Re
 	return c.said(clitext.HostOrgJoined, clitext.Params{clitext.ParamName: org.Name, clitext.ParamRole: string(role)}), nil
 }
 
-func (c commands) members(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) members(ctx context.Context, input command.Input) (contracts.Result, error) {
 	name, err := c.orgOperand(input)
 	if err != nil {
 		return contracts.Result{}, err
@@ -80,7 +81,7 @@ func (c commands) members(ctx context.Context, input contracts.Input) (contracts
 	}), nil
 }
 
-func (c commands) leave(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) leave(ctx context.Context, input command.Input) (contracts.Result, error) {
 	name, err := c.orgOperand(input)
 	if err != nil {
 		return contracts.Result{}, err
@@ -91,7 +92,7 @@ func (c commands) leave(ctx context.Context, input contracts.Input) (contracts.R
 	return c.said(clitext.HostOrgLeft, clitext.Params{clitext.ParamName: name}), nil
 }
 
-func (c commands) remove(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) remove(ctx context.Context, input command.Input) (contracts.Result, error) {
 	name, err := c.orgOperand(input)
 	if err != nil {
 		return contracts.Result{}, err
@@ -106,7 +107,7 @@ func (c commands) remove(ctx context.Context, input contracts.Input) (contracts.
 	return c.said(clitext.HostOrgMemberRemoved, clitext.Params{clitext.ParamName: name, clitext.ParamPerson: member}), nil
 }
 
-func (c commands) orgOperand(input contracts.Input) (string, error) {
+func (c commands) orgOperand(input command.Input) (string, error) {
 	name := operand(input, 0)
 	if name == "" {
 		return "", c.Messages.CausedFailure(i18n.English, errOrgOperand, clitext.OrgNameMissing, nil)
@@ -117,7 +118,7 @@ func (c commands) orgOperand(input contracts.Input) (string, error) {
 	return name, nil
 }
 
-func (c commands) roleOf(input contracts.Input) (organisation.Role, error) {
+func (c commands) roleOf(input command.Input) (organisation.Role, error) {
 	word := strings.TrimSpace(input.Get(paramRole))
 	if word == "" {
 		return organisation.RoleMember, nil

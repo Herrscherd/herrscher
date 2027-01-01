@@ -6,13 +6,15 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/connector"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/internal/operatorpost"
 )
 
 type withdrawingGateway struct {
-	contracts.Gateway
+	gateway.Gateway
 
 	err       error
 	withdrawn []contracts.MessageID
@@ -31,17 +33,17 @@ func (g *withdrawingGateway) WithdrawForOperator(_ context.Context, _ contracts.
 	return g.err
 }
 
-func postedNoticeVerbs(t *testing.T, notice connectors.ReminderKey) (*connectorFamily, string) {
+func postedNoticeVerbs(t *testing.T, notice connectors.ReminderKey) (remindingConnector, string) {
 	t.Helper()
 	dir := t.TempDir()
 	notePosts(t, dir, operatorpost.Record{Gateway: "chat", Conversation: "conv-1", Message: "message-1", Token: "token-1", Instance: notice.Instance, NoticeID: notice.NoticeID})
-	return remindingFamily(operatorLedgerIn(dir), nil), dir
+	return remindingFamily(t, operatorLedgerIn(dir), offlineLine{}), dir
 }
 
-func deliverWithdrawal(t *testing.T, verbs *connectorFamily, gateway *withdrawingGateway, id string) bool {
+func deliverWithdrawal(t *testing.T, verbs remindingConnector, chatGateway *withdrawingGateway, id string) bool {
 	t.Helper()
-	gateways := func() []Deps { return []Deps{{Gateway: gateway}} }
-	delivered, err := verbs.reminders.Deliver(t.Context(), verbs.noticeBoard(&noticeSlot{}, nil, gateways), "charlie", contracts.OperatorNotice{ID: id, Withdraw: true})
+	gateways := func() []Deps { return []Deps{{Gateway: chatGateway}} }
+	delivered, err := verbs.Deliver(t.Context(), currentGateways(gateways), "charlie", connector.OperatorNotice{ID: id, Withdraw: true})
 	if err != nil {
 		t.Fatalf("deliverNotice withdrawal: %v", err)
 	}
@@ -51,12 +53,12 @@ func deliverWithdrawal(t *testing.T, verbs *connectorFamily, gateway *withdrawin
 func TestAWithdrawalNoticeWithdrawsThePostedMessageUnderItsID(t *testing.T) {
 	key := connectors.ReminderKey{Instance: "charlie", NoticeID: "notice-1"}
 	verbs, dir := postedNoticeVerbs(t, key)
-	gateway := &withdrawingGateway{}
-	if !deliverWithdrawal(t, verbs, gateway, "notice-1") {
+	chatGateway := &withdrawingGateway{}
+	if !deliverWithdrawal(t, verbs, chatGateway, "notice-1") {
 		t.Fatal("the withdrawal was not acknowledged")
 	}
-	if len(gateway.withdrawn) != 1 || gateway.withdrawn[0] != "message-1" {
-		t.Fatalf("withdrawn %v, want [message-1]", gateway.withdrawn)
+	if len(chatGateway.withdrawn) != 1 || chatGateway.withdrawn[0] != "message-1" {
+		t.Fatalf("withdrawn %v, want [message-1]", chatGateway.withdrawn)
 	}
 	if records := notedPosts(t, dir); len(records) != 0 {
 		t.Fatalf("ledger after withdrawal = %+v, want no record", records)
@@ -66,8 +68,8 @@ func TestAWithdrawalNoticeWithdrawsThePostedMessageUnderItsID(t *testing.T) {
 func TestAWithdrawalNoticeAlreadyAbsentIsAcknowledged(t *testing.T) {
 	key := connectors.ReminderKey{Instance: "charlie", NoticeID: "notice-1"}
 	verbs, dir := postedNoticeVerbs(t, key)
-	gateway := &withdrawingGateway{err: contracts.ErrMessageAbsent}
-	if !deliverWithdrawal(t, verbs, gateway, "notice-1") {
+	chatGateway := &withdrawingGateway{err: gateway.ErrMessageAbsent}
+	if !deliverWithdrawal(t, verbs, chatGateway, "notice-1") {
 		t.Fatal("a message already absent was not acknowledged as withdrawn")
 	}
 	records := notedPosts(t, dir)
@@ -77,21 +79,21 @@ func TestAWithdrawalNoticeAlreadyAbsentIsAcknowledged(t *testing.T) {
 }
 
 func TestAWithdrawalNoticeWithNothingPostedIsAcknowledgedWithoutAGatewayCall(t *testing.T) {
-	verbs := remindingFamily(operatorLedgerIn(t.TempDir()), nil)
-	gateway := &withdrawingGateway{}
-	if !deliverWithdrawal(t, verbs, gateway, "notice-9") {
+	verbs := remindingFamily(t, operatorLedgerIn(t.TempDir()), offlineLine{})
+	chatGateway := &withdrawingGateway{}
+	if !deliverWithdrawal(t, verbs, chatGateway, "notice-9") {
 		t.Fatal("a withdrawal of an unknown notice was not acknowledged")
 	}
-	if len(gateway.withdrawn) != 0 {
-		t.Fatalf("gateway called for %v, want no call", gateway.withdrawn)
+	if len(chatGateway.withdrawn) != 0 {
+		t.Fatalf("gateway called for %v, want no call", chatGateway.withdrawn)
 	}
 }
 
 func TestARefusedWithdrawalNoticeIsKeptPendingAndNotAcknowledged(t *testing.T) {
 	key := connectors.ReminderKey{Instance: "charlie", NoticeID: "notice-1"}
 	verbs, dir := postedNoticeVerbs(t, key)
-	gateway := &withdrawingGateway{err: errors.New("the gateway refused the withdrawal")}
-	if deliverWithdrawal(t, verbs, gateway, "notice-1") {
+	chatGateway := &withdrawingGateway{err: errors.New("the gateway refused the withdrawal")}
+	if deliverWithdrawal(t, verbs, chatGateway, "notice-1") {
 		t.Fatal("a refused withdrawal was acknowledged")
 	}
 	if !verbs.reminders.Pending(key) {

@@ -4,12 +4,11 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/internal/session/live"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
+	"github.com/Herrscherd/herrscher/core/internal/session/live"
 	"github.com/Herrscherd/herrscher/core/internal/session/turnqueue"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
@@ -34,10 +33,10 @@ func assertClosedError(t *testing.T, err error) {
 
 func TestASessionSendAfterTheClosingIsRefusedWithTheClosingNotNotFound(t *testing.T) {
 	driver, tap := closingDriver(t)
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessions := idleTable()
 	sessions.register(driver)
 	driver.Backlog.Close(t.Context())
-	err := sessions.Submit(t.Context(), "api", contracts.Inbound{Author: "leo", Text: "passerelle"})
+	err := sessions.Submit(t.Context(), "api", gateway.Inbound{Author: "leo", Text: "passerelle"})
 	assertClosedError(t, err)
 	if _, missing := errors.AsType[*live.NotRunningError](err); missing {
 		t.Fatal("a closing session was reported as not found")

@@ -6,20 +6,21 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
 
-func connectStatusPath() []string { return []string{nsConnect, verbStatus} }
+func connectStatusPath() []string { return []string{"connect", "status"} }
 
 func TestEveryHumanRoleFromViewerUpRunsConnectStatusThroughTheHub(t *testing.T) {
 	reg := productionRegistry(t)
 	h := authzHubOver(t, authzState(t, nil, map[string]string{"chat:1": "owner", "chat:2": "operator", "chat:3": "member", "chat:4": "viewer"}), reg)
 	for _, principal := range []string{"chat:1", "chat:2", "chat:3", "chat:4"} {
-		if _, err := h.authorize(contracts.WithPrincipal(context.Background(), principal), connectStatusPath()); err != nil {
+		if _, err := h.door.authorize(contracts.WithPrincipal(context.Background(), principal), connectStatusPath()); err != nil {
 			t.Fatalf("%s was refused connect status through the hub: %v", principal, err)
 		}
 	}
@@ -28,17 +29,17 @@ func TestEveryHumanRoleFromViewerUpRunsConnectStatusThroughTheHub(t *testing.T) 
 func TestAnUnlinkedIdentityIsRefusedConnectStatus(t *testing.T) {
 	reg := productionRegistry(t)
 	h := authzHubOver(t, authzState(t, nil, map[string]string{"chat:4": "viewer"}), reg)
-	if _, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:9"), connectStatusPath()); !errors.Is(err, errIdentityUnlinked) {
-		t.Fatalf("an unlinked identity ran connect status or gave %v, want errIdentityUnlinked", err)
+	if _, err := h.door.authorize(contracts.WithPrincipal(context.Background(), "chat:9"), connectStatusPath()); !errors.Is(err, admission.ErrIdentityUnlinked) {
+		t.Fatalf("an unlinked identity ran connect status or gave %v, want an unlinked identity refused", err)
 	}
 }
 
 func TestASessionAndAStewardRunConnectStatusDirectly(t *testing.T) {
 	h, _ := sessionAndSteward(t)
-	if _, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), connectStatusPath()); err != nil {
+	if _, err := h.door.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), connectStatusPath()); err != nil {
 		t.Fatalf("a session was refused connect status through the hub: %v", err)
 	}
-	if _, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead")), connectStatusPath()); err != nil {
+	if _, err := h.door.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead")), connectStatusPath()); err != nil {
 		t.Fatalf("a steward was refused connect status through the hub: %v", err)
 	}
 }
@@ -46,7 +47,7 @@ func TestASessionAndAStewardRunConnectStatusDirectly(t *testing.T) {
 func TestConnectStatusIsAnUnlockedReadRunWhereItIsCalled(t *testing.T) {
 	reg := productionRegistry(t)
 	routing := mountedRoute(t, reg, connectStatusPath())
-	if routing.writes || routing.daemon != contracts.DaemonNone || routing.stateLocked {
+	if routing.writes || routing.daemon != command.DaemonNone || routing.stateLocked {
 		t.Fatalf("connect status routed as %+v, want an unlocked read run where it is called", routing)
 	}
 }
@@ -54,7 +55,7 @@ func TestConnectStatusIsAnUnlockedReadRunWhereItIsCalled(t *testing.T) {
 func TestConnectStatusRunsItsChildThroughTheRealRegistry(t *testing.T) {
 	t.Setenv(connectStandInEnv, "1")
 	reg := productionRegistry(t)
-	res, err := reg.Run(principalCtx(t, authz.LocalPrincipal), connectStatusPath(), contracts.Input{})
+	res, err := reg.Run(principalCtx(t, authz.LocalPrincipal), connectStatusPath(), command.Input{})
 	if err != nil {
 		t.Fatalf("connect status through the registry: %v", err)
 	}

@@ -8,7 +8,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/connector"
+	"github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
@@ -24,7 +25,7 @@ var (
 // ForgeSignIn connects a forge from a terminal, through the interactive sign in its connector declares with a host setting.
 type ForgeSignIn struct {
 	terminal Terminal
-	kind     contracts.ConnectorKind
+	kind     connector.Kind
 }
 
 // ForgeSignInOf returns the sign in of a connector family among signIns, or ErrForgeSignInMissing.
@@ -39,8 +40,8 @@ func ForgeSignInOf(signIns []ForgeSignIn, family string) (ForgeSignIn, error) {
 // NewForgeSignIn returns the forge sign in of the connector that terminal adds instances to.
 func NewForgeSignIn(terminal Terminal) (ForgeSignIn, error) {
 	kinds := terminal.service.connector.Kinds()
-	index := slices.IndexFunc(kinds, func(kind contracts.ConnectorKind) bool {
-		return kind.SignIn == contracts.SignInInteractive && kind.HostSetting != ""
+	index := slices.IndexFunc(kinds, func(kind connector.Kind) bool {
+		return kind.SignIn == connector.SignInInteractive && kind.HostSetting != ""
 	})
 	if index < 0 {
 		return ForgeSignIn{}, errForgeKindMissing
@@ -59,7 +60,7 @@ func (s ForgeSignIn) DefaultHost() (contracts.ForgeHost, error) {
 }
 
 // Pages returns the install and revoke pages the sign in declares.
-func (s ForgeSignIn) Pages() contracts.ConnectorPages {
+func (s ForgeSignIn) Pages() connector.Pages {
 	return s.kind.Pages
 }
 
@@ -69,7 +70,7 @@ func (s ForgeSignIn) Connections(ctx context.Context) ([]ForgeConnection, error)
 }
 
 // Connect signs the connector family in to forgeHost, for the folders it covers.
-func (s ForgeSignIn) Connect(ctx context.Context, forgeHost contracts.ForgeHost, folders []string, run contracts.SignInRun) error {
+func (s ForgeSignIn) Connect(ctx context.Context, forgeHost contracts.ForgeHost, folders []string, run connector.SignInRun) error {
 	name, err := contracts.ParseConnectorName(s.instanceName(forgeHost))
 	if err != nil {
 		return err
@@ -119,8 +120,8 @@ func (s ForgeSignIn) HostSetting() string {
 }
 
 // Settings returns the settings the operator types to add a connection, never a secret.
-func (s ForgeSignIn) Settings() []contracts.ConnectorSetting {
-	return slices.DeleteFunc(slices.Clone(s.kind.Settings), func(setting contracts.ConnectorSetting) bool {
+func (s ForgeSignIn) Settings() []connector.Setting {
+	return slices.DeleteFunc(slices.Clone(s.kind.Settings), func(setting connector.Setting) bool {
 		return setting.Secret || setting.SignInOnly
 	})
 }
@@ -128,8 +129,8 @@ func (s ForgeSignIn) Settings() []contracts.ConnectorSetting {
 // ForgeAccount is the state of the account a sign in holds on one forge host.
 type ForgeAccount struct {
 	Connected   bool
-	Source      contracts.TokenSource
-	Credentials contracts.ForgeCredentials
+	Source      forge.TokenSource
+	Credentials forge.Credentials
 }
 
 // Account reports whether a connection on forgeHost holds a usable token, bounded by accountTimeout.
@@ -149,7 +150,7 @@ func accountOf(ctx context.Context, connections []ForgeConnection, forgeHost con
 		return ForgeAccount{}, nil
 	}
 	token, err := connection.Credentials.Token(ctx, forgeHost)
-	if errors.Is(err, contracts.ErrForgeNotConnected) {
+	if errors.Is(err, forge.ErrNotConnected) {
 		return ForgeAccount{}, nil
 	}
 	if err != nil {

@@ -26,16 +26,16 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
-	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/errortext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/devicelink"
 	"github.com/Herrscherd/herrscher/core/internal/devices"
 	"github.com/Herrscherd/herrscher/core/internal/devices/devicescmd"
 	"github.com/Herrscherd/herrscher/core/internal/eventjournal"
-	"github.com/Herrscherd/herrscher/core/internal/eventsocket"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/session/sessioncmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/accessview"
 	"github.com/Herrscherd/herrscher/core/internal/tailscale"
 	"github.com/Herrscherd/herrscher/core/vault"
 )
@@ -55,7 +55,7 @@ type deviceFixture struct {
 	clock func() time.Time
 }
 
-func newDeviceFixture(t *testing.T, clock func() time.Time) deviceFixture {
+func newDeviceFixture(t *testing.T, clock func() time.Time, adjustments ...func(*hubNeeds)) deviceFixture {
 	t.Helper()
 	keyring.MockInit()
 	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
@@ -70,16 +70,15 @@ func newDeviceFixture(t *testing.T, clock func() time.Time) deviceFixture {
 	reg := cli.NewRegistry(clitext.NewMessages())
 	lang := fixedLanguage(i18n.English)
 	mountTestDevices(t, reg, st, clock, listeningDevices)
-	if err = mountScheduleFamily(reg, clitext.NewMessages(), lang, st, fakeAgents{known: make(map[string]bool)}, &schedulerSlot{}); err != nil {
+	if err = mountScheduleFamily(reg, clitext.NewMessages(), lang, st, fakeAgents{known: make(map[string]bool)}, serving{}.fireSchedule); err != nil {
 		t.Fatal(err)
 	}
-	mountSettingsAt(t, reg, envFile, &noticeSlot{})
-	watch := sessioncmd.Watch(testSessionLeafNames(), watchNeeds(clitext.NewMessages(), st, eventjournal.New(time.Now())))
+	mountSettingsAt(t, reg, envFile, offlineLine{})
+	watch := sessioncmd.Watch(testSessionLeafNames(), watchNeedsOf(st, eventjournal.New(time.Now())))
 	if err = mountSessionFamily(reg, watch); err != nil {
 		t.Fatal(err)
 	}
-	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, lang: i18n.English, live: make(map[string]liveSession)})
-	h.eventSocket = eventsocket.New(h.eventJournal(), time.Now)
+	h := testHub(t, adjusted(hubNeeds{store: st, reg: reg, languages: spokenLanguages{fallback: fixedLanguageSource(i18n.English)}}, adjustments))
 	return deviceFixture{t: t, st: st, reg: reg, hub: h, clock: clock}
 }
 
@@ -91,7 +90,7 @@ func mountTestDevices(t *testing.T, reg *cli.Registry, st *state.State, clock fu
 		Messages:    clitext.NewMessages(),
 		Lang:        fixedLanguage(i18n.English),
 		Desk:        devices.NewDesk(st, clock),
-		Assignments: func() (map[string]authz.Holder, error) { return assignmentsOf(st) },
+		Assignments: accessview.Of(st).Assignments,
 		Listening:   listening,
 	})
 	if err != nil {
@@ -109,14 +108,14 @@ type deviceRig struct {
 	pin  devices.AuthorityPin
 }
 
-func newDeviceRig(t *testing.T) deviceRig {
+func newDeviceRig(t *testing.T, adjustments ...func(*hubNeeds)) deviceRig {
 	t.Helper()
-	return newDeviceRigAt(t, time.Now)
+	return newDeviceRigAt(t, time.Now, adjustments...)
 }
 
-func newDeviceRigAt(t *testing.T, clock func() time.Time) deviceRig {
+func newDeviceRigAt(t *testing.T, clock func() time.Time, adjustments ...func(*hubNeeds)) deviceRig {
 	t.Helper()
-	rig, err := newDeviceFixture(t, clock).serve(devicelink.Settings{Listen: "127.0.0.1:0"}, tailscale.Client{})
+	rig, err := newDeviceFixture(t, clock, adjustments...).serve(devicelink.Settings{Listen: "127.0.0.1:0"}, tailscale.Client{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -254,7 +253,7 @@ func TestAStuckTailscaledIsNamedWithItsRemedyAndItsDeadline(t *testing.T) {
 	stuck := &tailscale.TimeoutError{After: 5 * time.Second, Err: tailscale.ErrTimeout}
 	err := messages.CausedFailure(i18n.English, stuck, clitext.ServeDeviceTailscale, nil)
 	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
-		text := localizeResolvedHostError(messages, lang, err).Error()
+		text := errortext.Localize(messages, lang, err).Error()
 		for _, want := range []string{"tailscale status", "deviceTailscale", clitext.FormatDuration(lang, stuck.After)} {
 			if !strings.Contains(text, want) {
 				t.Errorf("%s text for a silent tailscaled = %q, want %q", lang, text, want)
@@ -452,7 +451,7 @@ func awaitLiveEvents(t *testing.T, h *hub, conn net.Conn) {
 		arrived <- err
 	}()
 	waitForDevice(t, func() bool {
-		h.eventSocket.Publish("s1", contracts.Event{T: eventwire.EventStatus, Text: "live"})
+		h.sessions.events.Publish("s1", contracts.Event{Body: contracts.StatusTextEvent{Text: "live"}})
 		select {
 		case err := <-arrived:
 			if err != nil {

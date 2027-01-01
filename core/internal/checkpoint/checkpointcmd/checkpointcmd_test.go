@@ -10,8 +10,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/gitenv/gitenvtest"
@@ -57,7 +57,7 @@ func mounted(t *testing.T, worktree string) *cli.Registry {
 		t.Fatal(err)
 	}
 	var failures []error
-	family := contracts.Family(cli.TreeName("session", &failures), contracts.RoleOperator, leaves...)
+	family := command.Family(cli.TreeName("session", &failures), contracts.RoleOperator, leaves...)
 	reg := cli.NewRegistry(messages)
 	if err := errors.Join(append(failures, reg.MountNative(family))...); err != nil {
 		t.Fatal(err)

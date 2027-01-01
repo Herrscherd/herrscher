@@ -6,10 +6,12 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/turn"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 )
 
 func TestASeedRunBySessionCarriesThatSessionAsSender(t *testing.T) {
@@ -36,7 +38,7 @@ func seedHumanFrom(ctx context.Context, t *testing.T, sess state.Session) string
 		asked:    seedDesk(t),
 		persists: newPersistWrites(),
 		messages: clitext.NewMessages(),
-		backend: func(context.Context, state.Session) (contracts.Backend, error) {
+		backend: func(context.Context, state.Session) (backend.Backend, error) {
 			return seedBackend{reply: "réponse"}, nil
 		},
 		publish: func(_ string, event contracts.Event) {
@@ -45,14 +47,14 @@ func seedHumanFrom(ctx context.Context, t *testing.T, sess state.Session) string
 			events = append(events, event)
 		},
 	}
-	if _, err := runOneShotSeedWithIDRuntime(ctx, sess, "tâche", newTurnID(), nil, runtime); err != nil {
+	if _, err := runOneShotSeedWithIDRuntime(ctx, sess, "tâche", turn.NewID(), nil, runtime); err != nil {
 		t.Fatalf("runOneShotSeedWith: %v", err)
 	}
 	mu.Lock()
 	defer mu.Unlock()
 	for idx := range events {
-		if events[idx].T == eventwire.EventHuman {
-			return events[idx].From
+		if events[idx].Body.Type() == contracts.EventHuman {
+			return eventview.Of(events[idx]).From
 		}
 	}
 	t.Fatalf("no human event among %+v", events)

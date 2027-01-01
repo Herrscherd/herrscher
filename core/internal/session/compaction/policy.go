@@ -10,9 +10,9 @@ import (
 	"strings"
 	"sync"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/contextwindow"
@@ -30,8 +30,8 @@ type Settings struct {
 	Percent       *int
 	Stack         []string
 	ContextLimits map[string]int
-	Backends      []contracts.Plugin
-	Compactors    []contracts.Plugin
+	Backends      []plugin.Plugin
+	Compactors    []plugin.Plugin
 	Getenv        func(string) string
 	Warn          Warn
 }
@@ -42,7 +42,7 @@ type Policy struct {
 	percent        int
 	limits         contextwindow.Limits
 	stack          []string
-	plugins        map[string]contracts.Compactor
+	plugins        map[string]backend.Compactor
 	triggers       map[string]int
 	backends       map[string]bool
 	historyEditors map[string]bool
@@ -55,15 +55,15 @@ type Policy struct {
 func NewPolicy(ctx context.Context, settings Settings) (*Policy, error) {
 	policy := &Policy{
 		percent:        DefaultPercent,
-		stack:          []string{contracts.CompactStageBackend},
-		plugins:        make(map[string]contracts.Compactor),
+		stack:          []string{backend.CompactStageBackend},
+		plugins:        make(map[string]backend.Compactor),
 		triggers:       make(map[string]int),
 		backends:       make(map[string]bool),
 		historyEditors: make(map[string]bool),
 		warn:           settings.Warn,
 	}
 	if settings.Percent != nil {
-		if err := contracts.ValidateAutoCompactPercent(*settings.Percent); err != nil {
+		if err := backend.ValidateAutoCompactPercent(*settings.Percent); err != nil {
 			return nil, settings.Messages.CausedFailure(i18n.English, err, clitext.CompactionAt, nil)
 		}
 		policy.percent = *settings.Percent
@@ -77,7 +77,7 @@ func NewPolicy(ctx context.Context, settings Settings) (*Policy, error) {
 	policy.readLimits(settings)
 	policy.readBackends(settings.Backends)
 	for _, name := range policy.stack {
-		if name == contracts.CompactStageBackend {
+		if name == backend.CompactStageBackend {
 			continue
 		}
 		if err := policy.addStage(ctx, name, settings); err != nil {
@@ -93,14 +93,14 @@ func (p *Policy) readLimits(settings Settings) {
 		p.warn(err, clitext.WarnContextLimitEnv, map[string]any{clitext.ParamName: contextwindow.EnvVar()})
 	}
 	for _, vendor := range slices.Sorted(maps.Keys(settings.ContextLimits)) {
-		if !slices.ContainsFunc(settings.Backends, func(plugin contracts.Plugin) bool { return strings.EqualFold(plugin.Manifest.Kind, vendor) }) {
+		if !slices.ContainsFunc(settings.Backends, func(declared plugin.Plugin) bool { return strings.EqualFold(declared.Manifest.Kind, vendor) }) {
 			p.warn(nil, clitext.WarnContextLimitUnknownVendor, map[string]any{clitext.ParamName: vendor})
 		}
 	}
 	p.limits = contextwindow.NewLimits(override, settings.ContextLimits)
 }
 
-func (p *Policy) readBackends(backends []contracts.Plugin) {
+func (p *Policy) readBackends(backends []plugin.Plugin) {
 	for index := range backends {
 		manifest := &backends[index].Manifest
 		p.backends[manifest.Kind] = p.backends[manifest.Kind] || manifest.Capabilities.Compactor
@@ -113,9 +113,9 @@ func (p *Policy) addStage(ctx context.Context, name string, settings Settings) e
 	if err != nil {
 		return settings.Messages.CausedFailure(i18n.English, err, clitext.CompactionStackNamed, map[string]any{clitext.ParamName: name})
 	}
-	if trigger, ok := compactor.(contracts.StageTrigger); ok {
+	if trigger, ok := compactor.(backend.StageTrigger); ok {
 		percent := trigger.TriggerPercent()
-		if err := contracts.ValidateStageTriggerPercent(percent); err != nil {
+		if err := backend.ValidateStageTriggerPercent(percent); err != nil {
 			return settings.Messages.CausedFailure(i18n.English, err, clitext.CompactionStageTrigger, map[string]any{clitext.ParamName: name, "Percent": percent})
 		}
 		p.triggers[name] = percent
@@ -124,23 +124,23 @@ func (p *Policy) addStage(ctx context.Context, name string, settings Settings) e
 	return nil
 }
 
-func pluginStage(ctx context.Context, name string, settings Settings) (contracts.Compactor, error) {
-	index := slices.IndexFunc(settings.Compactors, func(plugin contracts.Plugin) bool { return plugin.Manifest.Kind == name })
+func pluginStage(ctx context.Context, name string, settings Settings) (backend.Compactor, error) {
+	index := slices.IndexFunc(settings.Compactors, func(declared plugin.Plugin) bool { return declared.Manifest.Kind == name })
 	if index < 0 {
 		return nil, ErrNoPlugin
 	}
-	plugin := &settings.Compactors[index]
-	if plugin.Compactor == nil {
+	declared := &settings.Compactors[index]
+	if declared.Compactor == nil {
 		return nil, ErrNoFactory
 	}
-	cfg, err := contracts.Resolve(plugin.Manifest.Config, settings.Getenv)
-	if missing, ok := errors.AsType[*contracts.MissingSettingsError](err); ok {
+	cfg, err := plugin.Resolve(declared.Manifest.Config, settings.Getenv)
+	if missing, ok := errors.AsType[*plugin.MissingSettingsError](err); ok {
 		return nil, &SettingsError{Stage: name, Missing: missing}
 	}
 	if err != nil {
 		return nil, err
 	}
-	compactor, err := plugin.Compactor(ctx, cfg)
+	compactor, err := declared.Compactor(ctx, cfg)
 	if err != nil {
 		return nil, err
 	}

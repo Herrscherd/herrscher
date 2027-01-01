@@ -5,12 +5,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
+
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/budget"
@@ -24,7 +25,7 @@ func receiveTurnEvent(t *testing.T, ch <-chan contracts.Event) contracts.Event {
 	for {
 		select {
 		case e := <-ch:
-			if e.T != eventwire.EventQueue {
+			if e.Body.Type() != contracts.EventQueue {
 				return e
 			}
 		case <-deadline:
@@ -45,7 +46,7 @@ func relayTurnFrames(cancel context.CancelFunc, toBridge <-chan contracts.Event,
 			return
 		}
 	}
-	fromBridge <- contracts.Event{T: eventwire.EventReply, Text: "done", Done: true}
+	fromBridge <- contracts.Event{Body: contracts.ReplyEvent{Text: "done"}}
 }
 
 func identifiedTestDriver(to chan<- contracts.Event, from <-chan contracts.Event) (*live.Session, <-chan contracts.Event) {
@@ -64,11 +65,16 @@ func identifiedNeeds(to chan<- contracts.Event, from <-chan contracts.Event) (dr
 	}, emitted
 }
 
+func languageOf(event contracts.Event) string {
+	language := eventview.BodyAs[contracts.LanguageEvent](event.Body)
+	return language.Language
+}
+
 func assertTurnIdentity(t *testing.T, e contracts.Event, incarnation, turnID, agent string) {
 	t.Helper()
 	if e.SessionIncarnation != incarnation || e.TurnID != turnID || e.Agent != agent {
 		t.Fatalf("%s identity = (%q, %q, %q), want (%q, %q, %q)",
-			e.T, e.SessionIncarnation, e.TurnID, e.Agent, incarnation, turnID, agent)
+			e.Body.Type(), e.SessionIncarnation, e.TurnID, e.Agent, incarnation, turnID, agent)
 	}
 }
 
@@ -83,14 +89,11 @@ func TestDriverPreservesSuppliedTurnIdentityAcrossEveryTurnEvent(t *testing.T) {
 	inputSeen := make(chan contracts.Event, 1)
 	go func() {
 		inputSeen <- <-toBridge
-		fromBridge <- contracts.Event{T: eventwire.EventThinking, Text: "hmm"}
-		fromBridge <- contracts.Event{
-			T: eventwire.EventStatus, Text: "working",
-			SessionIncarnation: "spoofed", TurnID: "spoofed", Agent: "spoofed",
-		}
-		fromBridge <- contracts.Event{T: eventwire.EventChunk, Text: "partial"}
-		fromBridge <- contracts.Event{T: eventwire.EventReset}
-		fromBridge <- contracts.Event{T: eventwire.EventReply, Text: "done", Done: true}
+		fromBridge <- contracts.Event{Body: contracts.ThinkingEvent{Text: "hmm"}}
+		fromBridge <- contracts.Event{SessionIncarnation: "spoofed", TurnID: "spoofed", Agent: "spoofed", Body: contracts.StatusTextEvent{Text: "working"}}
+		fromBridge <- contracts.Event{Body: contracts.ChunkEvent{Text: "partial"}}
+		fromBridge <- contracts.Event{Body: contracts.ResetEvent{}}
+		fromBridge <- contracts.Event{Body: contracts.ReplyEvent{Text: "done"}}
 	}()
 
 	const supplied = "client.turn-01"
@@ -101,11 +104,11 @@ func TestDriverPreservesSuppliedTurnIdentityAcrossEveryTurnEvent(t *testing.T) {
 	input := receiveTurnEvent(t, inputSeen)
 	assertTurnIdentity(t, input, "incarnation-a", supplied, "reviewer")
 
-	wantTypes := []string{eventwire.EventHuman, eventwire.EventThinking, eventwire.EventStatus, eventwire.EventChunk, eventwire.EventReset, eventwire.EventReply}
+	wantTypes := []contracts.EventType{contracts.EventHuman, contracts.EventThinking, contracts.EventStatus, contracts.EventChunk, contracts.EventReset, contracts.EventReply}
 	for _, wantType := range wantTypes {
 		event := receiveTurnEvent(t, emitted)
-		if event.T != wantType {
-			t.Fatalf("event type = %q, want %q", event.T, wantType)
+		if event.Body.Type() != wantType {
+			t.Fatalf("event type = %q, want %q", event.Body.Type(), wantType)
 		}
 		assertTurnIdentity(t, event, "incarnation-a", supplied, "reviewer")
 	}
@@ -119,14 +122,14 @@ func TestDriverAutoTurnIDIsStableWithinTurnAndDifferentAcrossTurns(t *testing.T)
 	defer cancel()
 	go d.Engine.Run(ctx)
 
-	mustPush(t, d.Backlog, backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "first"}})
-	mustPush(t, d.Backlog, backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "second"}})
+	mustPush(t, d.Backlog, backlog.Item{Event: contracts.Event{Body: contracts.InputEvent{Who: "alice", Text: "first"}}})
+	mustPush(t, d.Backlog, backlog.Item{Event: contracts.Event{Body: contracts.InputEvent{Who: "alice", Text: "second"}}})
 
 	firstInput := receiveTurnEvent(t, toBridge)
 	if firstInput.TurnID == "" {
 		t.Fatal("first auto-generated turn id is empty")
 	}
-	fromBridge <- contracts.Event{T: eventwire.EventReply, Text: "one", Done: true}
+	fromBridge <- contracts.Event{Body: contracts.ReplyEvent{Text: "one"}}
 	secondInput := receiveTurnEvent(t, toBridge)
 	if secondInput.TurnID == "" {
 		t.Fatal("second auto-generated turn id is empty")
@@ -134,7 +137,7 @@ func TestDriverAutoTurnIDIsStableWithinTurnAndDifferentAcrossTurns(t *testing.T)
 	if secondInput.TurnID == firstInput.TurnID {
 		t.Fatalf("two turns reused auto-generated id %q", firstInput.TurnID)
 	}
-	fromBridge <- contracts.Event{T: eventwire.EventReply, Text: "two", Done: true}
+	fromBridge <- contracts.Event{Body: contracts.ReplyEvent{Text: "two"}}
 
 	firstHuman := receiveTurnEvent(t, emitted)
 	firstReply := receiveTurnEvent(t, emitted)
@@ -157,14 +160,14 @@ func TestDriverAbandonedEventCarriesTurnIdentity(t *testing.T) {
 	defer cancel()
 	go d.Engine.Run(ctx)
 
-	mustPush(t, d.Backlog, backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "will fail", TurnID: "turn-abandoned"}})
+	mustPush(t, d.Backlog, backlog.Item{Event: contracts.Event{TurnID: "turn-abandoned", Body: contracts.InputEvent{Who: "alice", Text: "will fail"}}})
 	input := receiveTurnEvent(t, toBridge)
 	assertTurnIdentity(t, input, "incarnation-a", "turn-abandoned", "reviewer")
 
 	human := receiveTurnEvent(t, emitted)
 	abandoned := receiveTurnEvent(t, emitted)
-	if human.T != eventwire.EventHuman || abandoned.T != eventwire.EventAbandoned {
-		t.Fatalf("events = [%s, %s], want [human, abandoned]", human.T, abandoned.T)
+	if human.Body.Type() != contracts.EventHuman || abandoned.Body.Type() != contracts.EventAbandoned {
+		t.Fatalf("events = [%s, %s], want [human, abandoned]", human.Body.Type(), abandoned.Body.Type())
 	}
 	assertTurnIdentity(t, abandoned, "incarnation-a", "turn-abandoned", "reviewer")
 }
@@ -177,13 +180,13 @@ func TestPickReplyOutsideTurnCarriesItsOwnTurnID(t *testing.T) {
 	defer cancel()
 	go d.Engine.Run(ctx)
 
-	mustPush(t, d.Backlog, backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Text: "task", TurnID: "turn-last"}})
+	mustPush(t, d.Backlog, backlog.Item{Event: contracts.Event{TurnID: "turn-last", Body: contracts.InputEvent{Text: "task"}}})
 	_ = receiveTurnEvent(t, toBridge)
-	fromBridge <- contracts.Event{T: eventwire.EventReply, Text: "done", Done: true}
+	fromBridge <- contracts.Event{Body: contracts.ReplyEvent{Text: "done"}}
 	human := receiveTurnEvent(t, emitted)
 	done := receiveTurnEvent(t, emitted)
-	if human.T != eventwire.EventHuman || done.T != eventwire.EventReply || done.TurnID != "turn-last" {
-		t.Fatalf("turn 1 events = [%s %q, %s %q], want [human, reply turn-last]", human.T, human.TurnID, done.T, done.TurnID)
+	if human.Body.Type() != contracts.EventHuman || done.Body.Type() != contracts.EventReply || done.TurnID != "turn-last" {
+		t.Fatalf("turn 1 events = [%s %q, %s %q], want [human, reply turn-last]", human.Body.Type(), human.TurnID, done.Body.Type(), done.TurnID)
 	}
 
 	if err := d.Engine.Pick("2"); err != nil {
@@ -196,7 +199,7 @@ func TestPickReplyOutsideTurnCarriesItsOwnTurnID(t *testing.T) {
 	if pick.SessionIncarnation != "" || pick.Agent != "" {
 		t.Fatalf("pick input has dishonest identity: %+v", pick)
 	}
-	fromBridge <- contracts.Event{T: eventwire.EventReply, Text: "picked", Done: true, TurnID: "turn-last"}
+	fromBridge <- contracts.Event{TurnID: "turn-last", Body: contracts.ReplyEvent{Text: "picked"}}
 	reply := receiveTurnEvent(t, emitted)
 	if reply.TurnID != pick.TurnID {
 		t.Fatalf("pick reply TurnID = %q, want the driver's %q, not the forged one", reply.TurnID, pick.TurnID)
@@ -222,7 +225,7 @@ func TestPickReplyIsRecordedWithItsTurnID(t *testing.T) {
 		t.Fatal(err)
 	}
 	pick := receiveTurnEvent(t, toBridge)
-	fromBridge <- contracts.Event{T: eventwire.EventReply, Text: "picked", Done: true, TurnID: "turn-last"}
+	fromBridge <- contracts.Event{TurnID: "turn-last", Body: contracts.ReplyEvent{Text: "picked"}}
 
 	var entry transcripts.Entry
 	select {
@@ -245,11 +248,11 @@ func TestDriversWithSameNameRemainDistinguishableByIncarnation(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
 		go d.Engine.Run(ctx)
-		mustPush(t, d.Backlog, backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Text: "task", TurnID: "same-turn"}})
+		mustPush(t, d.Backlog, backlog.Item{Event: contracts.Event{TurnID: "same-turn", Body: contracts.InputEvent{Text: "task"}}})
 		_ = receiveTurnEvent(t, toBridge)
-		fromBridge <- contracts.Event{T: eventwire.EventReply, Text: "done", Done: true}
-		if human := receiveTurnEvent(t, emitted); human.T != eventwire.EventHuman {
-			t.Fatalf("first event = %q, want human", human.T)
+		fromBridge <- contracts.Event{Body: contracts.ReplyEvent{Text: "done"}}
+		if human := receiveTurnEvent(t, emitted); human.Body.Type() != contracts.EventHuman {
+			t.Fatalf("first event = %q, want human", human.Body.Type())
 		}
 		return receiveTurnEvent(t, emitted)
 	}
@@ -278,8 +281,8 @@ func TestDriverSendsAnEmptyLanguageFrameWhenTheSessionHasNoLanguage(t *testing.T
 		t.Fatal("the seeded turn must complete")
 	}
 
-	if first := receiveTurnEvent(t, frames); first.T != eventwire.EventLanguage || first.Value != "" {
-		t.Fatalf("first frame = %q %q, want the language frame with an empty value", first.T, first.Value)
+	if first := receiveTurnEvent(t, frames); first.Body.Type() != contracts.EventLanguage || languageOf(first) != "" {
+		t.Fatalf("first frame = %q %q, want the language frame with an empty value", first.Body.Type(), languageOf(first))
 	}
 }
 
@@ -300,11 +303,11 @@ func TestDriverTellsTheBridgeTheSessionLanguageBeforeEachTurn(t *testing.T) {
 		t.Fatal("the seeded turn must complete")
 	}
 
-	if first := receiveTurnEvent(t, frames); first.T != eventwire.EventLanguage || first.Value != i18n.French.String() {
-		t.Fatalf("first frame = %q %q, want the language frame fr", first.T, first.Value)
+	if first := receiveTurnEvent(t, frames); first.Body.Type() != contracts.EventLanguage || languageOf(first) != i18n.French.String() {
+		t.Fatalf("first frame = %q %q, want the language frame fr", first.Body.Type(), languageOf(first))
 	}
-	if second := receiveTurnEvent(t, frames); second.T != eventwire.EventInput || second.Text != "bonjour" {
-		t.Fatalf("second frame = %q %q, want the input", second.T, second.Text)
+	if second := receiveTurnEvent(t, frames); second.Body.Type() != contracts.EventInput || eventview.Of(second).Text != "bonjour" {
+		t.Fatalf("second frame = %q %q, want the input", second.Body.Type(), eventview.Of(second).Text)
 	}
 }
 
@@ -332,10 +335,10 @@ func TestBudgetRefusalBeforeATurnCarriesIncarnation(t *testing.T) {
 	defer cancel()
 	go d.Engine.Run(ctx)
 
-	mustPush(t, d.Backlog, backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "refused", TurnID: "turn-refused"}})
+	mustPush(t, d.Backlog, backlog.Item{Event: contracts.Event{TurnID: "turn-refused", Body: contracts.InputEvent{Who: "alice", Text: "refused"}}})
 	paused := receiveTurnEvent(t, emitted)
-	if paused.T != eventwire.EventPaused {
-		t.Fatalf("first event = %s, want paused", paused.T)
+	if paused.Body.Type() != contracts.EventPaused {
+		t.Fatalf("first event = %s, want paused", paused.Body.Type())
 	}
 	assertTurnIdentity(t, paused, "incarnation-a", "", "")
 }
@@ -350,14 +353,14 @@ func TestBudgetRefusalAfterATurnCarriesIncarnation(t *testing.T) {
 	defer cancel()
 	go d.Engine.Run(ctx)
 
-	mustPush(t, d.Backlog, backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "served", TurnID: "turn-served"}})
+	mustPush(t, d.Backlog, backlog.Item{Event: contracts.Event{TurnID: "turn-served", Body: contracts.InputEvent{Who: "alice", Text: "served"}}})
 	_ = receiveTurnEvent(t, toBridge)
-	fromBridge <- contracts.Event{T: eventwire.EventReply, Text: "done", Done: true}
+	fromBridge <- contracts.Event{Body: contracts.ReplyEvent{Text: "done"}}
 	_ = receiveTurnEvent(t, emitted)
 	_ = receiveTurnEvent(t, emitted)
 	paused := receiveTurnEvent(t, emitted)
-	if paused.T != eventwire.EventPaused {
-		t.Fatalf("third event = %s, want paused after the turn", paused.T)
+	if paused.Body.Type() != contracts.EventPaused {
+		t.Fatalf("third event = %s, want paused after the turn", paused.Body.Type())
 	}
 	assertTurnIdentity(t, paused, "incarnation-a", "turn-served", "reviewer")
 }

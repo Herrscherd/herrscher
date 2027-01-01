@@ -1,14 +1,12 @@
 package host
 
 import (
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -39,8 +37,8 @@ func orgTestStore(t *testing.T) *state.State {
 	return store
 }
 
-func orgTestInput(rest []string, args map[string]string) contracts.Input {
-	return contracts.Input{Rest: rest, Args: args}
+func orgTestInput(rest []string, args map[string]string) command.Input {
+	return command.Input{Rest: rest, Args: args}
 }
 
 func reviewJoin(t *testing.T, store *state.State, role organisation.Role) {
@@ -78,7 +76,7 @@ func orgRegistry(t *testing.T, store *state.State, leases *relay.Hub, ledger usa
 	return reg
 }
 
-func runOrg(t *testing.T, reg *cli.Registry, who, verb string, input contracts.Input) string {
+func runOrg(t *testing.T, reg *cli.Registry, who, verb string, input command.Input) string {
 	t.Helper()
 	res, err := reg.Run(principalCtx(t, who), orgLeafNamed(t, verb), input)
 	if err != nil {
@@ -181,16 +179,5 @@ func TestOrgRemoveRemovesTheMemberAndEndsHerLeases(t *testing.T) {
 	}
 	if kept := proxy.RevokeLease(shareTestConnection, "s1"); kept != 1 {
 		t.Fatalf("the administrator's own lease ended %d times, want it to survive until revoked", kept)
-	}
-}
-
-func TestStampUsageAttributesThePersonAndTheConnection(t *testing.T) {
-	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	stored := state.Session{Name: "alpha", Vendor: backendfixture.Kind, Person: "ana", Connection: shareTestConnection}
-
-	stamped := stampUsage([]usage.Record{{Session: "alpha", Model: "opal", Cost: 1}}, st, stored, noTokenHeld)
-
-	if stamped[0].Person != "ana" || stamped[0].Connection != shareTestConnection {
-		t.Fatalf("stamped = %+v, want the session's person and connection", stamped[0])
 	}
 }

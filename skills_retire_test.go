@@ -10,20 +10,21 @@ import (
 	"testing/fstest"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
 
 func TestPluginStillShippingASkillKeepsItAfterRetirement(t *testing.T) {
 	dst := t.TempDir()
-	plugin := []contracts.Plugin{{
+	plugins := []plugin.Plugin{{
 		Manifest: contracts.Manifest{Kind: "fake"},
 		Skills:   tree("demo", nil),
 	}}
-	first, _ := installPluginSkills(context.Background(), testMessages(), testLang(), plugin, noEnv, dst)
+	first, _ := installPluginSkills(context.Background(), testMessages(), testLang(), plugins, noEnv, dst)
 	if len(first.Installed) != 1 {
 		t.Fatalf("first install = %+v, want demo installed", first)
 	}
-	out, _ := installPluginSkills(context.Background(), testMessages(), testLang(), plugin, noEnv, dst)
+	out, _ := installPluginSkills(context.Background(), testMessages(), testLang(), plugins, noEnv, dst)
 	retired, err := retireSkills(dst, out)
 	if err != nil {
 		t.Fatal(err)
@@ -38,11 +39,11 @@ func TestPluginStillShippingASkillKeepsItAfterRetirement(t *testing.T) {
 
 func TestSkillOfAnUnloadedPluginIsNotRetired(t *testing.T) {
 	dst := t.TempDir()
-	installPluginSkills(context.Background(), testMessages(), testLang(), []contracts.Plugin{{
+	installPluginSkills(context.Background(), testMessages(), testLang(), []plugin.Plugin{{
 		Manifest: contracts.Manifest{Kind: "fake"},
 		Skills:   tree("demo", nil),
 	}}, noEnv, dst)
-	broken := []contracts.Plugin{{
+	broken := []plugin.Plugin{{
 		Manifest: contracts.Manifest{Kind: "fake"},
 		Skills: func(context.Context, contracts.PluginConfig) (fs.FS, error) {
 			return nil, errors.New("the tool is not installed")

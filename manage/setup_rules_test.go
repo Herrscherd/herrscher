@@ -5,11 +5,13 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
 func TestAKeyModeWithoutLabelFallsBackToTheAPIKeyText(t *testing.T) {
-	mode := contracts.SetupMode{Form: contracts.LoginKey, Fields: []contracts.SetupField{{Key: "key"}}}
+	mode := plugin.SetupMode{Form: backend.LoginKey, Fields: []plugin.SetupField{{Key: "key"}}}
 	label, _ := modeTexts(&mode)
 	if label != clitext.SetupAPIKey {
 		t.Fatalf("mode label = %q, want %q", label, clitext.SetupAPIKey)
@@ -23,16 +25,16 @@ func TestAPathSettingReachesValidateWithItsHomeExpanded(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	var received contracts.PluginConfig
-	screen := &contracts.SetupScreen{
-		Validate: func(config contracts.PluginConfig) *contracts.SetupMessage {
+	screen := &plugin.SetupScreen{
+		Validate: func(config contracts.PluginConfig) *plugin.SetupMessage {
 			received = config
 			return nil
 		},
-		Modes: []contracts.SetupMode{{Fields: []contracts.SetupField{{Key: "dir", Env: envLedgerDir, Path: true}}}},
+		Modes: []plugin.SetupMode{{Fields: []plugin.SetupField{{Key: "dir", Env: envLedgerDir, Path: true}}}},
 	}
-	plugin := fixturePlugin(catMemory, kindLedger, 0, true, nil, screen)
-	plugin.Manifest.Config = []contracts.Setting{{Key: "dir", Env: envLedgerDir}}
-	report := screenOf(clitext.NewMessages(), &plugin, fixtureEnv(map[string]string{envLedgerDir: "~/.ledger"}))
+	declared := fixturePlugin(catMemory, kindLedger, 0, true, nil, screen)
+	declared.Manifest.Config = []contracts.Setting{{Key: "dir", Env: envLedgerDir}}
+	report := screenOf(clitext.NewMessages(), &declared, fixtureEnv(map[string]string{envLedgerDir: "~/.ledger"}))
 	if report.Modes == nil {
 		t.Fatal("the screen has no modes")
 	}
@@ -42,34 +44,34 @@ func TestAPathSettingReachesValidateWithItsHomeExpanded(t *testing.T) {
 }
 
 func TestASummaryFieldCountsAsConfiguredEvenWithAMissingRequiredField(t *testing.T) {
-	screen := &contracts.SetupScreen{Modes: []contracts.SetupMode{{Fields: []contracts.SetupField{
+	screen := &plugin.SetupScreen{Modes: []plugin.SetupMode{{Fields: []plugin.SetupField{
 		{Key: "dir", Env: envLedgerDir, Summary: true, Placeholder: ledgerPlaceholder},
 		{Key: "key", Env: envCypressKey, Required: true},
 	}}}}
-	plugin := fixturePlugin(catMemory, kindLedger, 0, true, nil, screen)
-	if !fixtureScreenOf(t, &plugin, nil).Configured {
+	declared := fixturePlugin(catMemory, kindLedger, 0, true, nil, screen)
+	if !fixtureScreenOf(t, &declared, nil).Configured {
 		t.Fatal("the summary field shows a value, so the mode is configured")
 	}
 }
 
 func TestAMissingRequiredFieldWithoutSummaryIsNotConfigured(t *testing.T) {
-	screen := &contracts.SetupScreen{Modes: []contracts.SetupMode{{Fields: []contracts.SetupField{
+	screen := &plugin.SetupScreen{Modes: []plugin.SetupMode{{Fields: []plugin.SetupField{
 		{Key: "key", Env: envCypressKey, Required: true},
 	}}}}
-	plugin := fixturePlugin(catMemory, kindLedger, 0, true, nil, screen)
-	if fixtureScreenOf(t, &plugin, nil).Configured {
+	declared := fixturePlugin(catMemory, kindLedger, 0, true, nil, screen)
+	if fixtureScreenOf(t, &declared, nil).Configured {
 		t.Fatal("a required field without value must leave the mode unconfigured")
 	}
 }
 
 func TestASecretLookingEnvIsNeverExposedEvenWhenNotMarkedSecret(t *testing.T) {
-	screen := &contracts.SetupScreen{Modes: []contracts.SetupMode{{Fields: []contracts.SetupField{
+	screen := &plugin.SetupScreen{Modes: []plugin.SetupMode{{Fields: []plugin.SetupField{
 		{Key: "token", Env: "SERVICE_TOKEN"},
 		{Key: "id", Env: "SERVICE_ID"},
 	}}}}
-	plugin := fixturePlugin(catMemory, kindLedger, 0, true, nil, screen)
+	declared := fixturePlugin(catMemory, kindLedger, 0, true, nil, screen)
 	values := map[string]string{"SERVICE_TOKEN": screenSecretValue, "SERVICE_ID": "42"}
-	fields := fixtureScreenOf(t, &plugin, values).Modes[0].Fields
+	fields := fixtureScreenOf(t, &declared, values).Modes[0].Fields
 	if !fields[0].Set || fields[0].Value != "" {
 		t.Fatalf("token field = %+v, want set without value", fields[0])
 	}
@@ -78,9 +80,9 @@ func TestASecretLookingEnvIsNeverExposedEvenWhenNotMarkedSecret(t *testing.T) {
 	}
 }
 
-func fixtureScreenOf(t *testing.T, plugin *contracts.Plugin, values map[string]string) screenReport {
+func fixtureScreenOf(t *testing.T, declared *plugin.Plugin, values map[string]string) screenReport {
 	t.Helper()
-	return screenOf(clitext.NewMessages(), plugin, fixtureEnv(values))
+	return screenOf(clitext.NewMessages(), declared, fixtureEnv(values))
 }
 
 func TestAValueWithoutAnEnvironmentNameIsExposedAsItIs(t *testing.T) {

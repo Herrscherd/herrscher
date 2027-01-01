@@ -10,27 +10,30 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/memory"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/memory/recallfile"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
+	"github.com/Herrscherd/herrscher/core/memorylink"
 )
 
 func runMemoryAs(t *testing.T, st *state.State, principal authz.Principal, argv ...string) (string, error) {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := mountMemoryFamily(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, localMemory{messages: clitext.NewMessages()}); err != nil {
+	if err := mountMemoryFamily(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, memorylink.NewLocal(clitext.NewMessages())); err != nil {
 		t.Fatal(err)
 	}
 	return dispatchText(authz.WithPrincipal(context.Background(), principal), reg, append([]string{"memory"}, argv...))
 }
 
 func TestAReadMemberSessionListsItsGovernedMemoryAndItsRecalls(t *testing.T) {
-	useFakeMemory(t, &fakeMemory{nodes: map[string]contracts.Node{
-		"projects/shop/decisions/api": {Key: "projects/shop/decisions/api", Kind: contracts.KindDecision, Title: "API versioning"},
+	useFakeMemory(t, &fakeMemory{nodes: map[string]memory.Node{
+		"projects/shop/decisions/api": {Key: "projects/shop/decisions/api", Kind: memory.KindDecision, Title: "API versioning"},
 	}})
 	st := governedMemoryState(t)
 	raw := `{"counted":true,"memories":{"projects/shop/decisions/api":{"recalls":3,"last":"2026-12-21T08:00:00Z"}}}`
@@ -48,7 +51,7 @@ func TestAReadMemberSessionListsItsGovernedMemoryAndItsRecalls(t *testing.T) {
 }
 
 func TestASessionOutsideTheProjectIsRefusedTheList(t *testing.T) {
-	useFakeMemory(t, &fakeMemory{nodes: make(map[string]contracts.Node)})
+	useFakeMemory(t, &fakeMemory{nodes: make(map[string]memory.Node)})
 	st := governedMemoryState(t)
 	if err := st.AddPerson(organisation.Person{ID: "max", Identities: []string{"chat:3"}}); err != nil {
 		t.Fatal(err)
@@ -56,13 +59,13 @@ func TestASessionOutsideTheProjectIsRefusedTheList(t *testing.T) {
 	if err := st.AddSessionInSlot(state.Session{Name: "stray", Project: "shop", Repo: "api", Person: "max"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := runMemoryAs(t, st, authz.Principal{ID: "chat:3", Session: "stray"}, "list"); !errors.Is(err, errProjectRoleTooLow) {
-		t.Fatalf("list from a session outside the governed project: err = %v, want errProjectRoleTooLow", err)
+	if _, err := runMemoryAs(t, st, authz.Principal{ID: "chat:3", Session: "stray"}, "list"); !errors.Is(err, projects.ErrSessionRole) {
+		t.Fatalf("list from a session outside the governed project: err = %v, want projects.ErrSessionRole", err)
 	}
 }
 
 func TestAnUnlinkedDeviceCannotListMemory(t *testing.T) {
-	useFakeMemory(t, &fakeMemory{nodes: make(map[string]contracts.Node)})
+	useFakeMemory(t, &fakeMemory{nodes: make(map[string]memory.Node)})
 	if _, err := runMemoryAs(t, governedMemoryState(t), authz.Principal{ID: "device:x"}, "list"); !errors.Is(err, authz.ErrCallerUnlinked) {
 		t.Fatalf("an unlinked device listed memory: err = %v, want authz.ErrCallerUnlinked", err)
 	}
@@ -74,14 +77,14 @@ func TestATurnCountsTheMemoriesItRecalledAndHidesTheirKeys(t *testing.T) {
 	agent := newStandInAgent()
 	var replies []contracts.Event
 	driver := testDriver(driverNeeds{name: "s", link: agent.link(), recalls: recalls, publish: func(event contracts.Event) {
-		if event.T == eventwire.EventReply {
+		if event.Body.Type() == contracts.EventReply {
 			replies = append(replies, event)
 		}
 	}})
-	agent.answers(t, driver, inputFrame("hello"), contracts.Event{T: eventwire.EventReply, Done: true, SessionIncarnation: "inc", TurnID: "t1", Injected: []contracts.InjectedPart{
+	agent.answers(t, driver, inputFrame("hello"), contracts.Event{SessionIncarnation: "inc", TurnID: "t1", Body: contracts.ReplyEvent{Injected: []contracts.InjectedPart{
 		{Part: contracts.ContextMemory, Keys: []string{"agents/a"}, Items: new(1)},
-	}})
-	if len(replies) != 1 || len(replies[0].Injected) != 1 || replies[0].Injected[0].Keys != nil {
+	}}})
+	if len(replies) != 1 || len(eventview.Of(replies[0]).Injected) != 1 || eventview.Of(replies[0]).Injected[0].Keys != nil {
 		t.Fatalf("published replies = %+v, want one whose memory part carries no key", replies)
 	}
 	if err := recalls.Flush(t.Context()); err != nil {

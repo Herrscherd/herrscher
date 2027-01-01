@@ -8,9 +8,11 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -40,7 +42,7 @@ func TestEachHumanRoleReachesTheSettingsLeavesItsRoleCovers(t *testing.T) {
 	}
 	for _, tc := range cases {
 		ctx := contracts.WithPrincipal(context.Background(), tc.principal)
-		if _, err := h.authorize(ctx, settingsDescribe()); err != nil {
+		if _, err := h.door.authorize(ctx, settingsDescribe()); err != nil {
 			t.Fatalf("%s was refused settings describe through the hub: %v", tc.principal, err)
 		}
 		wantSettingsDecision(ctx, t, h, settingsGet(), tc.reads)
@@ -63,7 +65,7 @@ func TestTheSettingsLeavesRunWhereTheyAreCalledAndOnlySetWrites(t *testing.T) {
 	reg := productionRegistry(t)
 	for _, args := range [][]string{settingsDescribe(), settingsGet(), settingsSet()} {
 		routing := mountedRoute(t, reg, args[:2])
-		if routing.writes != (args[1] == "set") || routing.daemon != contracts.DaemonNone || routing.stateLocked {
+		if routing.writes != (args[1] == "set") || routing.daemon != command.DaemonNone || routing.stateLocked {
 			t.Fatalf("%v routed as %+v, want an unlocked run where it is called, writing only for set", args[:2], routing)
 		}
 	}
@@ -78,7 +80,7 @@ func TestNoSessionNorStewardReadsOrSetsAPluginSettingEvenByApproval(t *testing.T
 		holder authz.Holder
 	}{{"revue", authz.Agent()}, {"lead", authz.Steward()}} {
 		ctx := authz.WithPrincipal(context.Background(), authz.SessionPrincipal(session.name))
-		if _, err := h.authorize(ctx, settingsDescribe()); err != nil {
+		if _, err := h.door.authorize(ctx, settingsDescribe()); err != nil {
 			t.Fatalf("session %q was refused settings describe through the hub: %v", session.name, err)
 		}
 		for _, args := range [][]string{settingsGet(), settingsSet()} {
@@ -97,13 +99,13 @@ func TestNoSessionNorStewardReadsOrSetsAPluginSettingEvenByApproval(t *testing.T
 func TestASessionSettingAPluginSettingThroughTheHubWritesNothing(t *testing.T) {
 	envFile := useEnvState(t)
 	reg := cli.NewRegistry(clitext.NewMessages())
-	mountSettingsAt(t, reg, envFile, &noticeSlot{}, contracts.Plugin{Manifest: contracts.Manifest{
+	mountSettingsAt(t, reg, envFile, offlineLine{}, plugin.Plugin{Manifest: contracts.Manifest{
 		Kind:   "fixture",
 		Config: []contracts.Setting{{Key: "port", Env: "HERRSCHER_FIXTURE_PORT", Kind: contracts.SettingNumber}},
 	}})
 	h := authzHubOver(t, authzState(t, []state.Session{{Name: "revue"}}, nil), reg)
 	_, err := h.Dispatch(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), settingsSet())
-	refusal, typed := errors.AsType[*accessDeniedError](err)
+	refusal, typed := errors.AsType[*admission.DeniedError](err)
 	if !typed || refusal.Refusal.Kind != authz.RefusalNeverForSession {
 		t.Fatalf("a session setting a plugin setting through the hub: err = %v, want a never-for-session refusal", err)
 	}

@@ -9,8 +9,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/reviewview"
@@ -48,7 +48,7 @@ func registry(t *testing.T, st recorded) *cli.Registry {
 		t.Fatal(err)
 	}
 	var failures []error
-	family := contracts.Family(cli.TreeName("session", &failures), contracts.RoleOperator, declared...).Stewards(contracts.SessionAll)
+	family := command.Family(cli.TreeName("session", &failures), contracts.RoleOperator, declared...).Stewards(command.SessionAll)
 	if len(failures) > 0 {
 		t.Fatal(errors.Join(failures...))
 	}

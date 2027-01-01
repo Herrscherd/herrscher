@@ -11,7 +11,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/parkedturns"
 	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 	"github.com/Herrscherd/herrscher/core/internal/session/turnqueue"
@@ -66,7 +65,7 @@ func New(needs Needs) *Backlog {
 }
 
 func (b *Backlog) announceChange(change contracts.QueueOp, messageID string) {
-	b.needs.Announce(contracts.Event{T: eventwire.EventQueue, Value: messageID, Queue: &contracts.QueueChange{Op: change}})
+	b.needs.Announce(contracts.Event{Body: contracts.QueueEvent{MessageID: messageID, Op: change}})
 }
 
 // Send adds an item, and announces a message it could not take in time.

@@ -20,7 +20,7 @@ func sampleCommand() Command {
 		Route:   "tailnet",
 		Verb:    "device",
 		Subverb: "list",
-		Outcome: CommandAccepted,
+		Outcome: "accepted",
 		Started: started,
 		Ended:   started.Add(40 * time.Millisecond),
 	}
@@ -77,15 +77,15 @@ func TestExportCommandOmitsEmptyOptionalAttributes(t *testing.T) {
 }
 
 func TestExportCommandMarksOnlyAnErroredCommandAsFailed(t *testing.T) {
-	for outcome, failed := range map[CommandOutcome]bool{
-		CommandAccepted:      false,
-		CommandRefusedByRole: false,
-		CommandRefusedHuman:  false,
-		CommandErrored:       true,
+	for outcome, failed := range map[string]bool{
+		"accepted":      false,
+		"refused_role":  false,
+		"refused_human": false,
+		"error":         true,
 	} {
 		exporter, memory := recordingExporter(t)
 		command := sampleCommand()
-		command.Outcome = outcome
+		command.Outcome, command.Failed = outcome, failed
 		exporter.ExportCommand(context.Background(), command)
 		status := memory.GetSpans()[0].Status
 		if (status.Code == codes.Error) != failed {

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -77,7 +78,7 @@ type skillMeasure struct {
 	open       int
 }
 
-func (c commands) usage(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) usage(ctx context.Context, input command.Input) (contracts.Result, error) {
 	days, err := c.usageDays(input)
 	if err != nil {
 		return contracts.Result{}, err
@@ -100,7 +101,7 @@ func (c commands) usage(ctx context.Context, input contracts.Input) (contracts.R
 	}), nil
 }
 
-func (c commands) usageDays(input contracts.Input) (int, error) {
+func (c commands) usageDays(input command.Input) (int, error) {
 	raw := input.Get(paramDays)
 	if raw == "" {
 		return defaultUsageDays, nil

@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/declaration"
@@ -73,16 +74,16 @@ func (e *Environment) providerRoute(provider string) (keyproxy.Route, bool) {
 	return e.needs.Keys.Provider(provider)
 }
 
-func (e *Environment) prepareProfile(ctx context.Context, preparer contracts.GatewayPreparer, gateway contracts.GatewayEnv, profileDir string, grant keyproxy.Grant) (map[string]string, error) {
+func (e *Environment) prepareProfile(ctx context.Context, preparer backend.GatewayPreparer, gateway backend.GatewayEnv, profileDir string, grant keyproxy.Grant) (map[string]string, error) {
 	if err := e.makeProxyHome(profileDir); err != nil {
 		return nil, err
 	}
 	sessionDir := filepath.Join(profileDir, proxyHomeDir)
-	preparation, err := preparer.PrepareGateway(ctx, contracts.GatewayRoute{BaseURL: grant.BaseURL + gateway.BaseURLSuffix, Token: grant.Token, SessionDir: sessionDir})
+	preparation, err := preparer.PrepareGateway(ctx, backend.GatewayRoute{BaseURL: grant.BaseURL + gateway.BaseURLSuffix, Token: grant.Token, SessionDir: sessionDir})
 	if err != nil {
 		return nil, e.failure(err, clitext.AccountGatewayPrepare)
 	}
-	env, err := contracts.ApplyGatewayPreparation(sessionDir, preparation, nil)
+	env, err := backend.ApplyGatewayPreparation(sessionDir, preparation, nil)
 	if err != nil {
 		return nil, e.failure(err, clitext.AccountGatewayApply)
 	}
@@ -103,7 +104,7 @@ func (e *Environment) makeProxyHome(profileDir string) error {
 		return e.failure(err, clitext.AccountProxyHomeCreate)
 	}
 	if !info.IsDir() {
-		return e.failure(contracts.ErrGatewayPreparationPath, clitext.AccountProxyHomeCreate)
+		return e.failure(backend.ErrGatewayPreparationPath, clitext.AccountProxyHomeCreate)
 	}
 	return nil
 }

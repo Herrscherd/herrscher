@@ -7,12 +7,13 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
 func registryRefusing(prefix string) {
-	contracts.Default = contracts.Registry{}
-	contracts.Default.Register(contracts.Plugin{Manifest: contracts.Manifest{
+	plugin.Default = plugin.Registry{}
+	plugin.Default.Register(plugin.Plugin{Manifest: contracts.Manifest{
 		Kind:        "fake-refused",
 		Category:    contracts.CategoryMemory,
 		EnvPrefixes: []string{prefix},
@@ -20,9 +21,9 @@ func registryRefusing(prefix string) {
 }
 
 func TestAPluginRefusedAtRegistrationStopsTheHost(t *testing.T) {
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
-	contracts.Default = contracts.Registry{}
+	saved := plugin.Default
+	t.Cleanup(func() { plugin.Default = saved })
+	plugin.Default = plugin.Registry{}
 	var stderr bytes.Buffer
 	if refuseRefusedPlugins(testMessages(), i18n.English, &stderr) {
 		t.Fatal("a registry with no refusal must not stop the host")
@@ -37,12 +38,12 @@ func TestAPluginRefusedAtRegistrationStopsTheHost(t *testing.T) {
 }
 
 func TestAPluginWhoseSetupIsInvalidStopsTheHost(t *testing.T) {
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
-	contracts.Default = contracts.Registry{}
-	contracts.Default.Register(contracts.Plugin{
+	saved := plugin.Default
+	t.Cleanup(func() { plugin.Default = saved })
+	plugin.Default = plugin.Registry{}
+	plugin.Default.Register(plugin.Plugin{
 		Manifest: contracts.Manifest{Kind: "fake-setup", Category: contracts.CategoryMemory},
-		Setup:    &contracts.SetupDeclaration{Module: "example.com/fake"},
+		Setup:    &plugin.SetupDeclaration{Module: "example.com/fake"},
 	})
 	var stderr bytes.Buffer
 	if !refuseBrokenPlugins(testMessages(), i18n.English, &stderr) || !strings.Contains(stderr.String(), "fake-setup") {
@@ -51,15 +52,15 @@ func TestAPluginWhoseSetupIsInvalidStopsTheHost(t *testing.T) {
 }
 
 func TestARefusalCarriesItsCodeAndTypedParams(t *testing.T) {
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
+	saved := plugin.Default
+	t.Cleanup(func() { plugin.Default = saved })
 	registryRefusing("HOME")
-	refusals := contracts.Default.Refusals()
+	refusals := plugin.Default.Refusals()
 	if len(refusals) != 1 {
 		t.Fatalf("Refusals() = %+v, want one refusal", refusals)
 	}
 	refusal := refusals[0]
-	if refusal.Kind != "fake-refused" || refusal.Prefix != "HOME" || refusal.Rule != contracts.EnvPrefixShape {
+	if refusal.Kind != "fake-refused" || refusal.Prefix != "HOME" || refusal.Rule != plugin.EnvPrefixShape {
 		t.Fatalf("refusal = %+v, want kind fake-refused, prefix HOME, rule shape", refusal)
 	}
 	if got := envPrefixReasonKey(refusal.Rule); got != clitext.PluginEnvPrefixShape {
@@ -78,7 +79,7 @@ func TestARefusalCarriesItsCodeAndTypedParams(t *testing.T) {
 }
 
 func TestEveryEnvPrefixRuleHasItsOwnReasonKey(t *testing.T) {
-	rules := []contracts.EnvPrefixRule{contracts.EnvPrefixEmpty, contracts.EnvPrefixTooShort, contracts.EnvPrefixShape, contracts.EnvPrefixReserved}
+	rules := []plugin.EnvPrefixRule{plugin.EnvPrefixEmpty, plugin.EnvPrefixTooShort, plugin.EnvPrefixShape, plugin.EnvPrefixReserved}
 	seen := make(map[clitext.Key]bool)
 	for _, rule := range rules {
 		key := envPrefixReasonKey(rule)
@@ -90,8 +91,8 @@ func TestEveryEnvPrefixRuleHasItsOwnReasonKey(t *testing.T) {
 }
 
 func TestARefusedPluginIsRenderedInFrench(t *testing.T) {
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
+	saved := plugin.Default
+	t.Cleanup(func() { plugin.Default = saved })
 	registryRefusing("HOME")
 	var stderr bytes.Buffer
 	if !refuseRefusedPlugins(testMessages(), i18n.French, &stderr) {

@@ -4,28 +4,26 @@ import (
 	"context"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/internal/session/live"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
-	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
+	"github.com/Herrscherd/herrscher/core/internal/session/live"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 )
 
 func TestProjectChangesEmitsTheEventOnTheSocketAndTellsTheGateways(t *testing.T) {
-	notices := &sessionNotices{}
 	var events []contracts.Event
-	notices.bind(func(_ string, event contracts.Event) { events = append(events, event) })
+	notices := noticesHeardBy(func(_ string, event contracts.Event) { events = append(events, event) })
 	var told []contracts.Notice
 	changes := projectChanges{notices: notices, tell: func(_ string, notice contracts.Notice) { told = append(told, notice) }}
 	notice := contracts.Notice{Code: contracts.CodeSessionProjectSet, Args: []contracts.Arg{contracts.Text("Name", "demo"), contracts.Text("Project", "lib")}}
 
 	changes.ProjectChanged("demo", "lib", notice)
 
-	if len(events) != 1 || events[0].T != eventwire.EventProject || events[0].Project != "lib" {
+	if len(events) != 1 || events[0].Body.Type() != contracts.EventProject || eventview.Of(events[0]).Project != "lib" {
 		t.Fatalf("socket events = %+v, want one project event for lib", events)
 	}
-	if events[0].Notice == nil || events[0].Notice.Code != contracts.CodeSessionProjectSet {
-		t.Fatalf("project event notice = %+v, want CodeSessionProjectSet", events[0].Notice)
+	if eventview.Of(events[0]).Notice == nil || eventview.Of(events[0]).Notice.Code != contracts.CodeSessionProjectSet {
+		t.Fatalf("project event notice = %+v, want CodeSessionProjectSet", eventview.Of(events[0]).Notice)
 	}
 	if len(told) != 1 || told[0].Code != contracts.CodeSessionProjectSet {
 		t.Fatalf("gateway notices = %+v, want one CodeSessionProjectSet", told)
@@ -34,7 +32,7 @@ func TestProjectChangesEmitsTheEventOnTheSocketAndTellsTheGateways(t *testing.T)
 
 func TestProjectChangesWithoutASocketStillTellsTheGateways(t *testing.T) {
 	var told int
-	changes := projectChanges{notices: &sessionNotices{}, tell: func(string, contracts.Notice) { told++ }}
+	changes := projectChanges{notices: unheardNotices(), tell: func(string, contracts.Notice) { told++ }}
 	changes.ProjectChanged("demo", "lib", contracts.Notice{Code: contracts.CodeSessionProjectSet})
 	if told != 1 {
 		t.Fatalf("gateways told %d times, want once", told)
@@ -45,7 +43,7 @@ func TestProjectChangesRelaysTheProjectEventToTheSessionGateways(t *testing.T) {
 	var relayed []contracts.Event
 	var relayedTo []string
 	changes := projectChanges{
-		notices: &sessionNotices{},
+		notices: unheardNotices(),
 		relay: func(session string, event contracts.Event) {
 			relayedTo = append(relayedTo, session)
 			relayed = append(relayed, event)
@@ -58,11 +56,11 @@ func TestProjectChangesRelaysTheProjectEventToTheSessionGateways(t *testing.T) {
 	if len(relayed) != 1 || relayedTo[0] != "demo" {
 		t.Fatalf("relayed %v to %v, want one event to demo", relayed, relayedTo)
 	}
-	if relayed[0].T != eventwire.EventProject || relayed[0].Project != "lib" {
+	if relayed[0].Body.Type() != contracts.EventProject || eventview.Of(relayed[0]).Project != "lib" {
 		t.Fatalf("relayed event = %+v, want a project event for lib", relayed[0])
 	}
-	if relayed[0].Notice != nil {
-		t.Fatalf("relayed notice = %+v, want none: no gateway reads it", relayed[0].Notice)
+	if eventview.Of(relayed[0]).Notice != nil {
+		t.Fatalf("relayed notice = %+v, want none: no gateway reads it", eventview.Of(relayed[0]).Notice)
 	}
 }
 
@@ -88,12 +86,12 @@ func TestProjectEventReachesEveryGatewayStampedWithTheSessionIncarnation(t *test
 	d := testDriver(driverNeeds{
 		name:        "demo",
 		incarnation: "inc-7",
-		following:   followedBy(contracts.GatewaySet{Gateway: first, Reader: first}, contracts.GatewaySet{Gateway: second, Reader: second}),
+		following:   followedBy(plugin.GatewaySet{Gateway: first, Reader: first}, plugin.GatewaySet{Gateway: second, Reader: second}),
 	})
 	table := tableOf(d)
 	notice := contracts.Notice{Code: contracts.CodeSessionProjectSet}
 
-	table.Relay(t.Context(), "demo", contracts.Event{T: eventwire.EventProject, Project: "lib", Notice: &notice})
+	table.Relay(t.Context(), "demo", contracts.Event{Body: contracts.ProjectEvent{Project: "lib", Notice: &notice}})
 	drainRelays(d)
 
 	for name, gateway := range map[string]*projectRoutedGateway{"first": first, "second": second} {
@@ -101,27 +99,27 @@ func TestProjectEventReachesEveryGatewayStampedWithTheSessionIncarnation(t *test
 			t.Fatalf("%s gateway received %d events, want one project event", name, len(gateway.events))
 		}
 		got := gateway.events[0]
-		if got.T != eventwire.EventProject || got.Project != "lib" {
+		if got.Body.Type() != contracts.EventProject || eventview.Of(got).Project != "lib" {
 			t.Fatalf("%s gateway received %+v, want a project event for lib", name, got)
 		}
 		if got.SessionIncarnation != "inc-7" {
 			t.Fatalf("%s gateway received incarnation %q, want the driver's inc-7", name, got.SessionIncarnation)
 		}
-		if got.Notice == nil || got.Notice.Code != contracts.CodeSessionProjectSet {
-			t.Fatalf("%s gateway received notice %+v, want CodeSessionProjectSet", name, got.Notice)
+		if eventview.Of(got).Notice == nil || eventview.Of(got).Notice.Code != contracts.CodeSessionProjectSet {
+			t.Fatalf("%s gateway received notice %+v, want CodeSessionProjectSet", name, eventview.Of(got).Notice)
 		}
 	}
 }
 
 func TestProjectEventStillReachesTheGatewaysWhenTheTurnSaidElsewhere(t *testing.T) {
 	gateway := &projectRoutedGateway{}
-	d := testDriver(driverNeeds{name: "demo", following: followedBy(contracts.GatewaySet{Gateway: gateway, Reader: gateway})})
+	d := testDriver(driverNeeds{name: "demo", following: followedBy(plugin.GatewaySet{Gateway: gateway, Reader: gateway})})
 	d.Voice.Answer(contracts.Conversation{Gateway: "elsewhere"})
 
-	d.Delivery.Relay(t.Context(), contracts.Event{T: eventwire.EventProject, Project: "lib"})
+	d.Delivery.Relay(t.Context(), contracts.Event{Body: contracts.ProjectEvent{Project: "lib"}})
 	drainRelays(d)
 
-	if len(gateway.events) != 1 || gateway.events[0].T != eventwire.EventProject {
+	if len(gateway.events) != 1 || gateway.events[0].Body.Type() != contracts.EventProject {
 		t.Fatalf("gateway events = %+v, want the project event even while the turn said elsewhere", gateway.events)
 	}
 }
@@ -129,13 +127,12 @@ func TestProjectEventStillReachesTheGatewaysWhenTheTurnSaidElsewhere(t *testing.
 func TestProjectChangeOfASessionWithoutALiveDriverReachesNoGateway(t *testing.T) {
 	table := &sessionTable{}
 	var socket []contracts.Event
-	notices := &sessionNotices{}
-	notices.bind(func(_ string, event contracts.Event) { socket = append(socket, event) })
+	notices := noticesHeardBy(func(_ string, event contracts.Event) { socket = append(socket, event) })
 	changes := projectChanges{notices: notices, tell: func(session string, notice contracts.Notice) { table.Tell(t.Context(), session, notice) }, relay: func(session string, event contracts.Event) { table.Relay(t.Context(), session, event) }}
 
 	changes.ProjectChanged("ghost", "lib", contracts.Notice{Code: contracts.CodeSessionProjectSet})
 
-	if len(socket) != 1 || socket[0].Project != "lib" {
+	if len(socket) != 1 || eventview.Of(socket[0]).Project != "lib" {
 		t.Fatalf("socket events = %+v, want the project event even without a driver", socket)
 	}
 }

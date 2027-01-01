@@ -8,20 +8,15 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
-	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
 func TestWriteThenScanRoundTrip(t *testing.T) {
 	want := []contracts.Event{
-		{
-			T: eventwire.EventHuman, Who: "alice", Text: "refactor the env loader",
-			SessionIncarnation: "incarnation-a", TurnID: "turn-a", Agent: "reviewer",
-		},
-		{T: eventwire.EventStatus, Text: "reading envfile.go"},
-		{T: eventwire.EventChunk, Text: "proposing 3 changes"},
-		{T: eventwire.EventReply, Text: "done", Done: true},
-		{T: eventwire.EventPick, Value: "2"},
+		{SessionIncarnation: "incarnation-a", TurnID: "turn-a", Agent: "reviewer", Body: contracts.HumanEvent{Who: "alice", Text: "refactor the env loader"}},
+		{Body: contracts.StatusTextEvent{Text: "reading envfile.go"}},
+		{Body: contracts.ChunkEvent{Text: "proposing 3 changes"}},
+		{Body: contracts.ReplyEvent{Text: "done"}},
+		{Body: contracts.PickEvent{Choice: "2"}},
 	}
 	var buf bytes.Buffer
 	for _, e := range want {
@@ -45,7 +40,7 @@ func TestWriteThenScanRoundTrip(t *testing.T) {
 
 func TestWriteEventOneLinePerEvent(t *testing.T) {
 	var buf bytes.Buffer
-	if err := WriteEvent(&buf, contracts.Event{T: eventwire.EventChunk, Text: "a\nb"}); err != nil {
+	if err := WriteEvent(&buf, contracts.Event{Body: contracts.ChunkEvent{Text: "a\nb"}}); err != nil {
 		t.Fatal(err)
 	}
 	if n := strings.Count(buf.String(), "\n"); n != 1 {

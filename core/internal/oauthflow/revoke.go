@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 )
 
 var (
@@ -30,7 +30,7 @@ const (
 	RevocationNotConfirmed
 )
 
-func revoke(ctx context.Context, client *http.Client, endpoint contracts.OAuthEndpoint, tokens Tokens, limit time.Duration) error {
+func revoke(ctx context.Context, client *http.Client, endpoint connector.OAuthEndpoint, tokens Tokens, limit time.Duration) error {
 	if !revocableURL(endpoint.RevocationURL) {
 		return ErrRevocationURL
 	}

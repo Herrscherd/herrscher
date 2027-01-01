@@ -11,6 +11,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/internal/operatorpost"
 )
 
@@ -41,7 +42,7 @@ func silentLedger(t *testing.T) *operatorpost.Ledger {
 func TestAStalledGatewayDoesNotHoldTheSignInTellOfAnAbandonableWait(t *testing.T) {
 	gateway := &stalledNoticeSink{release: make(chan struct{})}
 	t.Cleanup(func() { close(gateway.release) })
-	driver := testDriver(driverNeeds{name: "alpha", following: followedBy(contracts.GatewaySet{Gateway: gateway})})
+	driver := testDriver(driverNeeds{name: "alpha", following: followedBy(plugin.GatewaySet{Gateway: gateway})})
 	table := tableOf(driver)
 	notice := contracts.Notice{Code: contracts.CodeMCPSignInRequired}
 	returned := make(chan func(context.Context), 1)
@@ -61,7 +62,7 @@ func TestAStalledGatewayDoesNotHoldTheSignInTellOfAnAbandonableWait(t *testing.T
 func TestAStalledOperatorDoesNotHoldTheSignInPost(t *testing.T) {
 	gateway := &stalledOperatorGateway{release: make(chan struct{})}
 	t.Cleanup(func() { close(gateway.release) })
-	driver := testDriver(driverNeeds{name: "alpha", following: followedBy(contracts.GatewaySet{Gateway: gateway})})
+	driver := testDriver(driverNeeds{name: "alpha", following: followedBy(plugin.GatewaySet{Gateway: gateway})})
 	table := tableOf(driver)
 	notice := contracts.Notice{Code: contracts.CodeMCPSignInRequired}
 	returned := make(chan func(context.Context) bool, 1)
@@ -81,7 +82,7 @@ func TestAStalledOperatorDoesNotHoldTheSignInPost(t *testing.T) {
 func TestAStalledOperatorReturnsTheSignInWithdrawWithinItsContext(t *testing.T) {
 	gateway := &stalledOperatorGateway{release: make(chan struct{})}
 	t.Cleanup(func() { close(gateway.release) })
-	driver := testDriver(driverNeeds{name: "alpha", following: followedBy(contracts.GatewaySet{Gateway: gateway})})
+	driver := testDriver(driverNeeds{name: "alpha", following: followedBy(plugin.GatewaySet{Gateway: gateway})})
 	table := tableOf(driver)
 	notice := contracts.Notice{Code: contracts.CodeMCPSignInRequired}
 	withdraw := operatorSignInNotice{table: table, ledger: silentLedger(t)}.post(context.Background(), "alpha", notice, turnInterrupted("wait-1"))
@@ -103,7 +104,7 @@ func TestAStalledOperatorReturnsTheSignInWithdrawWithinItsContext(t *testing.T) 
 func TestAStalledGatewayReturnsTheSignInForgetWithinItsContext(t *testing.T) {
 	gateway := &stalledNoticeSink{release: make(chan struct{})}
 	t.Cleanup(func() { close(gateway.release) })
-	driver := testDriver(driverNeeds{name: "alpha", following: followedBy(contracts.GatewaySet{Gateway: gateway})})
+	driver := testDriver(driverNeeds{name: "alpha", following: followedBy(plugin.GatewaySet{Gateway: gateway})})
 	table := tableOf(driver)
 	notice := contracts.Notice{Code: contracts.CodeMCPSignInRequired}
 	forget := operatorSignInNotice{table: table, ledger: silentLedger(t)}.tell(context.Background(), "alpha", notice, turnInterrupted("wait-1"))
@@ -121,4 +122,18 @@ func TestAStalledGatewayReturnsTheSignInForgetWithinItsContext(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatal("the sign-in forget ignored its context and waited for the stalled gateway")
 	}
+}
+
+type stalledNoticeSink struct {
+	fakeGateway
+
+	release chan struct{}
+}
+
+func (s *stalledNoticeSink) Notify(ctx context.Context, _ contracts.Conversation, _ i18n.Language, _ contracts.Notice) (contracts.MessageID, error) {
+	select {
+	case <-s.release:
+	case <-ctx.Done():
+	}
+	return "", nil
 }

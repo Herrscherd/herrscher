@@ -230,6 +230,7 @@ func newCoordinator(cr workerCreator, agents fakeAgents, worktrees *fakeWorktree
 		Worktrees: worktrees,
 		Postures:  &fakePostures{},
 		Inbox:     &fakeInbox{seed: seed},
+		Cohorts:   NewCohorts(),
 	})
 }
 

@@ -8,9 +8,8 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/clitext"
-
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/health"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -39,7 +38,7 @@ func newHealthServer(addr string, monitor *health.Health) *http.Server {
 	return &http.Server{Addr: addr, Handler: mux, ReadHeaderTimeout: healthReadHeaderTimeout}
 }
 
-func pingLoop(ctx context.Context, prober contracts.Prober, monitor *health.Health) {
+func pingLoop(ctx context.Context, prober gateway.Prober, monitor *health.Health) {
 	ticker := time.NewTicker(pingInterval)
 	defer ticker.Stop()
 	for {
@@ -66,7 +65,7 @@ func statusContent(instanceID string, snap health.Snapshot) string {
 		prefix, dot, word, uptime, snap.PingMS, snap.Sessions, metrics.TurnsCompleted, metrics.TurnsAbandoned, metrics.BridgeRestarts)
 }
 
-func statusLoop(ctx context.Context, channels contracts.ChannelReader, channelID string, hostState *state.State, monitor *health.Health, instanceID string) {
+func statusLoop(ctx context.Context, channels gateway.ChannelReader, channelID string, hostState *state.State, monitor *health.Health, instanceID string) {
 	ticker := time.NewTicker(statusInterval)
 	defer ticker.Stop()
 	render := func() {

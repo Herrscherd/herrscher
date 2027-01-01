@@ -6,7 +6,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 	"github.com/Herrscherd/herrscher/core/internal/session/record"
@@ -14,12 +13,12 @@ import (
 )
 
 func (e *Engine) admit(ctx context.Context, item backlog.Item) (*course, bool) {
-	if item.Event.T != eventwire.EventInput {
+	if item.Event.Body.Type() != contracts.EventInput {
 		return e.follow(item.Event), true
 	}
 	e.needs.Voice.Answer(item.Origin)
 	if !e.needs.KeepsAccess() {
-		e.needs.Voice.Show(ctx, contracts.Event{T: eventwire.EventStatus, Text: e.needs.Tongue.Text(clitext.TurnMemberLeft, clitext.Params{clitext.ParamName: e.needs.Session})})
+		e.needs.Voice.Show(ctx, contracts.Event{Body: contracts.StatusTextEvent{Text: e.needs.Tongue.Text(clitext.TurnMemberLeft, clitext.Params{clitext.ParamName: e.needs.Session})}})
 		e.needs.Backlog.Abandon(ctx, item)
 		return nil, false
 	}
@@ -43,7 +42,7 @@ func (e *Engine) follow(event contracts.Event) *course {
 	e.needs.Voice.Unanswered()
 	event.SessionIncarnation = ""
 	event.TurnID = ""
-	if event.T == eventwire.EventPick {
+	if event.Body.Type() == contracts.EventPick {
 		event.TurnID = e.needs.Identify()
 	}
 	event.Agent = ""
@@ -59,13 +58,14 @@ func (e *Engine) open(ctx context.Context, item backlog.Item, allowance Allowanc
 	e.needs.Signature.Open(event.TurnID)
 	event = e.needs.Signature.Sign(event)
 	e.slot.open(e.needs.Now().UTC())
-	recorded := e.needs.Book.Open(ctx, record.Prompt{TurnID: event.TurnID, Origin: event.Origin, Exchange: item.Exchange, Text: event.Text})
-	e.echo(ctx, event, item.Exchange.FromSession())
-	return &course{Engine: e, event: event, recorded: recorded, ceiling: allowance.ceiling()}
+	recorded := e.needs.Book.Open(ctx, record.Prompt{TurnID: event.TurnID, Origin: inputOf(event).Origin, Exchange: item.Exchange, Text: inputOf(event).Text})
+	e.echo(ctx, event, item.MessageID, item.Exchange.FromSession())
+	return &course{Engine: e, event: event, messageID: item.MessageID, recorded: recorded, ceiling: allowance.ceiling()}
 }
 
-func (e *Engine) echo(ctx context.Context, event contracts.Event, fromSession bool) {
-	human := contracts.Event{T: eventwire.EventHuman, Who: event.Who, Origin: event.Origin, Text: event.Text, Delegated: event.Delegated, AuthorID: event.AuthorID, From: event.From}
+func (e *Engine) echo(ctx context.Context, event contracts.Event, messageID string, fromSession bool) {
+	input := inputOf(event)
+	human := contracts.Event{Body: contracts.HumanEvent{Who: input.Who, Origin: input.Origin, Text: input.Text, Delegated: input.Delegated, AuthorID: input.AuthorID, From: input.From, MessageID: messageID}}
 	if fromSession {
 		e.needs.Voice.Publish(human)
 		return
@@ -74,5 +74,12 @@ func (e *Engine) echo(ctx context.Context, event contracts.Event, fromSession bo
 }
 
 func (e *Engine) tellPaused(ctx context.Context, reason pause.Reason) {
-	e.needs.Voice.Say(ctx, contracts.Event{T: eventwire.EventPaused, Text: reason.String()})
+	e.needs.Voice.Say(ctx, contracts.Event{Body: contracts.PausedEvent{Reason: reason.String()}})
+}
+
+func inputOf(event contracts.Event) contracts.InputEvent {
+	if input, isInput := event.Body.(contracts.InputEvent); isInput {
+		return input
+	}
+	return contracts.InputEvent{}
 }

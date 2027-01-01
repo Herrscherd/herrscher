@@ -8,11 +8,11 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 )
 
-type notifier = func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) ([]contracts.OperatorNotice, error)
+type notifier = func(context.Context, connector.Config, connector.Secrets) ([]connector.OperatorNotice, error)
 
 func notifyService(t *testing.T, run notifier, instances ...Instance) Service {
 	t.Helper()
@@ -29,7 +29,7 @@ func notifyService(t *testing.T, run notifier, instances ...Instance) Service {
 
 type notifyLoop struct {
 	service Service
-	deliver func(instance string, notice contracts.OperatorNotice) bool
+	deliver func(instance string, notice connector.OperatorNotice) bool
 	warn    func(instance string, err error)
 }
 
@@ -57,12 +57,12 @@ func offer[T any](values chan<- T, value T) {
 }
 
 func TestNotifiesAreDeliveredWithTheirInstance(t *testing.T) {
-	notice := contracts.OperatorNotice{ID: "dentist-1", Key: "fake.notice.due", Params: map[string]any{"Title": "dentist"}}
-	service := notifyService(t, func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) ([]contracts.OperatorNotice, error) {
-		return []contracts.OperatorNotice{notice}, nil
+	notice := connector.OperatorNotice{ID: "dentist-1", Key: "fake.notice.due", Params: map[string]any{"Title": "dentist"}}
+	service := notifyService(t, func(context.Context, connector.Config, connector.Secrets) ([]connector.OperatorNotice, error) {
+		return []connector.OperatorNotice{notice}, nil
 	}, Instance{Name: "gdrive", Kind: connectorstest.KindKeyed})
 	delivered := make(chan string, 8)
-	notifyLoop{service: service, deliver: func(instance string, got contracts.OperatorNotice) bool {
+	notifyLoop{service: service, deliver: func(instance string, got connector.OperatorNotice) bool {
 		if got.Key != notice.Key {
 			t.Errorf("key = %q, want %q", got.Key, notice.Key)
 		}
@@ -76,13 +76,13 @@ func TestNotifiesAreDeliveredWithTheirInstance(t *testing.T) {
 
 func TestNotifyFailureIsWarnedAndTheRoundGoesOn(t *testing.T) {
 	failure := errors.New("the agenda is unreachable")
-	service := notifyService(t, func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) ([]contracts.OperatorNotice, error) {
+	service := notifyService(t, func(context.Context, connector.Config, connector.Secrets) ([]connector.OperatorNotice, error) {
 		return nil, failure
 	}, Instance{Name: "gdrive", Kind: connectorstest.KindKeyed})
 	warned := make(chan error, 8)
 	notifyLoop{
 		service: service,
-		deliver: func(string, contracts.OperatorNotice) bool { return true },
+		deliver: func(string, connector.OperatorNotice) bool { return true },
 		warn:    func(_ string, err error) { offer(warned, err) },
 	}.start(t)
 	if got := receive(t, warned); !errors.Is(got, failure) {
@@ -96,7 +96,7 @@ func TestNoNotifyLoopWhenTheConnectorNotifiesNothing(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		service.RunNotifies(t.Context(), func(string, contracts.OperatorNotice) bool {
+		service.RunNotifies(t.Context(), func(string, connector.OperatorNotice) bool {
 			t.Error("a notice was delivered by a connector without Notify")
 			return true
 		}, nil)
@@ -105,19 +105,19 @@ func TestNoNotifyLoopWhenTheConnectorNotifiesNothing(t *testing.T) {
 }
 
 func TestAnUndeliveredNoticeIsDeliveredOnceAfterARestart(t *testing.T) {
-	notice := contracts.OperatorNotice{ID: "reminder-1", Key: "fake.notice.due", Params: map[string]any{"Title": "dentist"}}
+	notice := connector.OperatorNotice{ID: "reminder-1", Key: "fake.notice.due", Params: map[string]any{"Title": "dentist"}}
 	fake := connectorstest.New(t, testFamily)
 	var acked atomic.Bool
 	rounds := make(chan struct{}, 64)
-	fake.SetNotify(syncPeriod, func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) ([]contracts.OperatorNotice, error) {
+	fake.SetNotify(syncPeriod, func(context.Context, connector.Config, connector.Secrets) ([]connector.OperatorNotice, error) {
 		offer(rounds, struct{}{})
 		if acked.Load() {
 			return nil, nil
 		}
-		return []contracts.OperatorNotice{notice}, nil
+		return []connector.OperatorNotice{notice}, nil
 	})
 	acks := make(chan []string, 8)
-	fake.SetAcknowledge(func(_ context.Context, _ contracts.ConnectorConfig, _ contracts.ConnectorSecrets, ids []string) error {
+	fake.SetAcknowledge(func(_ context.Context, _ connector.Config, _ connector.Secrets, ids []string) error {
 		acked.Store(true)
 		acks <- ids
 		return nil
@@ -129,7 +129,7 @@ func TestAnUndeliveredNoticeIsDeliveredOnceAfterARestart(t *testing.T) {
 
 	attempts := make(chan struct{}, 8)
 	first := NewService(catalog, fake.Connector())
-	stop := notifyLoop{service: first, deliver: func(string, contracts.OperatorNotice) bool {
+	stop := notifyLoop{service: first, deliver: func(string, connector.OperatorNotice) bool {
 		offer(attempts, struct{}{})
 		return false
 	}}.start(t)
@@ -145,7 +145,7 @@ func TestAnUndeliveredNoticeIsDeliveredOnceAfterARestart(t *testing.T) {
 
 	arrived := make(chan string, 8)
 	restarted := NewService(catalog, fake.Connector())
-	notifyLoop{service: restarted, deliver: func(_ string, got contracts.OperatorNotice) bool {
+	notifyLoop{service: restarted, deliver: func(_ string, got connector.OperatorNotice) bool {
 		offer(arrived, got.ID)
 		return true
 	}}.start(t)
@@ -164,15 +164,15 @@ func TestAnUndeliveredNoticeIsDeliveredOnceAfterARestart(t *testing.T) {
 
 func TestAFailingInstanceDoesNotStopTheOthersNotices(t *testing.T) {
 	failure := errors.New("the agenda is unreachable")
-	service := notifyService(t, func(_ context.Context, config contracts.ConnectorConfig, _ contracts.ConnectorSecrets) ([]contracts.OperatorNotice, error) {
+	service := notifyService(t, func(_ context.Context, config connector.Config, _ connector.Secrets) ([]connector.OperatorNotice, error) {
 		if config.Instance.String() == "broken" {
 			return nil, failure
 		}
-		return []contracts.OperatorNotice{{ID: "notice-1", Key: "fake.notice.due"}}, nil
+		return []connector.OperatorNotice{{ID: "notice-1", Key: "fake.notice.due"}}, nil
 	}, Instance{Name: "broken", Kind: connectorstest.KindKeyed}, Instance{Name: "fine", Kind: connectorstest.KindKeyed})
 	delivered := make(chan string, 8)
 	warned := make(chan string, 8)
-	notifyLoop{service: service, deliver: func(instance string, _ contracts.OperatorNotice) bool {
+	notifyLoop{service: service, deliver: func(instance string, _ connector.OperatorNotice) bool {
 		offer(delivered, instance)
 		return true
 	}, warn: func(instance string, err error) {
@@ -190,16 +190,16 @@ func TestAFailingInstanceDoesNotStopTheOthersNotices(t *testing.T) {
 }
 
 func TestAnAcknowledgementThatFailsIsRetriedWithoutPostingAgain(t *testing.T) {
-	notice := contracts.OperatorNotice{ID: "reminder-1", Key: "fake.notice.due"}
+	notice := connector.OperatorNotice{ID: "reminder-1", Key: "fake.notice.due"}
 	failure := errors.New("the agenda cannot write its state")
 	fake := connectorstest.New(t, testFamily)
 	rounds := make(chan int, 64)
 	var calls atomic.Int32
-	fake.SetNotify(syncPeriod, func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) ([]contracts.OperatorNotice, error) {
+	fake.SetNotify(syncPeriod, func(context.Context, connector.Config, connector.Secrets) ([]connector.OperatorNotice, error) {
 		offer(rounds, int(calls.Add(1)))
-		return []contracts.OperatorNotice{notice}, nil
+		return []connector.OperatorNotice{notice}, nil
 	})
-	fake.SetAcknowledge(func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets, []string) error {
+	fake.SetAcknowledge(func(context.Context, connector.Config, connector.Secrets, []string) error {
 		return failure
 	})
 	catalog := Open(filepath.Join(t.TempDir(), "drives"), testFamily)
@@ -208,7 +208,7 @@ func TestAnAcknowledgementThatFailsIsRetriedWithoutPostingAgain(t *testing.T) {
 	}
 	var posts atomic.Int32
 	warned := make(chan error, 64)
-	notifyLoop{service: NewService(catalog, fake.Connector()), deliver: func(string, contracts.OperatorNotice) bool {
+	notifyLoop{service: NewService(catalog, fake.Connector()), deliver: func(string, connector.OperatorNotice) bool {
 		posts.Add(1)
 		return true
 	}, warn: func(_ string, err error) { offer(warned, err) }}.start(t)
@@ -225,8 +225,8 @@ func TestAnAcknowledgementThatFailsIsRetriedWithoutPostingAgain(t *testing.T) {
 
 func TestANoticeWithoutIdentifierIsRefusedAndWarned(t *testing.T) {
 	fake := connectorstest.New(t, testFamily)
-	fake.SetNotify(syncPeriod, func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) ([]contracts.OperatorNotice, error) {
-		return []contracts.OperatorNotice{{Key: "fake.notice.due"}}, nil
+	fake.SetNotify(syncPeriod, func(context.Context, connector.Config, connector.Secrets) ([]connector.OperatorNotice, error) {
+		return []connector.OperatorNotice{{Key: "fake.notice.due"}}, nil
 	})
 	catalog := Open(filepath.Join(t.TempDir(), "drives"), testFamily)
 	if err := catalog.Add(t.Context(), Instance{Name: "gdrive", Kind: connectorstest.KindKeyed}, map[string]string{"secret": testSecret}, "secret"); err != nil {
@@ -234,7 +234,7 @@ func TestANoticeWithoutIdentifierIsRefusedAndWarned(t *testing.T) {
 	}
 	delivered := make(chan struct{}, 8)
 	warned := make(chan error, 8)
-	notifyLoop{service: NewService(catalog, fake.Connector()), deliver: func(string, contracts.OperatorNotice) bool {
+	notifyLoop{service: NewService(catalog, fake.Connector()), deliver: func(string, connector.OperatorNotice) bool {
 		offer(delivered, struct{}{})
 		return true
 	}, warn: func(_ string, err error) { offer(warned, err) }}.start(t)
@@ -249,20 +249,20 @@ func TestANoticeWithoutIdentifierIsRefusedAndWarned(t *testing.T) {
 }
 
 func TestAnAcknowledgedNoticeIsNotAcknowledgedAgain(t *testing.T) {
-	notice := contracts.OperatorNotice{ID: "notice-1", Key: "fake.notice.due"}
+	notice := connector.OperatorNotice{ID: "notice-1", Key: "fake.notice.due"}
 	fake := connectorstest.New(t, testFamily)
 	rounds := make(chan int, 64)
 	var calls atomic.Int32
 	var acked atomic.Bool
-	fake.SetNotify(syncPeriod, func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) ([]contracts.OperatorNotice, error) {
+	fake.SetNotify(syncPeriod, func(context.Context, connector.Config, connector.Secrets) ([]connector.OperatorNotice, error) {
 		offer(rounds, int(calls.Add(1)))
 		if acked.Load() {
 			return nil, nil
 		}
-		return []contracts.OperatorNotice{notice}, nil
+		return []connector.OperatorNotice{notice}, nil
 	})
 	acks := make(chan []string, 64)
-	fake.SetAcknowledge(func(_ context.Context, _ contracts.ConnectorConfig, _ contracts.ConnectorSecrets, ids []string) error {
+	fake.SetAcknowledge(func(_ context.Context, _ connector.Config, _ connector.Secrets, ids []string) error {
 		acks <- ids
 		acked.Store(true)
 		return nil
@@ -274,7 +274,7 @@ func TestAnAcknowledgedNoticeIsNotAcknowledgedAgain(t *testing.T) {
 	service := NewService(catalog, fake.Connector())
 	stop := notifyLoop{
 		service: service,
-		deliver: func(string, contracts.OperatorNotice) bool { return true },
+		deliver: func(string, connector.OperatorNotice) bool { return true },
 		warn:    func(_ string, err error) { t.Errorf("unexpected warning: %v", err) },
 	}.start(t)
 	for range 4 {
@@ -293,15 +293,15 @@ func TestAnAcknowledgedNoticeIsNotAcknowledgedAgain(t *testing.T) {
 }
 
 func TestAForgottenInstanceKeepsNoPostedNotice(t *testing.T) {
-	notice := contracts.OperatorNotice{ID: "notice-1", Key: "fake.notice.due"}
+	notice := connector.OperatorNotice{ID: "notice-1", Key: "fake.notice.due"}
 	fake := connectorstest.New(t, testFamily)
 	rounds := make(chan int, 64)
 	var calls atomic.Int32
-	fake.SetNotify(syncPeriod, func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) ([]contracts.OperatorNotice, error) {
+	fake.SetNotify(syncPeriod, func(context.Context, connector.Config, connector.Secrets) ([]connector.OperatorNotice, error) {
 		offer(rounds, int(calls.Add(1)))
-		return []contracts.OperatorNotice{notice}, nil
+		return []connector.OperatorNotice{notice}, nil
 	})
-	fake.SetAcknowledge(func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets, []string) error {
+	fake.SetAcknowledge(func(context.Context, connector.Config, connector.Secrets, []string) error {
 		return errors.New("the connector refuses the acknowledgement")
 	})
 	catalog := Open(filepath.Join(t.TempDir(), "drives"), testFamily)
@@ -311,7 +311,7 @@ func TestAForgottenInstanceKeepsNoPostedNotice(t *testing.T) {
 	service := NewService(catalog, fake.Connector())
 	stop := notifyLoop{
 		service: service,
-		deliver: func(string, contracts.OperatorNotice) bool { return true },
+		deliver: func(string, connector.OperatorNotice) bool { return true },
 		warn:    func(string, error) {},
 	}.start(t)
 	receive(t, rounds)

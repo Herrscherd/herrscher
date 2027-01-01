@@ -7,7 +7,7 @@ import (
 	"maps"
 	"slices"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 )
 
 // RosterNeeds is everything a Roster is built from. Gateways names the running gateways, KnowsHost says whether sessions can run on a host, FallbackVendor names the vendor that serves a fallback model and refuses a model no vendor has, SessionsOf names the sessions that run an agent, SoulSessionsOf names those that kept a soul other than the one of the given fingerprint, and PullRequestAgentsOf names the agents that run a session holding a pull request. Voices may be nil.
@@ -47,7 +47,7 @@ type Listed struct {
 type Profile struct {
 	Agent        Agent
 	Soul         string
-	Reply        contracts.ReplyRule
+	Reply        gateway.ReplyRule
 	Channels     []Channel
 	Tokens       map[string]bool
 	Memory       MemoryBudget
@@ -146,7 +146,7 @@ func (r *Roster) SetSoul(name, soul string) error {
 }
 
 // SetReply changes when an agent answers, and where when channels names at least one conversation. The change holds at once for the agent's next message.
-func (r *Roster) SetReply(name string, rule contracts.ReplyRule, channels []Channel) error {
+func (r *Roster) SetReply(name string, rule gateway.ReplyRule, channels []Channel) error {
 	defer r.needs.Voices.InvalidateVoices()
 	if len(channels) == 0 {
 		return r.needs.Store.SetReply(name, rule)
@@ -205,11 +205,11 @@ func (r *Roster) reviewerName() string {
 
 func (r *Roster) tokens(name string) map[string]bool {
 	tokens := make(map[string]bool)
-	for _, gateway := range r.needs.Gateways() {
-		tokens[gateway] = r.needs.Voices.HasToken(gateway, name)
+	for _, gatewayKind := range r.needs.Gateways() {
+		tokens[gatewayKind] = r.needs.Voices.HasToken(gatewayKind, name)
 	}
-	for _, gateway := range r.needs.Voices.HeldGateways(name) {
-		tokens[gateway] = true
+	for _, gatewayKind := range r.needs.Voices.HeldGateways(name) {
+		tokens[gatewayKind] = true
 	}
 	return tokens
 }

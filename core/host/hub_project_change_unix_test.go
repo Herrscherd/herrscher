@@ -10,11 +10,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/daemonlink"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -40,7 +43,7 @@ func movableSessionState(t *testing.T) string {
 	return statePath
 }
 
-func awaitEvent(t *testing.T, events <-chan daemonlink.Event, kind string) daemonlink.Event {
+func awaitEvent(t *testing.T, events <-chan daemonlink.Event, kind contracts.EventType) daemonlink.Event {
 	t.Helper()
 	limit := time.After(30 * time.Second)
 	for {
@@ -49,7 +52,7 @@ func awaitEvent(t *testing.T, events <-chan daemonlink.Event, kind string) daemo
 			if !open {
 				t.Fatalf("the events socket closed before a %s event", kind)
 			}
-			if event.T == kind {
+			if event.Body != nil && event.Body.Type() == kind {
 				return event
 			}
 		case <-limit:
@@ -77,11 +80,13 @@ func TestTheHubPublishesAProjectChangeOnItsEventsSocket(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	awaitEvent(t, events, eventwire.EventCaughtUp)
+	awaitEvent(t, events, contracts.EventCaughtUp)
 	if _, err := daemonlink.Dispatch(ctx, layout, socket, []string{"session", "set-project", "--name", "s1", "--project", "lib"}); err != nil {
 		t.Fatalf("set-project = %v", err)
 	}
-	if event := awaitEvent(t, events, eventwire.EventProject); event.Session != "s1" || event.Project != "lib" {
+	event := awaitEvent(t, events, contracts.EventProject)
+	project := eventview.BodyAs[contracts.ProjectEvent](event.Body)
+	if event.Session != "s1" || project.Project != "lib" {
 		t.Fatalf("event = %+v, want the move of s1 to lib", event)
 	}
 }

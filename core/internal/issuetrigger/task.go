@@ -4,12 +4,12 @@ import (
 	"fmt"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/termpaint"
 )
 
-func (p *Poller) task(issue contracts.Issue) string {
+func (p *Poller) task(issue forge.Issue) string {
 	return p.messages.For(p.language()).Text(clitext.ServeIssueTask, map[string]any{
 		clitext.ParamNumber: issue.Ref.Number(),
 		clitext.ParamTitle:  clitext.WithoutTags(termpaint.Escape(issue.Title).String()),

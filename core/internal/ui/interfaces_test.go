@@ -10,20 +10,23 @@ import (
 	"testing/fstest"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
-
+	"github.com/Herrscherd/herrscher-contracts/ui"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
 
 func TestContributionsKeepAnInterfaceBoundToItsOwnOrAReadVerbOpenedToIt(t *testing.T) {
 	leaves := leavesOf(
 		t,
-		contracts.Family(mustName(t, "album"), contracts.RoleOperator, contracts.Leaf(mustName(t, "count"), contracts.EffectRead, noop)),
-		contracts.Leaf(mustName(t, "health"), contracts.EffectRead, noop).Role(contracts.RoleOperator).Reach(contracts.UIReachAll()),
-		contracts.Family(mustName(t, "memory"), contracts.RoleOperator, contracts.Leaf(mustName(t, "search"), contracts.EffectRead, noop).Reach(contracts.UIReachAll())),
+		command.Family(mustName(t, "album"), contracts.RoleOperator, command.Leaf(mustName(t, "count"), contracts.EffectRead, noop)),
+		command.Leaf(mustName(t, "health"), contracts.EffectRead, noop).Role(contracts.RoleOperator).Reach(contracts.UIReachAll()),
+		command.Family(mustName(t, "memory"), contracts.RoleOperator, command.Leaf(mustName(t, "search"), contracts.EffectRead, noop).Reach(contracts.UIReachAll())),
 	)
-	plugins := []contracts.Plugin{
+	plugins := []plugin.Plugin{
 		reading(t, "album", "album", "count"),
 		reading(t, "native", "health"),
 		reading(t, "recall", "memory", "search"),
@@ -35,8 +38,8 @@ func TestContributionsKeepAnInterfaceBoundToItsOwnOrAReadVerbOpenedToIt(t *testi
 }
 
 func TestContributionsLeaveOutAnInterfaceBoundToAnotherPluginsVerb(t *testing.T) {
-	leaves := leavesOf(t, contracts.Family(mustName(t, "album"), contracts.RoleOperator, contracts.Leaf(mustName(t, "count"), contracts.EffectRead, noop)))
-	plugins := []contracts.Plugin{
+	leaves := leavesOf(t, command.Family(mustName(t, "album"), contracts.RoleOperator, command.Leaf(mustName(t, "count"), contracts.EffectRead, noop)))
+	plugins := []plugin.Plugin{
 		{Manifest: contracts.Manifest{Kind: "album"}},
 		reading(t, "thief", "album", "count"),
 	}
@@ -46,8 +49,8 @@ func TestContributionsLeaveOutAnInterfaceBoundToAnotherPluginsVerb(t *testing.T)
 }
 
 func TestContributionsLeaveOutAnActionOnANativeVerbOfThePluginsKind(t *testing.T) {
-	leaves := leavesOf(t, contracts.Family(mustName(t, "session"), contracts.RoleOperator, contracts.Leaf(mustName(t, "new"), contracts.EffectWrite, noop)))
-	plugins := []contracts.Plugin{running(t, "session", "session", "new")}
+	leaves := leavesOf(t, command.Family(mustName(t, "session"), contracts.RoleOperator, command.Leaf(mustName(t, "new"), contracts.EffectWrite, noop)))
+	plugins := []plugin.Plugin{running(t, "session", "session", "new")}
 	if got := kindsDrawn(leaves, nil, nil, plugins); got != "" {
 		t.Fatalf("contributions = %q, want none: a native verb belongs to no plugin", got)
 	}
@@ -55,22 +58,22 @@ func TestContributionsLeaveOutAnActionOnANativeVerbOfThePluginsKind(t *testing.T
 
 func TestContributionsFollowTheReachOfANativeVerb(t *testing.T) {
 	cases := map[string]struct {
-		leaves []contracts.Facts
-		plugin contracts.Plugin
+		leaves []command.Facts
+		plugin plugin.Plugin
 		want   string
 	}{
-		"read opened to all":                     {leavesOf(t, contracts.Leaf(mustName(t, "health"), contracts.EffectRead, noop).Role(contracts.RoleOperator).Reach(contracts.UIReachAll())), reading(t, "native", "health"), "native"},
-		"read not opened":                        {leavesOf(t, contracts.Leaf(mustName(t, "health"), contracts.EffectRead, noop).Role(contracts.RoleOperator)), reading(t, "native", "health"), ""},
-		"read opened to another plugin":          {leavesOf(t, contracts.Leaf(mustName(t, "health"), contracts.EffectRead, noop).Role(contracts.RoleOperator).Reach(contracts.UIReachPlugins("other"))), reading(t, "native", "health"), ""},
-		"read opened to the plugin by name":      {leavesOf(t, contracts.Leaf(mustName(t, "health"), contracts.EffectRead, noop).Role(contracts.RoleOperator).Reach(contracts.UIReachPlugins("native"))), reading(t, "native", "health"), "native"},
-		"read opened to nobody":                  {leavesOf(t, contracts.Leaf(mustName(t, "health"), contracts.EffectRead, noop).Role(contracts.RoleOperator).Reach(contracts.UIReachNone())), reading(t, "native", "health"), ""},
-		"write opened to all, read by a binding": {leavesOf(t, contracts.Leaf(mustName(t, "health"), contracts.EffectWrite, noop).Role(contracts.RoleOperator).Reach(contracts.UIReachAll())), reading(t, "native", "health"), ""},
-		"write opened to all, run by an action":  {leavesOf(t, contracts.Leaf(mustName(t, "health"), contracts.EffectWrite, noop).Role(contracts.RoleOperator).Reach(contracts.UIReachAll())), running(t, "native", "health"), "native"},
-		"write not opened, run by an action":     {leavesOf(t, contracts.Leaf(mustName(t, "health"), contracts.EffectWrite, noop).Role(contracts.RoleOperator)), running(t, "native", "health"), ""},
+		"read opened to all":                     {leavesOf(t, command.Leaf(mustName(t, "health"), contracts.EffectRead, noop).Role(contracts.RoleOperator).Reach(contracts.UIReachAll())), reading(t, "native", "health"), "native"},
+		"read not opened":                        {leavesOf(t, command.Leaf(mustName(t, "health"), contracts.EffectRead, noop).Role(contracts.RoleOperator)), reading(t, "native", "health"), ""},
+		"read opened to another plugin":          {leavesOf(t, command.Leaf(mustName(t, "health"), contracts.EffectRead, noop).Role(contracts.RoleOperator).Reach(contracts.UIReachPlugins("other"))), reading(t, "native", "health"), ""},
+		"read opened to the plugin by name":      {leavesOf(t, command.Leaf(mustName(t, "health"), contracts.EffectRead, noop).Role(contracts.RoleOperator).Reach(contracts.UIReachPlugins("native"))), reading(t, "native", "health"), "native"},
+		"read opened to nobody":                  {leavesOf(t, command.Leaf(mustName(t, "health"), contracts.EffectRead, noop).Role(contracts.RoleOperator).Reach(contracts.UIReachNone())), reading(t, "native", "health"), ""},
+		"write opened to all, read by a binding": {leavesOf(t, command.Leaf(mustName(t, "health"), contracts.EffectWrite, noop).Role(contracts.RoleOperator).Reach(contracts.UIReachAll())), reading(t, "native", "health"), ""},
+		"write opened to all, run by an action":  {leavesOf(t, command.Leaf(mustName(t, "health"), contracts.EffectWrite, noop).Role(contracts.RoleOperator).Reach(contracts.UIReachAll())), running(t, "native", "health"), "native"},
+		"write not opened, run by an action":     {leavesOf(t, command.Leaf(mustName(t, "health"), contracts.EffectWrite, noop).Role(contracts.RoleOperator)), running(t, "native", "health"), ""},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			if got := kindsDrawn(tc.leaves, nil, nil, []contracts.Plugin{tc.plugin}); got != tc.want {
+			if got := kindsDrawn(tc.leaves, nil, nil, []plugin.Plugin{tc.plugin}); got != tc.want {
 				t.Fatalf("contributions = %q, want %q", got, tc.want)
 			}
 		})
@@ -78,19 +81,19 @@ func TestContributionsFollowTheReachOfANativeVerb(t *testing.T) {
 }
 
 func TestContributionsKeepAnActionOnTheConnectorOfThePlugin(t *testing.T) {
-	leaves := leavesOf(t, contracts.Family(mustName(t, "gdrive"), contracts.RoleOperator, contracts.Leaf(mustName(t, "connect"), contracts.EffectWrite, noop)))
-	plugin := running(t, "drive", "gdrive", "connect")
-	plugin.Connector = contracts.NewConnector[struct{}]("gdrive", nil, nil)
-	if got := kindsDrawn(leaves, nil, []string{"gdrive"}, []contracts.Plugin{plugin}); got != "drive" {
+	leaves := leavesOf(t, command.Family(mustName(t, "gdrive"), contracts.RoleOperator, command.Leaf(mustName(t, "connect"), contracts.EffectWrite, noop)))
+	declared := running(t, "drive", "gdrive", "connect")
+	declared.Connector = connector.New[struct{}]("gdrive", nil, nil)
+	if got := kindsDrawn(leaves, nil, []string{"gdrive"}, []plugin.Plugin{declared}); got != "drive" {
 		t.Fatalf("contributions = %q, want drive", got)
 	}
 }
 
 func TestContributionsLeaveOutAnActionOnTheFamilyOfAConnectorTheDaemonRefused(t *testing.T) {
-	leaves := leavesOf(t, contracts.Family(mustName(t, "session"), contracts.RoleOperator, contracts.Leaf(mustName(t, "new"), contracts.EffectWrite, noop)))
-	plugin := running(t, "drive", "session", "new")
-	plugin.Connector = contracts.NewConnector[struct{}]("session", nil, nil)
-	if got := kindsDrawn(leaves, nil, nil, []contracts.Plugin{plugin}); got != "" {
+	leaves := leavesOf(t, command.Family(mustName(t, "session"), contracts.RoleOperator, command.Leaf(mustName(t, "new"), contracts.EffectWrite, noop)))
+	declared := running(t, "drive", "session", "new")
+	declared.Connector = connector.New[struct{}]("session", nil, nil)
+	if got := kindsDrawn(leaves, nil, nil, []plugin.Plugin{declared}); got != "" {
 		t.Fatalf("contributions = %q, want none: a refused connector owns no verb", got)
 	}
 }
@@ -98,7 +101,7 @@ func TestContributionsLeaveOutAnActionOnTheFamilyOfAConnectorTheDaemonRefused(t 
 func TestARejectedInterfaceIsToldWithItsReason(t *testing.T) {
 	for name, tc := range rejectedInterfaceCases(t) {
 		t.Run(name, func(t *testing.T) {
-			plugins := []contracts.Plugin{tc.plugin}
+			plugins := []plugin.Plugin{tc.plugin}
 			_, rejected := checkInterfaces(verbsOf(tc.leaves, nil, plugins), plugins, slog.New(slog.DiscardHandler))
 			want := Rejected{Kind: "album", Code: tc.want}
 			if len(rejected) != 1 || rejected[0] != want {
@@ -109,8 +112,8 @@ func TestARejectedInterfaceIsToldWithItsReason(t *testing.T) {
 }
 
 type rejectedInterfaceCase struct {
-	leaves []contracts.Facts
-	plugin contracts.Plugin
+	leaves []command.Facts
+	plugin plugin.Plugin
 	want   contracts.Code
 }
 
@@ -138,7 +141,7 @@ func rejectedInterfaceCases(t *testing.T) map[string]rejectedInterfaceCase {
 			want:   contracts.CodeHealthInterfaceVerb,
 		},
 		"native verb out of reach": {
-			leaves: leavesOf(t, contracts.Leaf(mustName(t, "usage"), contracts.EffectRead, noop).Role(contracts.RoleViewer)),
+			leaves: leavesOf(t, command.Leaf(mustName(t, "usage"), contracts.EffectRead, noop).Role(contracts.RoleViewer)),
 			plugin: reading(t, "album", "usage"),
 			want:   contracts.CodeHealthInterfaceVerb,
 		},
@@ -146,40 +149,40 @@ func rejectedInterfaceCases(t *testing.T) map[string]rejectedInterfaceCase {
 }
 
 func TestAServedInterfaceIsNotRejected(t *testing.T) {
-	_, rejected := checkInterfaces(nil, []contracts.Plugin{drawingPlugin(t, "album", func(*contracts.UIDeclaration) {})}, slog.New(slog.DiscardHandler))
+	_, rejected := checkInterfaces(nil, []plugin.Plugin{drawingPlugin(t, "album", func(*ui.Declaration) {})}, slog.New(slog.DiscardHandler))
 	if len(rejected) != 0 {
 		t.Fatalf("rejected = %+v, want none", rejected)
 	}
 }
 
-func pluginDeclaring(t *testing.T, kind string, declaration []byte) contracts.Plugin {
+func pluginDeclaring(t *testing.T, kind string, declaration []byte) plugin.Plugin {
 	t.Helper()
-	plugin := drawingPlugin(t, kind, func(*contracts.UIDeclaration) {})
-	plugin.UI = fstest.MapFS{contracts.UIDeclarationFile: {Data: declaration}}
-	return plugin
+	declared := drawingPlugin(t, kind, func(*ui.Declaration) {})
+	declared.UI = fstest.MapFS{ui.DeclarationFile: {Data: declaration}}
+	return declared
 }
 
-func pluginWithWidgetText(t *testing.T, kind string, catalog []byte) contracts.Plugin {
+func pluginWithWidgetText(t *testing.T, kind string, catalog []byte) plugin.Plugin {
 	t.Helper()
-	plugin := drawingPlugin(t, kind, func(declaration *contracts.UIDeclaration) {
-		declaration.Widgets = []contracts.UIWidget{{ID: kind + ".count", Title: kind + ".label", Root: contracts.UIBlock{Type: contracts.BlockStat}}}
+	declared := drawingPlugin(t, kind, func(declaration *ui.Declaration) {
+		declaration.Widgets = []ui.Widget{{ID: kind + ".count", Title: kind + ".label", Root: ui.Block{Type: ui.BlockStat}}}
 	})
-	plugin.Catalog = fstest.MapFS{"en.json": {Data: catalog}}
-	return plugin
+	declared.Catalog = fstest.MapFS{"en.json": {Data: catalog}}
+	return declared
 }
 
 func TestAppsBindOnlyToReadsOpenToEveryInterface(t *testing.T) {
 	leaves := leavesOf(
 		t,
-		contracts.Family(mustName(t, "album"), contracts.RoleOperator, contracts.Leaf(mustName(t, "count"), contracts.EffectRead, noop)),
-		contracts.Family(mustName(t, "ui"), contracts.RoleOperator, contracts.Group(mustName(t, "prefs"), contracts.Leaf(mustName(t, "set"), contracts.EffectWrite, noop))),
-		contracts.Family(mustName(t, "session"), contracts.RoleOperator, contracts.Leaf(mustName(t, "list"), contracts.EffectRead, noop).Reach(contracts.UIReachAll())),
-		contracts.Family(mustName(t, "memory"), contracts.RoleOperator, contracts.Leaf(mustName(t, "list"), contracts.EffectRead, noop)),
-		contracts.Family(mustName(t, "memo"), contracts.RoleOperator, contracts.Leaf(mustName(t, "put"), contracts.EffectWrite, noop).Reach(contracts.UIReachAll())),
-		contracts.Family(
+		command.Family(mustName(t, "album"), contracts.RoleOperator, command.Leaf(mustName(t, "count"), contracts.EffectRead, noop)),
+		command.Family(mustName(t, "ui"), contracts.RoleOperator, command.Group(mustName(t, "prefs"), command.Leaf(mustName(t, "set"), contracts.EffectWrite, noop))),
+		command.Family(mustName(t, "session"), contracts.RoleOperator, command.Leaf(mustName(t, "list"), contracts.EffectRead, noop).Reach(contracts.UIReachAll())),
+		command.Family(mustName(t, "memory"), contracts.RoleOperator, command.Leaf(mustName(t, "list"), contracts.EffectRead, noop)),
+		command.Family(mustName(t, "memo"), contracts.RoleOperator, command.Leaf(mustName(t, "put"), contracts.EffectWrite, noop).Reach(contracts.UIReachAll())),
+		command.Family(
 			mustName(t, "notes"), contracts.RoleOperator,
-			contracts.Leaf(mustName(t, "find"), contracts.EffectRead, noop).Reach(contracts.UIReachPlugins("chess")),
-			contracts.Leaf(mustName(t, "probe"), contracts.EffectRead, noop).Reach(contracts.UIReachPlugins("*", "chess")),
+			command.Leaf(mustName(t, "find"), contracts.EffectRead, noop).Reach(contracts.UIReachPlugins("chess")),
+			command.Leaf(mustName(t, "probe"), contracts.EffectRead, noop).Reach(contracts.UIReachPlugins("*", "chess")),
 		),
 	)
 	cases := []struct {
@@ -198,7 +201,7 @@ func TestAppsBindOnlyToReadsOpenToEveryInterface(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			apps := newTestAppsAmong(t, leaves, drawingPlugin(t, "album", func(*contracts.UIDeclaration) {}))
+			apps := newTestAppsAmong(t, leaves, drawingPlugin(t, "album", func(*ui.Declaration) {}))
 			err := create(caller("alex"), apps, "chess", chessApp(tc.block))
 			if tc.refused && !errors.Is(err, ErrAppInvalid) {
 				t.Fatalf("set = %v, want %v", err, ErrAppInvalid)
@@ -212,7 +215,7 @@ func TestAppsBindOnlyToReadsOpenToEveryInterface(t *testing.T) {
 
 func TestACallerSeesItsAppsAfterThePluginsAndASessionDoesNot(t *testing.T) {
 	log := slog.New(slog.DiscardHandler)
-	plugins := installed(nil, drawingPlugin(t, "album", func(*contracts.UIDeclaration) {}))
+	plugins := installed(nil, drawingPlugin(t, "album", func(*ui.Declaration) {}))
 	anyoneIsAlex := func(context.Context) string { return "alex" }
 	apps := NewApps(t.TempDir(), anyoneIsAlex, plugins, log)
 	interfaces := NewInterfaces(plugins, apps, log)

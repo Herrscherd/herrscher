@@ -10,12 +10,14 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 	"github.com/Herrscherd/herrscher/core/internal/session/delivery"
 	"github.com/Herrscherd/herrscher/core/internal/session/outfiles"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"github.com/Herrscherd/herrscher/core/outbox"
 )
 
@@ -34,7 +36,7 @@ func (q quietHours) Holds(notice contracts.Notice, agreement bool) bool {
 }
 
 func (q quietHours) HoldsEvent(event contracts.Event) bool {
-	return event.Notice != nil && q.Holds(*event.Notice, false)
+	return eventview.Of(event).Notice != nil && q.Holds(*eventview.Of(event).Notice, false)
 }
 
 func (quietHours) Arm(func()) {}
@@ -115,7 +117,7 @@ type fixture struct {
 }
 
 type setting struct {
-	gateways []contracts.Gateway
+	gateways []gateway.Gateway
 	levels   map[string]string
 	quiet    bool
 	root     string
@@ -123,9 +125,9 @@ type setting struct {
 
 func voiceIn(t *testing.T, setting setting) *fixture {
 	t.Helper()
-	sets := make([]contracts.GatewaySet, 0, len(setting.gateways))
-	for _, gateway := range setting.gateways {
-		sets = append(sets, contracts.GatewaySet{Gateway: gateway})
+	sets := make([]plugin.GatewaySet, 0, len(setting.gateways))
+	for _, chatGateway := range setting.gateways {
+		sets = append(sets, plugin.GatewaySet{Gateway: chatGateway})
 	}
 	log := slog.New(slog.DiscardHandler)
 	hours := quietHours{running: setting.quiet}
@@ -151,12 +153,12 @@ func voiceIn(t *testing.T, setting setting) *fixture {
 	return made
 }
 
-func voiceTo(t *testing.T, gateways ...contracts.Gateway) *fixture {
+func voiceTo(t *testing.T, gateways ...gateway.Gateway) *fixture {
 	t.Helper()
 	return voiceIn(t, setting{gateways: gateways, root: t.TempDir()})
 }
 
-func quietVoiceTo(t *testing.T, gateways ...contracts.Gateway) *fixture {
+func quietVoiceTo(t *testing.T, gateways ...gateway.Gateway) *fixture {
 	t.Helper()
 	return voiceIn(t, setting{gateways: gateways, root: t.TempDir(), quiet: true})
 }
@@ -173,7 +175,7 @@ func accountNotice() contracts.Notice {
 	return contracts.Notice{Code: contracts.CodeAccountFallback, Args: []contracts.Arg{contracts.Text("From", "work"), contracts.Text("To", "perso")}}
 }
 
-func frameWithPicture(t *testing.T, root string) outbox.Frame {
+func frameWithPicture(t *testing.T, root string) contracts.TurnFilesEvent {
 	t.Helper()
 	dir, err := outbox.NewTurnDir(root, "chan")
 	if err != nil {
@@ -183,17 +185,17 @@ func frameWithPicture(t *testing.T, root string) outbox.Frame {
 	if err := os.WriteFile(path, []byte("png"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	return outbox.Frame{
+	return contracts.TurnFilesEvent{
 		Dir:     dir,
 		Files:   []contracts.OutboundFile{{Path: path, Name: "a.png", ContentType: "image/png"}},
 		Refused: []string{"big.bin"},
 	}
 }
 
-func typesOf(events []contracts.Event) []string {
-	types := make([]string, 0, len(events))
+func typesOf(events []contracts.Event) []contracts.EventType {
+	types := make([]contracts.EventType, 0, len(events))
 	for index := range events {
-		types = append(types, events[index].T)
+		types = append(types, events[index].Body.Type())
 	}
 	return types
 }

@@ -7,15 +7,17 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/access/admission"
+	"github.com/Herrscherd/herrscher/core/internal/commandregistry"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
 
 func redactionHub(t *testing.T) *hub {
 	t.Helper()
-	return &hub{reg: realRegistry(t)}
+	return testHub(t, hubNeeds{reg: realRegistry(t)})
 }
 
 func shownFor(t *testing.T, h *hub, args ...string) string {
@@ -24,7 +26,7 @@ func shownFor(t *testing.T, h *hub, args ...string) string {
 	if !ok {
 		t.Fatalf("%v does not resolve to a command", args)
 	}
-	return h.displaySubject(path, input, h.callSubject(path, input, args))
+	return h.door.gate().Shown(admission.Call{Path: path, Input: input, Args: args})
 }
 
 func TestSecretValuesAreNeverDisplayed(t *testing.T) {
@@ -86,12 +88,12 @@ func TestCommandsAndSSHRemotesStayReadable(t *testing.T) {
 }
 
 func TestSessionSwitchShowsItsCommand(t *testing.T) {
-	reg := newRegistry(clitext.NewMessages())
-	switching := contracts.Leaf(mustName(t, "switch"), contracts.EffectWrite, noopRun).Param("cmd", "", true)
-	if err := reg.Mount(contracts.Native(), contracts.Family(mustName(t, nsSession), contracts.RoleOperator, switching)); err != nil {
+	reg := commandregistry.New(clitext.NewMessages())
+	switching := command.Leaf(mustName(t, "switch"), contracts.EffectWrite, noopRun).Param("cmd", "", true)
+	if err := reg.Mount(command.Native(), command.Family(mustName(t, nsSession), contracts.RoleOperator, switching)); err != nil {
 		t.Fatal(err)
 	}
-	h := &hub{reg: reg}
+	h := testHub(t, hubNeeds{reg: reg})
 	if got := shownFor(t, h, "session", "switch", "--cmd", "banyan"); got != "session switch --cmd banyan" {
 		t.Fatalf("displayed subject = %q, want the command whole", got)
 	}
@@ -125,8 +127,7 @@ func TestEverySecretParamOfTheRealRegistryIsMarked(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	st := state.NewState(t.TempDir() + "/s.json")
-	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
-	reg, _, err := buildTestRegistry(ctx, Options{Runtime: testRuntime(t), StatePath: t.TempDir() + "/s.json", DefaultCmd: "banyan", Language: i18n.English}, st, sup, nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil))
+	reg, _, err := buildTestRegistry(ctx, Options{Runtime: testRuntime(t), StatePath: t.TempDir() + "/s.json", DefaultCmd: "banyan", Language: i18n.English}, st, testApprovals(t), idleTable())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -141,7 +142,7 @@ func TestEverySecretParamOfTheRealRegistryIsMarked(t *testing.T) {
 				continue
 			}
 			checked++
-			input := contracts.Input{Args: map[string]string{param.Name: "https://u:hunter2@host.example/r.git"}}
+			input := command.Input{Args: map[string]string{param.Name: "https://u:hunter2@host.example/r.git"}}
 			if strings.Contains(strings.Join(reg.Redacted(spec.Path, input), " "), "hunter2") {
 				t.Errorf("%s --%s is not marked secret: its value would be displayed", strings.Join(spec.Path, " "), param.Name)
 			}

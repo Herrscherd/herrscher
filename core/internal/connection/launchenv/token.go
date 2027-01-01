@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/declaration"
@@ -39,7 +40,7 @@ type Credential struct {
 type Quota func(ctx context.Context, credential Credential) Standing
 
 type connectionToken struct {
-	declared contracts.TokenDeclaration
+	declared backend.TokenDeclaration
 	hold     connection.Hold
 	value    string
 }
@@ -174,7 +175,7 @@ func (e *Environment) tokenLevel(vendor string) contracts.Level {
 	return contracts.LevelAdmin
 }
 
-func (e *Environment) relayOf(vendor string) (contracts.UpstreamDeclaration, contracts.GatewayEnv, bool) {
+func (e *Environment) relayOf(vendor string) (backend.UpstreamDeclaration, backend.GatewayEnv, bool) {
 	upstream, declared := declaration.UpstreamOf(vendor)
 	gateway, routed := declaration.Gateway(vendor)
 	return upstream, gateway, e.needs.Keys != nil && declared && routed

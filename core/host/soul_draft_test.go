@@ -9,13 +9,16 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/backends"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/singleturn"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/statedir"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
@@ -23,9 +26,9 @@ type spendingBackend struct {
 	asked *int
 }
 
-func (b spendingBackend) Respond(_ context.Context, _ contracts.Prompt, onEvent func(contracts.BackendEvent)) (string, error) {
+func (b spendingBackend) Respond(_ context.Context, _ contracts.Prompt, onEvent func(backend.Event)) (string, error) {
 	*b.asked++
-	onEvent(contracts.BackendEvent{Kind: "result", InTokens: 10, OutTokens: 6, Cost: 0.5})
+	onEvent(backend.Event{Kind: "result", InTokens: 10, OutTokens: 6, Cost: 0.5})
 	return "You are Rin.", nil
 }
 
@@ -39,18 +42,18 @@ type draftDesk struct {
 func newDraftDesk(t *testing.T, installed bool, spent float64) *draftDesk {
 	t.Helper()
 	desk := &draftDesk{}
-	var plugins []contracts.Plugin
+	var plugins []plugin.Plugin
 	if installed {
-		plugins = append(plugins, contracts.Plugin{
+		plugins = append(plugins, plugin.Plugin{
 			Manifest: contracts.Manifest{Kind: "fake"},
-			Backend: func(context.Context, contracts.PluginConfig) (contracts.Backend, error) {
+			Backend: func(context.Context, contracts.PluginConfig) (backend.Backend, error) {
 				return spendingBackend{asked: &desk.asked}, nil
 			},
 		})
 	}
 	desk.drafter = soulDrafter{
 		turns: singleturn.New(singleturn.Needs{
-			Backends: func() []contracts.Plugin { return plugins },
+			Backends: func() []plugin.Plugin { return plugins },
 			Getenv:   func(string) string { return "" },
 		}),
 		store:   state.NewState(filepath.Join(t.TempDir(), "state.json")),
@@ -76,7 +79,7 @@ func TestASoulDraftWritesItsSpendWithoutASession(t *testing.T) {
 	if err != nil || text != "You are Rin." {
 		t.Fatalf("Draft = %q, %v", text, err)
 	}
-	records, err := usage.Ledger{Dir: usageDir(desk.drafter.partDir), Now: time.Now}.Records(usage.Range24h)
+	records, err := usage.Ledger{Dir: statedir.UsageIn(desk.drafter.partDir), Now: time.Now}.Records(usage.Range24h)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,10 +112,10 @@ func TestAFamilyIsMountedOnlyWithACommandOfItsOwn(t *testing.T) {
 	if familyMounted(reg, imagesFamily) {
 		t.Fatal("familyMounted = true on an empty registry")
 	}
-	run := func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil }
+	run := func(context.Context, command.Input) (contracts.Result, error) { return contracts.Result{}, nil }
 	var failures []error
-	family := contracts.Family(cli.TreeName(imagesFamily, &failures), contracts.RoleMember,
-		contracts.Leaf(cli.TreeName("list", &failures), contracts.EffectRead, run))
+	family := command.Family(cli.TreeName(imagesFamily, &failures), contracts.RoleMember,
+		command.Leaf(cli.TreeName("list", &failures), contracts.EffectRead, run))
 	if err := errors.Join(append(failures, reg.MountNative(family))...); err != nil {
 		t.Fatal(err)
 	}

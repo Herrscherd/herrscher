@@ -9,8 +9,8 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/internal/operatorpost"
 )
 
@@ -127,7 +127,7 @@ func TestAPartlyDoneWaitIsDroppedOnceItsRestartsRunOut(t *testing.T) {
 	operator := &desk{postRefusals: 1 << 20}
 
 	for range operatorpost.MaxLeftAttempts + 1 {
-		restartWith(t, ledger, operatorpost.Restart{Gateways: []contracts.Gateway{operator}})
+		restartWith(t, ledger, operatorpost.Restart{Gateways: []gateway.Gateway{operator}})
 	}
 
 	left := noted(t, dir)
@@ -240,7 +240,7 @@ func TestTheQuietHoursHoldTheAbandonedTurnButNotTheAbandonedSignIn(t *testing.T)
 		dir := t.TempDir()
 		note(t, dir, operatorpost.Record{Gateway: "chat", Conversation: "room", Message: "m-1", Token: "t-1", Abandon: operatorpost.NewWait(i18n.English, tt.code)})
 		operator := &desk{}
-		restartWith(t, ledgerIn(dir, discard()), operatorpost.Restart{Gateways: []contracts.Gateway{operator}, Quiet: alwaysQuiet()})
+		restartWith(t, ledgerIn(dir, discard()), operatorpost.Restart{Gateways: []gateway.Gateway{operator}, Quiet: alwaysQuiet()})
 		if len(operator.said) != tt.said {
 			t.Fatalf("code %v said %d times during the quiet hours, want %d", tt.code, len(operator.said), tt.said)
 		}
@@ -270,7 +270,7 @@ func TestAPostSentWhileAStartWithdrawsTheOldOnesStaysNoted(t *testing.T) {
 			t.Errorf("SendPrivately during the withdrawal: landed %v, err %v", landed, err)
 		}
 	}}
-	restartWith(t, ledger, operatorpost.Restart{Gateways: []contracts.Gateway{operator}})
+	restartWith(t, ledger, operatorpost.Restart{Gateways: []gateway.Gateway{operator}})
 	if left := noted(t, dir); len(left) != 1 || left[0].Message != "message-1" || left[0].Conversation != "room" {
 		t.Fatalf("ledger = %+v, want only the post sent during the start", left)
 	}
@@ -280,7 +280,7 @@ func TestAStartReachesTheOperatorPosterBehindADegradedGateway(t *testing.T) {
 	dir := t.TempDir()
 	note(t, dir, operatorpost.Record{Gateway: "chat", Conversation: "room", Message: "m-1", Token: "t-1"})
 	operator := &desk{}
-	restart(t, dir, contracts.Degrade(operator))
+	restart(t, dir, gateway.Degrade(operator))
 	if left := noted(t, dir); len(left) != 0 || len(operator.withdrawn) != 1 {
 		t.Fatalf("ledger = %+v, withdrawn %v, want the post withdrawn through the degraded gateway", left, operator.withdrawn)
 	}
@@ -299,7 +299,7 @@ func TestTheRemindersStillVisibleAreReturnedAndNeverDropped(t *testing.T) {
 	}
 	operator.refusals = 0
 	ledger := ledgerIn(dir, discard())
-	gateways := func() []contracts.Gateway { return []contracts.Gateway{operator} }
+	gateways := func() []gateway.Gateway { return []gateway.Gateway{operator} }
 	if !ledger.WithdrawReminder(operatorpost.Reminder{Instance: "box", NoticeID: "due"}, gateways)(t.Context()) {
 		t.Fatal("the reminder is still visible although the gateway accepts its withdrawal")
 	}
@@ -320,7 +320,7 @@ func TestARecordTheStartHadNoTimeToTryKeepsItsAttemptsAndItsReminder(t *testing.
 	expired, cancel := context.WithCancel(t.Context())
 	cancel()
 
-	kept, err := ledgerIn(dir, discard()).WithdrawLeft(expired, operatorpost.Restart{Gateways: []contracts.Gateway{operator}})
+	kept, err := ledgerIn(dir, discard()).WithdrawLeft(expired, operatorpost.Restart{Gateways: []gateway.Gateway{operator}})
 	if err != nil {
 		t.Fatalf("WithdrawLeft: %v", err)
 	}

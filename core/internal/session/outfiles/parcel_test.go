@@ -11,7 +11,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/internal/session/outfiles"
 )
 
@@ -34,7 +34,7 @@ func (s *recordingSender) SendFiles(_ context.Context, _ contracts.Conversation,
 	return "", nil
 }
 
-func send(ctx context.Context, sender contracts.FileSender, files []contracts.OutboundFile) [][]string {
+func send(ctx context.Context, sender gateway.FileSender, files []contracts.OutboundFile) [][]string {
 	var unsent [][]string
 	parcel := outfiles.Parcel{
 		Sender: sender,

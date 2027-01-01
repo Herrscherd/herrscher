@@ -7,7 +7,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
@@ -186,8 +186,8 @@ func (s SelfTools) TurnBytes() int {
 // is in: the reset of the quota it reported when the connection answered, the reset
 // of the refusal when it gave no connection, and zero when neither named one.
 func (f Facts) RateLimitReset() time.Time {
-	if forge := f.Forge; forge != nil && forge.Quota != nil && !forge.Quota.Reset.IsZero() {
-		return forge.Quota.Reset
+	if codeForge := f.Forge; codeForge != nil && codeForge.Quota != nil && !codeForge.Quota.Reset.IsZero() {
+		return codeForge.Quota.Reset
 	}
 	return f.ForgeReset
 }
@@ -198,11 +198,11 @@ func (f Facts) RateLimitReset() time.Time {
 // limit, Repo is empty when the checkout names no repository on the forge, and
 // Permission is nil when that right could not be read.
 type Forge struct {
-	Source     contracts.TokenSource
+	Source     forge.TokenSource
 	Login      string
 	Quota      *Quota
 	Repo       string
-	Permission *contracts.RepoPermission
+	Permission *forge.RepoPermission
 	RepoErr    string
 }
 

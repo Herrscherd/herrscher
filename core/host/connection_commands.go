@@ -4,14 +4,15 @@ import (
 	"context"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/connection/connectioncmd"
 	"github.com/Herrscherd/herrscher/core/internal/connection/relay"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/connectionview"
 	"github.com/Herrscherd/herrscher/core/vault/vaultcmd"
 )
 
@@ -34,8 +35,8 @@ func mountConnectionFamily(reg *cli.Registry, family connectionFamily) error {
 	return reg.MountNative(node)
 }
 
-func (f connectionFamily) node() (contracts.FamilyNode, error) {
-	rights := connectionRights(f.store)
+func (f connectionFamily) node() (command.FamilyNode, error) {
+	rights := connectionview.Rights(f.store)
 	return connectioncmd.Family(connectioncmd.Needs{
 		Registry: connection.NewRegistry(connection.RegistryNeeds{
 			Messages:  f.messages,
@@ -44,7 +45,7 @@ func (f connectionFamily) node() (contracts.FamilyNode, error) {
 			Ledger:    f.store,
 			Leases:    f.relay,
 			Tokens:    f.tokens,
-			Lock:      func(ctx context.Context) (func(), error) { return lockConnectionIDs(ctx, f.store.Path()) },
+			Lock:      func(ctx context.Context) (func(), error) { return connectionview.LockIDs(ctx, f.store.Path()) },
 		}),
 		Sharing: connection.NewSharing(connection.SharingNeeds{
 			Messages:  f.messages,
@@ -59,42 +60,15 @@ func (f connectionFamily) node() (contracts.FamilyNode, error) {
 		Messages: f.messages,
 		Language: f.lang,
 		Secret:   func() (string, error) { return f.secrets.Read(f.messages, f.lang()) },
-		Move: func(ctx context.Context, connID, target string) (string, error) {
-			return moveConnection(ctx, f.messages, f.lang(), f.store, f.relay, connID, target)
-		},
+		Transfers: connection.NewTransfers(connection.TransfersNeeds{
+			Messages: f.messages,
+			Rights:   rights,
+			Recipients: organisation.NewRecipients(organisation.RecipientsNeeds{
+				Messages: f.messages,
+				Holdings: f.store,
+				Acting:   func(ctx context.Context) (string, error) { return actingPerson(ctx, f.messages, f.store) },
+			}),
+			Leases: f.relay,
+		}),
 	})
-}
-
-func connectionRights(store *state.State) *connection.Rights {
-	return connection.NewRights(store, connectionCallers{store: store})
-}
-
-type connectionCallers struct {
-	store *state.State
-}
-
-func (c connectionCallers) Caller(ctx context.Context) (connection.Caller, error) {
-	principal := authz.PrincipalFrom(ctx)
-	owner, err := isOwner(principal, c.store)
-	if err != nil {
-		return connection.Caller{}, err
-	}
-	operator, err := isOperatorPrincipal(c.store, principal)
-	if err != nil {
-		return connection.Caller{}, err
-	}
-	return connection.Caller{Person: personOf(c.store, principal), Session: principal.Session, Owner: owner, Operator: operator}, nil
-}
-
-func (c connectionCallers) Author(ctx context.Context) (string, error) {
-	return requiredPersonOf(c.store, authz.PrincipalFrom(ctx))
-}
-
-func (c connectionCallers) Known(person string) bool {
-	_, found := c.store.FindPerson(person)
-	return found
-}
-
-func (c connectionCallers) PersonOfSession(session string) string {
-	return c.store.PersonOfSession(session)
 }

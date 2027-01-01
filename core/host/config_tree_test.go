@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -23,10 +23,10 @@ func TestAViewerReadsTheMountedConfigAndAMemberEditsNothing(t *testing.T) {
 	reg := productionRegistry(t)
 	h := authzHubOver(t, authzState(t, nil, map[string]string{"chat:1": "viewer", "chat:2": "member"}), reg)
 	viewer, member := contracts.WithPrincipal(context.Background(), "chat:1"), contracts.WithPrincipal(context.Background(), "chat:2")
-	if _, err := h.authorize(viewer, configGet()); err != nil {
+	if _, err := h.door.authorize(viewer, configGet()); err != nil {
 		t.Fatalf("a viewer was refused config get through the hub: %v", err)
 	}
-	if routing := mountedRoute(t, reg, configGet()); routing.writes || routing.daemon != contracts.DaemonNone {
+	if routing := mountedRoute(t, reg, configGet()); routing.writes || routing.daemon != command.DaemonNone {
 		t.Fatalf("config get routed as %+v, want a read run where it is called", routing)
 	}
 	for _, args := range configOperatorWrites() {
@@ -43,11 +43,11 @@ func TestOnlyAnOperatorSetsAndUnsetsAKeyThroughTheMountedConfigLeaves(t *testing
 	h := authzHubOver(t, authzState(t, nil, map[string]string{"chat:1": "owner", "chat:2": "operator"}), reg)
 	for _, args := range configOperatorWrites() {
 		for _, principal := range []string{"chat:1", "chat:2"} {
-			if _, err := h.authorize(contracts.WithPrincipal(context.Background(), principal), args); err != nil {
+			if _, err := h.door.authorize(contracts.WithPrincipal(context.Background(), principal), args); err != nil {
 				t.Fatalf("%s was refused %v through the hub: %v", principal, args[:2], err)
 			}
 		}
-		if routing := mountedRoute(t, reg, args[:2]); !routing.writes || routing.daemon != contracts.DaemonNone || routing.stateLocked {
+		if routing := mountedRoute(t, reg, args[:2]); !routing.writes || routing.daemon != command.DaemonNone || routing.stateLocked {
 			t.Fatalf("%v routed as %+v, want an unlocked write run where it is called", args[:2], routing)
 		}
 	}
@@ -62,7 +62,7 @@ func TestASessionAndAStewardReadConfigAndPutAnEditToTheOperator(t *testing.T) {
 		holder authz.Holder
 	}{{"revue", authz.Agent()}, {"lead", authz.Steward()}} {
 		ctx := authz.WithPrincipal(context.Background(), authz.SessionPrincipal(session.name))
-		if _, err := h.authorize(ctx, configGet()); err != nil {
+		if _, err := h.door.authorize(ctx, configGet()); err != nil {
 			t.Fatalf("session %q was refused config get through the hub: %v", session.name, err)
 		}
 		for _, args := range configOperatorWrites() {

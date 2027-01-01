@@ -5,15 +5,15 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"sync"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
-
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/eventjournal"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
@@ -22,6 +22,7 @@ import (
 type Socket struct {
 	mu      sync.Mutex
 	subs    map[*subscriber]struct{}
+	serving bool
 	closed  bool
 	journal *eventjournal.Journal
 	now     func() time.Time
@@ -68,7 +69,7 @@ func (s *Socket) serve(sub *subscriber, upTo uint64, onHangUp func()) {
 		if !ok {
 			return
 		}
-		if sub.dropped.Swap(false) && !sub.write(protocol.EventFrame{Event: contracts.Event{T: eventwire.EventGap, Value: eventwire.GapDropped}}) {
+		if sub.dropped.Swap(false) && !sub.write(contracts.EventFrame{Event: contracts.Event{Body: contracts.GapEvent{Reason: contracts.GapDropped}}}) {
 			return
 		}
 		if line == nil {
@@ -86,7 +87,7 @@ func (s *Socket) catchUp(sub *subscriber, upTo uint64) (cursorOutcome, bool) {
 	case cursorAbsent, cursorSilent:
 		return outcome, true
 	case cursorUnreadable:
-		sub.write(protocol.EventFrame{Event: contracts.Event{T: protocol.EventError, Value: string(protocol.ErrorMalformedCursor)}})
+		sub.write(contracts.EventFrame{Event: contracts.Event{Body: contracts.ErrorEvent{Code: contracts.ErrorMalformedCursor}}})
 		return outcome, false
 	case cursorGiven:
 		return outcome, s.replay(sub, cursor, upTo)
@@ -152,23 +153,23 @@ func (s *Socket) Publish(session string, event contracts.Event) {
 	if s == nil {
 		return
 	}
-	wire, ok := forWire(event)
-	if !ok {
-		return
-	}
+	wire := forWire(event)
 	wire.AtMillis = s.now().UnixMilli()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	stamped := s.journal.Record(session, wire)
+	stamped := s.journal.Number(session, wire)
+	line, err := frameLine(stamped)
+	if err != nil {
+		slog.Error("event not published, the codec refuses its body", "session", session, "body", fmt.Sprintf("%T", wire.Body), "err", err)
+		return
+	}
+	s.journal.Keep(stamped)
 	if len(s.subs) == 0 {
 		return
 	}
-	line, err := frameLine(stamped)
-	if err != nil {
-		return
-	}
+	_, coordination := stamped.Body.(contracts.StatusCoordinationEvent)
 	for sub := range s.subs {
-		if event.Coordination != nil {
+		if coordination {
 			sub.enqueuePriority(line)
 			continue
 		}
@@ -191,8 +192,18 @@ func (s *Socket) Close() {
 	s.mu.Unlock()
 }
 
+// Listening reports whether a client can hear what is published: the socket is served and not closed.
+func (s *Socket) Listening() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.serving && !s.closed
+}
+
 // Serve subscribes every connection listener accepts until ctx ends, and returns a channel closed once the listener and the subscriptions are.
 func (s *Socket) Serve(ctx context.Context, listener net.Listener) <-chan struct{} {
+	s.mu.Lock()
+	s.serving = true
+	s.mu.Unlock()
 	released := make(chan struct{})
 	go func() {
 		<-ctx.Done()

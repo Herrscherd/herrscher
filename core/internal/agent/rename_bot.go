@@ -46,17 +46,18 @@ type tokenState struct {
 
 // Rename gives an agent a new name. Its bot tokens, on every gateway kind, move with it into the vault and the directory, and its live bots take the new name. A name already taken, or a token key that cannot move, refuses the rename before anything is written.
 func (r *Roster) Rename(ctx context.Context, name, newName string) (Renamed, error) {
-	if err := r.needs.Store.CheckRename(name, newName); err != nil {
+	err := r.needs.Store.CheckRename(name, newName)
+	if err != nil {
 		return Renamed{}, err
 	}
 	moves, err := r.tokenMoves(ctx, name, newName)
 	if err != nil {
 		return Renamed{}, err
 	}
-	if err := r.writeTokens(ctx, moves); err != nil {
+	if err = r.writeTokens(ctx, moves); err != nil {
 		return Renamed{}, err
 	}
-	if err := r.needs.Store.Rename(name, newName); err != nil {
+	if err = r.needs.Store.Rename(name, newName); err != nil {
 		return Renamed{}, r.restoreTokens(ctx, moves, err)
 	}
 	r.needs.Voices.MoveTokens(moves)
@@ -101,12 +102,16 @@ func (r *Roster) tokenMoves(ctx context.Context, name, newName string) ([]KeyMov
 		return nil, err
 	}
 	if len(pairs) == 0 {
-		return nil, nil
+		return []KeyMove{}, nil
 	}
 	state, err := r.tokenState(ctx, pairs)
 	if err != nil {
 		return nil, err
 	}
+	return planMoves(pairs, name, state)
+}
+
+func planMoves(pairs []keyPair, name string, state tokenState) ([]KeyMove, error) {
 	moves := make([]KeyMove, 0, len(pairs))
 	for _, pair := range pairs {
 		move, moved, err := planMove(pair, name, state)
@@ -177,7 +182,7 @@ func (r *Roster) heldKinds(name string, vaultKeys []string) []string {
 
 func (r *Roster) vaultKeys(ctx context.Context) ([]string, error) {
 	if r.needs.Tokens == nil {
-		return nil, nil
+		return []string{}, nil
 	}
 	return r.needs.Tokens.Keys(ctx)
 }

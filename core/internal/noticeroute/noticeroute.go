@@ -145,6 +145,36 @@ func (p Policy) Reaching(event Event, surfaces []string) []string {
 	return reaching
 }
 
+// Delivery is a kind of notice a gateway surface receives, named as gateway list shows it.
+type Delivery string
+
+// The deliveries, in the order gateway list shows them.
+const (
+	DeliverMessages  Delivery = "messages"
+	DeliverApprovals Delivery = "approvals"
+	DeliverTurns     Delivery = "turns"
+	DeliverCI        Delivery = "ci"
+)
+
+// Receives lists, in order, the deliveries surface gets under the routes. A switched-off gateway receives none.
+func (p Policy) Receives(surface string, switchedOn bool) []Delivery {
+	deliveries := []Delivery{}
+	if !switchedOn {
+		return deliveries
+	}
+	deliveries = append(deliveries, DeliverMessages)
+	if p.Ask != AskApp {
+		deliveries = append(deliveries, DeliverApprovals)
+	}
+	if p.AdmitsEvent(Turn, surface) {
+		deliveries = append(deliveries, DeliverTurns)
+	}
+	if p.AdmitsEvent(PullRequest, surface) {
+		deliveries = append(deliveries, DeliverCI)
+	}
+	return deliveries
+}
+
 // With returns the policy where surface receives, or does not receive, the events of kind event. The receiver is not changed.
 func (p Policy) With(event Event, surface string, receives bool) Policy {
 	off := maps.Clone(p.Off)

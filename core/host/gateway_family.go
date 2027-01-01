@@ -1,15 +1,18 @@
 package host
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"log/slog"
 	"maps"
 	"slices"
 	"strings"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -29,6 +32,10 @@ const (
 	verbDefaults      = "defaults"
 	verbPlace         = "place"
 	verbSet           = "set"
+	verbGatewayAllow  = "allow"
+	paramAllowGateway = "gateway"
+	paramAllowChat    = "chat"
+	chatReadWait      = 5 * time.Second
 	paramSetName      = "name"
 	paramSetEnabled   = "enabled"
 	paramSurfaces     = "surfaces"
@@ -49,6 +56,7 @@ type gatewayFamily struct {
 	sessions *sessionTable
 	boot     []string
 	plugins  *settings.Plugins
+	chatWait time.Duration
 }
 
 type gatewayListing struct {
@@ -62,11 +70,19 @@ type gatewayDefaults struct {
 }
 
 type gatewayRow struct {
-	Name        string         `json:"name"`
-	DisplayName string         `json:"displayName"`
-	Enabled     bool           `json:"enabled"`
-	Places      []gatewayPlace `json:"places"`
-	Token       *gatewayToken  `json:"token,omitempty"`
+	Name        string                 `json:"name"`
+	DisplayName string                 `json:"displayName"`
+	Enabled     bool                   `json:"enabled"`
+	Places      []gatewayPlace         `json:"places"`
+	Receives    []noticeroute.Delivery `json:"receives"`
+	Chats       *[]gatewayChat         `json:"chats,omitempty"`
+	Token       *gatewayToken          `json:"token,omitempty"`
+}
+
+type gatewayChat struct {
+	ID     string `json:"id"`
+	Title  string `json:"title,omitempty"`
+	Shared bool   `json:"shared"`
 }
 
 type gatewayPlace struct {
@@ -107,6 +123,9 @@ func (f gatewayFamily) node() (command.FamilyNode, error) {
 		command.Leaf(name(verbSet), contracts.EffectAdmin, f.setRun).Role(contracts.RoleOperator).Access(defaultsResource).
 			ValueParam(paramSetName, clitext.CmdParamGatewaySetName, true).
 			ValueParam(paramSetEnabled, clitext.CmdParamGatewaySetEnabled, true),
+		command.Leaf(name(verbGatewayAllow), contracts.EffectAdmin, f.allowRun).Role(contracts.RoleOperator).Access(defaultsResource).
+			ValueParam(paramAllowGateway, clitext.CmdParamGatewayAllowGateway, true).
+			ValueParam(paramAllowChat, clitext.CmdParamGatewayAllowChat, true),
 	).Sessions(command.SessionNever).Stewards(command.SessionNever)
 	if len(failures) > 0 {
 		return command.FamilyNode{}, errors.Join(failures...)
@@ -201,6 +220,47 @@ func (f gatewayFamily) setRun(ctx context.Context, input command.Input) (contrac
 	return contracts.DataResult(listing), nil
 }
 
+func (f gatewayFamily) allowRun(ctx context.Context, input command.Input) (contracts.Result, error) {
+	kind := input.Get(paramAllowGateway)
+	plugged := kindsOf(f.sessions.gateways)
+	if !slices.Contains(plugged, kind) {
+		return contracts.Result{}, f.refuse(clitext.HostFaultGatewayUnknown, clitext.Params{clitext.ParamValue: kind, clitext.ParamAllowed: joinNames(plugged)})
+	}
+	chat := input.Get(paramAllowChat)
+	admitting, ok := gateway.ChatGateOf(f.gatewayOf(kind))
+	if !ok {
+		return contracts.Result{}, f.refuse(clitext.HostFaultGatewayNoChats, clitext.Params{clitext.ParamGateway: kind})
+	}
+	err := admitting.AdmitChat(ctx, chat, f.keepSetting(ctx, kind))
+	if errors.Is(err, gateway.ErrChatRefused) {
+		return contracts.Result{}, f.refuse(clitext.HostFaultChatRefused, clitext.Params{clitext.ParamChat: chat})
+	}
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	listing, err := f.listing(ctx)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	return contracts.DataResult(listing), nil
+}
+
+func (f gatewayFamily) gatewayOf(kind string) gateway.Gateway {
+	for _, dep := range f.sessions.gateways {
+		if dep.Gateway != nil && dep.Gateway.Manifest().Kind == kind {
+			return dep.Gateway
+		}
+	}
+	return nil
+}
+
+func (f gatewayFamily) keepSetting(ctx context.Context, kind string) gateway.KeepSetting {
+	return func(key, value string) error {
+		_, err := f.plugins.Store(ctx, kind, key, value)
+		return err
+	}
+}
+
 func (f gatewayFamily) placeSettings(input command.Input) ([]noticeroute.PlaceSetting, error) {
 	var chosen []noticeroute.PlaceSetting
 	for _, stream := range noticeroute.Streams() {
@@ -280,14 +340,45 @@ func (f gatewayFamily) listing(ctx context.Context) (gatewayListing, error) {
 		if dep.Gateway == nil {
 			continue
 		}
-		manifest := dep.Gateway.Manifest()
-		row := gatewayRow{Name: manifest.Kind, DisplayName: manifest.DisplayName, Enabled: f.store.GatewayEnabled(manifest.Kind), Places: f.placesOf(manifest.Kind, policy, operator, person)}
-		if operator {
-			row.Token = f.tokenOf(ctx, manifest.Kind)
-		}
-		listing.Gateways = append(listing.Gateways, row)
+		listing.Gateways = append(listing.Gateways, f.rowOf(ctx, dep.Gateway, policy, operator, person))
 	}
 	return listing, nil
+}
+
+func (f gatewayFamily) rowOf(ctx context.Context, gw gateway.Gateway, policy noticeroute.Policy, operator bool, person string) gatewayRow {
+	manifest := gw.Manifest()
+	enabled := f.store.GatewayEnabled(manifest.Kind)
+	row := gatewayRow{
+		Name:        manifest.Kind,
+		DisplayName: manifest.DisplayName,
+		Enabled:     enabled,
+		Places:      f.placesOf(manifest.Kind, policy, operator, person),
+		Receives:    policy.Receives(manifest.Kind, enabled),
+	}
+	if operator {
+		row.Token = f.tokenOf(ctx, manifest.Kind)
+		row.Chats = f.chatsOf(ctx, gw)
+	}
+	return row
+}
+
+func (f gatewayFamily) chatsOf(ctx context.Context, gw gateway.Gateway) *[]gatewayChat {
+	gate, ok := gateway.ChatGateOf(gw)
+	if !ok {
+		return nil
+	}
+	readCtx, cancel := context.WithTimeout(ctx, f.chatWait)
+	defer cancel()
+	chats, err := gate.AdmittedChats(readCtx)
+	if cause := cmp.Or(err, readCtx.Err()); cause != nil {
+		slog.Warn("gateway chats not read, the list leaves them out", "gateway", gw.Manifest().Kind, "err", cause)
+		return nil
+	}
+	listed := make([]gatewayChat, 0, len(chats))
+	for _, chat := range chats {
+		listed = append(listed, gatewayChat{ID: chat.ID, Title: chat.Title, Shared: chat.Shared})
+	}
+	return &listed
 }
 
 func (f gatewayFamily) placesOf(surface string, policy noticeroute.Policy, operator bool, person string) []gatewayPlace {

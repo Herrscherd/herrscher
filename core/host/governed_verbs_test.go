@@ -138,6 +138,7 @@ func governedLevels() map[string]contracts.Level {
 	m["gateway defaults"] = contracts.LevelAdmin
 	m["gateway place"] = contracts.LevelAdmin
 	m["gateway set"] = contracts.LevelAdmin
+	m["gateway allow"] = contracts.LevelAdmin
 	m["approve rule"] = contracts.LevelAdmin
 	m["config set"] = contracts.LevelAdmin
 	m["config unset"] = contracts.LevelAdmin

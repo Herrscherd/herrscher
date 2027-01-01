@@ -14,6 +14,8 @@ const (
 	CmdParamGatewayPlaceTurns       = "cli.help.param.gateway.place.turns"
 	CmdParamGatewaySetName          = "cli.help.param.gateway.set.name"
 	CmdParamGatewaySetEnabled       = "cli.help.param.gateway.set.enabled"
+	CmdParamGatewayAllowGateway     = "cli.help.param.gateway.allow.gateway"
+	CmdParamGatewayAllowChat        = "cli.help.param.gateway.allow.chat"
 
 	GatewayDefaultsLine = "cli.gateway.routing.defaults"
 	GatewayListRow      = "cli.gateway.routing.row"
@@ -33,10 +35,13 @@ const (
 	HostFaultPlaceValue      = "cli.host.fault.place_value"
 	HostFaultPlaceUnlinked   = "cli.host.fault.place_unlinked"
 	HostFaultGatewaySetValue = "cli.host.fault.gateway_set_value"
+	HostFaultGatewayNoChats  = "cli.host.fault.gateway_no_chats"
+	HostFaultChatRefused     = "cli.host.fault.chat_refused"
 
 	ParamSurfaces = "Surfaces"
 	ParamAsk      = "Ask"
 	ParamDisplay  = "Display"
+	ParamChat     = "Chat"
 )
 
 func gatewayRoutingKeys() map[Key][]string {
@@ -69,5 +74,9 @@ func gatewayRoutingKeys() map[Key][]string {
 		CmdParamGatewaySetName:          nil,
 		CmdParamGatewaySetEnabled:       nil,
 		HostFaultGatewaySetValue:        {ParamValue, ParamAllowed},
+		CmdParamGatewayAllowGateway:     nil,
+		CmdParamGatewayAllowChat:        nil,
+		HostFaultGatewayNoChats:         {ParamGateway},
+		HostFaultChatRefused:            {ParamChat},
 	}
 }

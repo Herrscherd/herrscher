@@ -103,7 +103,7 @@ func TestApprovalIsAskedOnlyWhereTheRoutesAllowIt(t *testing.T) {
 		want    bool
 	}{
 		{"everywhere asks every surface", noticeroute.Policy{}, noticeroute.Origin{}, "pager", true},
-		{"a cut approval is not asked on its surface", noticeroute.Policy{Off: map[noticeroute.Event][]string{noticeroute.Approval: {"pager"}}}, noticeroute.Origin{}, "pager", false},
+		{"a cut approval is not asked on its surface", noticeroute.Policy{}.With(noticeroute.Approval, "pager", false), noticeroute.Origin{}, "pager", false},
 		{"app asks no surface", noticeroute.Policy{Ask: noticeroute.AskApp}, noticeroute.Origin{}, "chat", false},
 		{"active asks the origin surface", noticeroute.Policy{Ask: noticeroute.AskActive}, noticeroute.Origin{Surface: "chat", Known: true}, "chat", true},
 		{"active skips another surface", noticeroute.Policy{Ask: noticeroute.AskActive}, noticeroute.Origin{Surface: "chat", Known: true}, "pager", false},

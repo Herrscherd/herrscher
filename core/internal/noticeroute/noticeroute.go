@@ -11,6 +11,7 @@ import (
 // Event is a family of notices the operator can route per surface.
 type Event string
 
+// The events, named as the routes show them.
 const (
 	Approval    Event = "approval"
 	Turn        Event = "turn"
@@ -24,6 +25,7 @@ const (
 // Ask says which surfaces receive the approval questions of a session.
 type Ask string
 
+// The values of Ask.
 const (
 	AskEverywhere Ask = "everywhere"
 	AskActive     Ask = "active"

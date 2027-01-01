@@ -109,12 +109,12 @@ func TestWithDoesNotChangeTheReceiver(t *testing.T) {
 }
 
 func TestReachingKeepsTheSurfacesThatReceive(t *testing.T) {
-	policy := Policy{}.With(Skill, "pager", false)
-	got := policy.Reaching(Skill, []string{"pager", "chat"})
+	policy := Policy{}.With(Quota, "pager", false)
+	got := policy.Reaching(Quota, []string{"pager", "chat"})
 	if !slices.Equal(got, []string{"chat"}) {
 		t.Errorf("Reaching = %v, want [chat]", got)
 	}
-	if none := (Policy{}).Reaching(Skill, nil); none == nil {
+	if none := (Policy{}).Reaching(Quota, nil); none == nil {
 		t.Error("Reaching returns nil for no surface, want an empty list")
 	}
 }

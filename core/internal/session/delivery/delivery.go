@@ -52,14 +52,6 @@ type Needs struct {
 	Log      *slog.Logger
 }
 
-// Policy returns the notice routes in force now: every notice goes out when none is set.
-func (d *Delivery) Policy() noticeroute.Policy {
-	if d.needs.Routing == nil {
-		return noticeroute.Policy{}
-	}
-	return d.needs.Routing()
-}
-
 // Delivery is the way out of one session. It is safe for concurrent use.
 type Delivery struct {
 	needs             Needs
@@ -98,6 +90,14 @@ func New(needs Needs) *Delivery {
 		undelivered:       make(tally),
 		inFlight:          make(map[int]bool),
 	}
+}
+
+// Policy returns the notice routes in force now: every notice goes out when none is set.
+func (d *Delivery) Policy() noticeroute.Policy {
+	if d.needs.Routing == nil {
+		return noticeroute.Policy{}
+	}
+	return d.needs.Routing()
 }
 
 // Start sends the queued notices and the reports of what was not delivered

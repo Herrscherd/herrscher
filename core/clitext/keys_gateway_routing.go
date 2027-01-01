@@ -1,5 +1,6 @@
 package clitext
 
+// Keys of the gateway defaults and of the notice routes.
 const (
 	CmdParamGatewayDefaultsSurfaces = "cli.help.param.gateway.defaults.surfaces"
 	CmdParamGatewayDefaultsAsk      = "cli.help.param.gateway.defaults.ask"

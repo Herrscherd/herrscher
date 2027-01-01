@@ -1,6 +1,7 @@
 package bots
 
 import (
+	"encoding/json"
 	"errors"
 	"slices"
 	"testing"
@@ -86,5 +87,19 @@ func TestDecodeRefusesNegativeLimits(t *testing.T) {
 		if _, err := Decode([]byte(text)); !errors.Is(err, ErrNegativeLimit) {
 			t.Fatalf("%s: err = %v", text, err)
 		}
+	}
+}
+
+func TestTheAgentImageIsNotInheritedUnlessAskedFor(t *testing.T) {
+	if DefaultRule().InheritImage {
+		t.Fatal("a new bot rule inherits the agent image, want it off")
+	}
+	encoded, err := json.Marshal(Rule{InheritImage: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	decoded, err := Decode(encoded)
+	if err != nil || !decoded.InheritImage {
+		t.Fatalf("decoded = %+v, %v, want the inherited image kept", decoded, err)
 	}
 }

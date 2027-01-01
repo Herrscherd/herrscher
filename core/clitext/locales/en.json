@@ -17207,6 +17207,61 @@
     "other": "dollars the bot may spend per day, counted from local midnight; 0 removes the cap"
   },
   {
+    "id": "cli.help.param.bot.set.about",
+    "description": "Help of the --about param of the command bot set",
+    "other": "what the bot says about itself on the gateway; an empty text clears it"
+  },
+  {
+    "id": "cli.help.param.bot.set.nickname",
+    "description": "Help of the --nickname param of the command bot set",
+    "other": "name the bot shows on the gateway; an empty text clears it"
+  },
+  {
+    "id": "cli.help.param.bot.set.banner",
+    "description": "Help of the --banner param of the command bot set",
+    "other": "picture file of the banner of the bot; an empty text removes the banner"
+  },
+  {
+    "id": "cli.help.param.bot.set.inherit_image",
+    "description": "Help of the --inherit-image param of the command bot set",
+    "other": "{{.Choices}}; on writes the picture of the agent as the picture of the bot and follows each change of it; off leaves the picture of the bot alone"
+  },
+  {
+    "id": "cli.host.bot.image_not_followed",
+    "description": "Reply line, a gateway whose bot picture did not follow the agent picture",
+    "other": "picture of the bot not updated on {{.Gateway}}"
+  },
+  {
+    "id": "cli.host.err.bot_no_own_bot",
+    "description": "Reply of a host command, err bot no own bot",
+    "other": "agent {{.Name}} has no bot of its own on {{.Gateway}}"
+  },
+  {
+    "id": "cli.host.err.bot_no_desk",
+    "description": "Reply of a host command, err bot no desk",
+    "other": "gateway {{.Gateway}} has no bot to write to"
+  },
+  {
+    "id": "cli.host.err.bot_refused",
+    "description": "Reply of a host command, err bot refused",
+    "other": "the platform of {{.Gateway}} refused this bot profile"
+  },
+  {
+    "id": "cli.host.err.bot_platform",
+    "description": "Reply of a host command, err bot platform",
+    "other": "the platform of {{.Gateway}} did not confirm the bot profile, part of it may be written; bot show tells what it kept"
+  },
+  {
+    "id": "cli.host.err.bot_no_image",
+    "description": "Reply of a host command, err bot no image",
+    "other": "the agent has no picture to give its bot"
+  },
+  {
+    "id": "cli.host.err.bot_image_read",
+    "description": "Reply of a host command, err bot image read",
+    "other": "the picture of the agent cannot be read, the picture of the bot is unchanged"
+  },
+  {
     "id": "cli.host.bot.set",
     "description": "Reply of a host command, bot rule set",
     "other": "bot of {{.Name}} on {{.Gateway}} updated."
@@ -17249,7 +17304,7 @@
   {
     "id": "cli.host.err.bot_nothing",
     "description": "Reply of a host command, err bot nothing",
-    "other": "nothing to set: give --active, --answers-to, --hourly, --per-minute or --daily"
+    "other": "nothing to set: give --active, --answers-to, --hourly, --per-minute, --daily, --about, --nickname, --banner or --inherit-image"
   },
   {
     "id": "cli.host.err.bot_whole",

@@ -1376,6 +1376,21 @@ message is let through and logged. A message is counted when it is accepted and
 given back when the send fails, so a failed send is not counted. A refused message
 is not counted.
 
+The same command sets the public face of the bot on its gateway: `--about TEXT`,
+`--nickname TEXT` and `--banner FILE`. A flag left out keeps what the platform has,
+an empty text clears it, and `--banner ""` removes the banner. A banner file is read
+like `agent avatar store` reads a picture. `--inherit-image on|off` makes the bot
+show the picture of the agent: `on` writes the picture as the agent shows it, framed,
+and every later change of the agent picture or of its frame rewrites it on each
+gateway where it is on. `off` leaves the picture of the bot as it is. `on` is refused
+when the agent has no picture or its picture cannot be read. The values are checked
+first, then the platform is written, and the rule is stored only once the platform
+has taken the change. When the platform refuses or does not answer in time, the
+rule is not stored and the reply says so; the platform may have kept part of the
+profile, and `bot show` tells which. When a change of the agent picture cannot reach a
+gateway, the agent picture still changes and the reply names each gateway that did
+not follow. `bot show` reports the flag as `profile.inheritsImage`.
+
 `herrscher agent soul history <name> --json` returns the versions of the persona
 as `[{"soul","createdAt"}]`, the newest first. Each `set-soul` that changes the
 persona keeps the version it replaces, up to 50 versions per agent (the oldest

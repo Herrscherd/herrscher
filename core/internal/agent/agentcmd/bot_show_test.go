@@ -19,9 +19,12 @@ var errPlatformDown = errors.New("platform down")
 const slowPlatformCeiling = 3 * time.Second
 
 type fakeDesk struct {
-	standing gateway.BotStanding
-	err      error
-	block    bool
+	standing   gateway.BotStanding
+	err        error
+	block      bool
+	writes     []gateway.BotProfileChange
+	writeErr   error
+	blockWrite bool
 }
 
 func (f *fakeDesk) BotStanding(ctx context.Context, _ string, _ i18n.Language) (gateway.BotStanding, error) {
@@ -32,8 +35,13 @@ func (f *fakeDesk) BotStanding(ctx context.Context, _ string, _ i18n.Language) (
 	return f.standing, f.err
 }
 
-func (f *fakeDesk) WriteBotProfile(context.Context, string, gateway.BotProfileChange) error {
-	return nil
+func (f *fakeDesk) WriteBotProfile(ctx context.Context, _ string, change gateway.BotProfileChange) error {
+	if f.blockWrite {
+		<-ctx.Done()
+		return ctx.Err()
+	}
+	f.writes = append(f.writes, change)
+	return f.writeErr
 }
 
 func (f *fakeDesk) RefreshBot(context.Context, string) error { return nil }
@@ -106,10 +114,14 @@ func TestBotShowReadsPlatformAndDaemonFacts(t *testing.T) {
 func TestBotShowOmitsFactsTheDaemonDoesNotKnow(t *testing.T) {
 	opened := deskWithRin(t, runningGateway)
 	shown := showJSON(t, opened, "bot", "show", "--name", rin, "--gateway", runningGateway, "--json")
-	for _, absent := range []string{"handle", "server", "connectedAt", "latencyMs", "profile", "presence", "application", "places", "commands", "permissions", "events", "roles", "rolesScope", "approvers", "sensitiveWaits", "inheritsImage", "showsSession", "session"} {
+	for _, absent := range []string{"handle", "server", "connectedAt", "latencyMs", "presence", "application", "places", "commands", "permissions", "events", "roles", "rolesScope", "approvers", "sensitiveWaits", "showsSession", "session"} {
 		if _, found := shown[absent]; found {
 			t.Fatalf("%s = %v, want it omitted", absent, shown[absent])
 		}
+	}
+	profile := childOf(t, shown, "profile")
+	if len(profile) != 1 || profile["inheritsImage"] != false {
+		t.Fatalf("profile = %v, want only inheritsImage false", profile)
 	}
 	if shown["partial"] != false {
 		t.Fatalf("partial = %v", shown["partial"])

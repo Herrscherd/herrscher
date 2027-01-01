@@ -258,6 +258,11 @@ func (r *Roster) ReadAvatar(value string) ([]byte, error) {
 	return r.needs.Store.ReadAvatar(value)
 }
 
+// Agent returns the agent called name, and whether it exists.
+func (r *Roster) Agent(name string) (Agent, bool) {
+	return r.needs.Store.Get(name)
+}
+
 // AvatarVersions returns the pictures an agent has stored, the most recent first.
 func (r *Roster) AvatarVersions(name string) ([]AvatarVersion, error) {
 	return r.needs.Store.AvatarVersions(name)

@@ -17207,6 +17207,61 @@
     "other": "dollars que le bot peut dépenser par jour, compté depuis minuit local ; 0 retire le plafond"
   },
   {
+    "id": "cli.help.param.bot.set.about",
+    "description": "Aide du paramètre --about de la commande bot set",
+    "other": "ce que le bot dit de lui-même sur la passerelle ; un texte vide l'efface"
+  },
+  {
+    "id": "cli.help.param.bot.set.nickname",
+    "description": "Aide du paramètre --nickname de la commande bot set",
+    "other": "nom affiché du bot sur la passerelle ; un texte vide l'efface"
+  },
+  {
+    "id": "cli.help.param.bot.set.banner",
+    "description": "Aide du paramètre --banner de la commande bot set",
+    "other": "fichier image de la bannière du bot ; un texte vide retire la bannière"
+  },
+  {
+    "id": "cli.help.param.bot.set.inherit_image",
+    "description": "Aide du paramètre --inherit-image de la commande bot set",
+    "other": "{{.Choices}} ; on écrit l'image de l'agent comme image du bot et la suit à chaque changement ; off laisse l'image du bot telle quelle"
+  },
+  {
+    "id": "cli.host.bot.image_not_followed",
+    "description": "Ligne de réponse, passerelle dont l'image du bot n'a pas suivi",
+    "other": "image du bot non mise à jour sur {{.Gateway}}"
+  },
+  {
+    "id": "cli.host.err.bot_no_own_bot",
+    "description": "Réponse d'une commande de l'hôte, err bot no own bot",
+    "other": "l'agent {{.Name}} n'a pas de bot à lui sur {{.Gateway}}"
+  },
+  {
+    "id": "cli.host.err.bot_no_desk",
+    "description": "Réponse d'une commande de l'hôte, err bot no desk",
+    "other": "la passerelle {{.Gateway}} n'a pas de bot où écrire"
+  },
+  {
+    "id": "cli.host.err.bot_refused",
+    "description": "Réponse d'une commande de l'hôte, err bot refused",
+    "other": "la plateforme de {{.Gateway}} a refusé ce profil de bot"
+  },
+  {
+    "id": "cli.host.err.bot_platform",
+    "description": "Réponse d'une commande de l'hôte, err bot platform",
+    "other": "la plateforme de {{.Gateway}} n'a pas confirmé le profil du bot, une partie a pu être écrite ; bot show dit ce qu'elle a gardé"
+  },
+  {
+    "id": "cli.host.err.bot_no_image",
+    "description": "Réponse d'une commande de l'hôte, err bot no image",
+    "other": "l'agent n'a pas d'image à donner à son bot"
+  },
+  {
+    "id": "cli.host.err.bot_image_read",
+    "description": "Réponse d'une commande de l'hôte, err bot image read",
+    "other": "l'image de l'agent ne peut pas être lue, l'image du bot reste inchangée"
+  },
+  {
     "id": "cli.host.bot.set",
     "description": "Réponse d'une commande de l'hôte, règle de bot fixée",
     "other": "bot de {{.Name}} sur {{.Gateway}} mis à jour."
@@ -17249,7 +17304,7 @@
   {
     "id": "cli.host.err.bot_nothing",
     "description": "Réponse d'une commande de l'hôte, rien à régler",
-    "other": "rien à régler : donne --active, --answers-to, --hourly, --per-minute ou --daily"
+    "other": "rien à régler : donne --active, --answers-to, --hourly, --per-minute, --daily, --about, --nickname, --banner ou --inherit-image"
   },
   {
     "id": "cli.host.err.bot_whole",

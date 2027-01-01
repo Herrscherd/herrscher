@@ -4,43 +4,65 @@ package clitext
 const (
 	ParamGateway = "Gateway"
 
-	HostBotSet           = "cli.host.bot.set"
-	HostBotShow          = "cli.host.bot.show"
-	HostBotShowPartial   = "cli.host.bot.show_partial"
-	HostBotStateActive   = "cli.host.bot.state_active"
-	HostBotStatePaused   = "cli.host.bot.state_paused"
-	HostErrBotValue      = "cli.host.err.bot_value"
-	HostErrBotWhole      = "cli.host.err.bot_whole"
-	HostErrBotAmount     = "cli.host.err.bot_amount"
-	HostErrBotGateway    = "cli.host.err.bot_gateway"
-	HostErrBotNothing    = "cli.host.err.bot_nothing"
-	CmdParamBotName      = "cli.help.param.bot.set.name"
-	CmdParamBotGateway   = "cli.help.param.bot.set.gateway"
-	CmdParamBotActive    = "cli.help.param.bot.set.active"
-	CmdParamBotAnswersTo = "cli.help.param.bot.set.answers_to"
-	CmdParamBotHourly    = "cli.help.param.bot.set.hourly"
-	CmdParamBotPerMinute = "cli.help.param.bot.set.per_minute"
-	CmdParamBotDaily     = "cli.help.param.bot.set.daily"
+	HostBotSet              = "cli.host.bot.set"
+	HostBotShow             = "cli.host.bot.show"
+	HostBotShowPartial      = "cli.host.bot.show_partial"
+	HostBotStateActive      = "cli.host.bot.state_active"
+	HostBotStatePaused      = "cli.host.bot.state_paused"
+	HostBotImageNotFollowed = "cli.host.bot.image_not_followed"
+	HostErrBotValue         = "cli.host.err.bot_value"
+	HostErrBotWhole         = "cli.host.err.bot_whole"
+	HostErrBotAmount        = "cli.host.err.bot_amount"
+	HostErrBotGateway       = "cli.host.err.bot_gateway"
+	HostErrBotNothing       = "cli.host.err.bot_nothing"
+	HostErrBotNoOwnBot      = "cli.host.err.bot_no_own_bot"
+	HostErrBotNoDesk        = "cli.host.err.bot_no_desk"
+	HostErrBotRefused       = "cli.host.err.bot_refused"
+	HostErrBotPlatform      = "cli.host.err.bot_platform"
+	HostErrBotNoImage       = "cli.host.err.bot_no_image"
+	HostErrBotImageRead     = "cli.host.err.bot_image_read"
+	CmdParamBotName         = "cli.help.param.bot.set.name"
+	CmdParamBotGateway      = "cli.help.param.bot.set.gateway"
+	CmdParamBotActive       = "cli.help.param.bot.set.active"
+	CmdParamBotAnswersTo    = "cli.help.param.bot.set.answers_to"
+	CmdParamBotHourly       = "cli.help.param.bot.set.hourly"
+	CmdParamBotPerMinute    = "cli.help.param.bot.set.per_minute"
+	CmdParamBotDaily        = "cli.help.param.bot.set.daily"
+	CmdParamBotAbout        = "cli.help.param.bot.set.about"
+	CmdParamBotNickname     = "cli.help.param.bot.set.nickname"
+	CmdParamBotBanner       = "cli.help.param.bot.set.banner"
+	CmdParamBotInheritImage = "cli.help.param.bot.set.inherit_image"
 )
 
 func botKeys() map[Key][]string {
 	return map[Key][]string{
-		HostBotSet:           {ParamName, ParamGateway},
-		HostBotShow:          {ParamName, ParamGateway, ParamState},
-		HostBotShowPartial:   {ParamName, ParamGateway, ParamState},
-		HostBotStateActive:   nil,
-		HostBotStatePaused:   nil,
-		HostErrBotValue:      {ParamField, ParamValue, ParamChoices},
-		HostErrBotWhole:      {ParamField, ParamValue},
-		HostErrBotAmount:     {ParamField, ParamValue},
-		HostErrBotGateway:    {ParamGateway, ParamChoices},
-		HostErrBotNothing:    nil,
-		CmdParamBotName:      nil,
-		CmdParamBotGateway:   nil,
-		CmdParamBotActive:    {ParamChoices},
-		CmdParamBotAnswersTo: {ParamChoices},
-		CmdParamBotHourly:    nil,
-		CmdParamBotPerMinute: nil,
-		CmdParamBotDaily:     nil,
+		HostBotSet:              {ParamName, ParamGateway},
+		HostBotShow:             {ParamName, ParamGateway, ParamState},
+		HostBotShowPartial:      {ParamName, ParamGateway, ParamState},
+		HostBotStateActive:      nil,
+		HostBotStatePaused:      nil,
+		HostBotImageNotFollowed: {ParamGateway},
+		HostErrBotValue:         {ParamField, ParamValue, ParamChoices},
+		HostErrBotWhole:         {ParamField, ParamValue},
+		HostErrBotAmount:        {ParamField, ParamValue},
+		HostErrBotGateway:       {ParamGateway, ParamChoices},
+		HostErrBotNothing:       nil,
+		HostErrBotNoOwnBot:      {ParamName, ParamGateway},
+		HostErrBotNoDesk:        {ParamGateway},
+		HostErrBotRefused:       {ParamGateway},
+		HostErrBotPlatform:      {ParamGateway},
+		HostErrBotNoImage:       nil,
+		HostErrBotImageRead:     nil,
+		CmdParamBotName:         nil,
+		CmdParamBotGateway:      nil,
+		CmdParamBotActive:       {ParamChoices},
+		CmdParamBotAnswersTo:    {ParamChoices},
+		CmdParamBotHourly:       nil,
+		CmdParamBotPerMinute:    nil,
+		CmdParamBotDaily:        nil,
+		CmdParamBotAbout:        nil,
+		CmdParamBotNickname:     nil,
+		CmdParamBotBanner:       nil,
+		CmdParamBotInheritImage: {ParamChoices},
 	}
 }

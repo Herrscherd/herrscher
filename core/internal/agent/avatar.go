@@ -135,10 +135,23 @@ func extensionOf(name string) string {
 	return ""
 }
 
+// PictureDescription is the format and the size in pixels of a picture an agent may show.
+type PictureDescription struct {
+	Format string
+	Width  int
+	Height int
+}
+
 // CheckPicture returns the format of a picture an agent may show, and refuses one that is neither PNG, JPEG nor GIF, or over MaxAvatarBytes or MaxAvatarSide.
 func CheckPicture(content []byte) (string, error) {
+	described, err := DescribePicture(content)
+	return described.Format, err
+}
+
+// DescribePicture returns the format and the size of a picture an agent may show, and refuses it as [CheckPicture] does.
+func DescribePicture(content []byte) (PictureDescription, error) {
 	if len(content) > MaxAvatarBytes {
-		return "", &AvatarRefusedError{Reason: AvatarRefusedBytes}
+		return PictureDescription{}, &AvatarRefusedError{Reason: AvatarRefusedBytes}
 	}
 	for _, format := range pictureFormats() {
 		config, err := format.config(bytes.NewReader(content))
@@ -146,11 +159,11 @@ func CheckPicture(content []byte) (string, error) {
 			continue
 		}
 		if config.Width > MaxAvatarSide || config.Height > MaxAvatarSide {
-			return "", &AvatarRefusedError{Reason: AvatarRefusedSide}
+			return PictureDescription{}, &AvatarRefusedError{Reason: AvatarRefusedSide}
 		}
-		return format.name, nil
+		return PictureDescription{Format: format.name, Width: config.Width, Height: config.Height}, nil
 	}
-	return "", &AvatarRefusedError{Reason: AvatarRefusedFormat}
+	return PictureDescription{}, &AvatarRefusedError{Reason: AvatarRefusedFormat}
 }
 
 // BankPicture names a picture a connector keeps: the family of its commands, its bank, and the hash of the picture.

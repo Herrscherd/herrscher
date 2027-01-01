@@ -29,6 +29,9 @@ func (c commands) explain(err error) error {
 	if held, found := errors.AsType[*agent.HasBotError](err); found {
 		return c.failure(err, clitext.HostErrAgentHasBot, clitext.Params{clitext.ParamName: held.Name})
 	}
+	if keyErr, found := errors.AsType[*agent.BotKeyError](err); found {
+		return c.failure(err, botKeyMessage(keyErr), clitext.Params{clitext.ParamKey: keyErr.Key})
+	}
 	if shared, found := errors.AsType[*agent.SharedSoulNameError](err); found {
 		return c.failure(err, clitext.HostErrSharedSoulName, clitext.Params{clitext.ParamName: shared.Name})
 	}
@@ -108,4 +111,15 @@ func (c commands) failure(cause error, key clitext.Key, params clitext.Params) e
 
 func (c commands) causedBy(cause error, key clitext.Key) error {
 	return c.Messages.CausedFailure(c.Language(), cause, key, clitext.Params{})
+}
+
+func botKeyMessage(keyErr *agent.BotKeyError) clitext.Key {
+	switch {
+	case errors.Is(keyErr.Cause, agent.ErrBotKeyShared):
+		return clitext.HostErrBotKeyShared
+	case errors.Is(keyErr.Cause, agent.ErrBotKeyTaken):
+		return clitext.HostErrBotKeyTaken
+	default:
+		return clitext.HostErrBotKeyUnsynced
+	}
 }

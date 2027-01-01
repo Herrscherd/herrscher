@@ -31,6 +31,7 @@ const (
 	HostAgentSharedSoulSet          = "cli.host.agent.shared_soul_set"
 	HostAgentSharedSoulCleared      = "cli.host.agent.shared_soul_cleared"
 	HostAgentRenamed                = "cli.host.agent.renamed"
+	HostAgentRenamedStale           = "cli.host.agent.renamed_stale"
 	HostAgentDeleted                = "cli.host.agent.deleted"
 	HostAgentDeletedSessions        = "cli.host.agent.deleted_sessions"
 	HostAgentFieldSet               = "cli.host.agent.field_set"
@@ -141,6 +142,9 @@ const (
 	HostErrSoulDayCap               = "cli.host.err.soul_day_cap"
 	HostErrAgentValue               = "cli.host.err.agent_value"
 	HostErrAgentHasBot              = "cli.host.err.agent_has_bot"
+	HostErrBotKeyUnsynced           = "cli.host.err.bot_key_unsynced"
+	HostErrBotKeyShared             = "cli.host.err.bot_key_shared"
+	HostErrBotKeyTaken              = "cli.host.err.bot_key_taken"
 	HostErrAgentVisibility          = "cli.host.err.agent_visibility"
 	HostErrVisibilityOrg            = "cli.host.err.visibility_org"
 	HostErrAgentSkillsBudgetRead    = "cli.host.err.agent_skills_budget_read"
@@ -303,6 +307,7 @@ func hostKeys() map[Key][]string {
 		HostAgentSharedSoulSet:          {ParamName},
 		HostAgentSharedSoulCleared:      {ParamName},
 		HostAgentRenamed:                {ParamName, ParamNewName},
+		HostAgentRenamedStale:           {ParamGateway},
 		HostAgentDeleted:                {ParamName},
 		HostAgentDeletedSessions:        {ParamName, ParamSessions},
 		HostAgentFieldSet:               {ParamName, ParamField},
@@ -422,6 +427,9 @@ func hostKeys() map[Key][]string {
 		HostErrSoulDayCap:               {ParamCap, ParamSpent},
 		HostErrAgentValue:               {ParamField, ParamValue},
 		HostErrAgentHasBot:              {ParamName},
+		HostErrBotKeyUnsynced:           {ParamKey},
+		HostErrBotKeyShared:             {ParamKey},
+		HostErrBotKeyTaken:              {ParamKey},
 		HostErrAgentVisibility:          {ParamAgent},
 		HostErrVisibilityOrg:            {ParamName},
 		HostErrAgentSkillsBudgetRead:    {ParamName},

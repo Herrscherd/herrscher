@@ -12826,7 +12826,7 @@
   {
     "id": "cli.help.cmd.agent.rename",
     "description": "Aide de la commande agent.rename",
-    "other": "renommer un agent : le nom vient en premier, le nouveau nom ensuite ; refusé tant que l'agent a des jetons de bot"
+    "other": "renommer un agent : le nom vient en premier, le nouveau nom ensuite ; ses jetons de bot le suivent"
   },
   {
     "id": "cli.help.cmd.agent.delete",
@@ -12984,6 +12984,11 @@
     "other": "agent {{.Name}} renommé en {{.NewName}}."
   },
   {
+    "id": "cli.host.agent.renamed_stale",
+    "description": "Ligne de réponse, le bot d'une passerelle garde l'ancien nom de l'agent jusqu'au redémarrage du démon, Gateway nomme la passerelle",
+    "other": "le bot de {{.Gateway}} garde son ancien nom jusqu'au prochain démarrage du démon."
+  },
+  {
     "id": "cli.host.agent.deleted",
     "description": "Reply of a host command, agent deleted",
     "other": "agent {{.Name}} supprimé."
@@ -13080,8 +13085,23 @@
   },
   {
     "id": "cli.host.err.agent_has_bot",
-    "description": "Reply of a host command, agent has bot tokens so it cannot be renamed or deleted, Name names the agent",
-    "other": "l'agent {{.Name}} a des jetons de bot sur une passerelle : retirez-les avant de le renommer ou de le supprimer."
+    "description": "Réponse d'une commande de l'hôte, l'agent a des jetons de bot et ne peut pas être supprimé, Name nomme l'agent",
+    "other": "l'agent {{.Name}} a des jetons de bot sur une passerelle : retirez-les avant de le supprimer."
+  },
+  {
+    "id": "cli.host.err.bot_key_unsynced",
+    "description": "Réponse d'une commande de l'hôte, un jeton de bot diffère entre l'environnement du démon et le coffre, l'agent ne peut pas être renommé, Key nomme la variable",
+    "other": "le jeton de bot {{.Key}} est dans l'environnement du démon mais diffère du coffre : le renommage est refusé, rien n'a changé."
+  },
+  {
+    "id": "cli.host.err.bot_key_shared",
+    "description": "Réponse d'une commande de l'hôte, une clé de jeton de bot est partagée par plusieurs agents, l'agent ne peut pas être renommé, Key nomme la variable",
+    "other": "la clé de jeton de bot {{.Key}} est partagée avec un autre agent : le renommage est refusé, rien n'a changé."
+  },
+  {
+    "id": "cli.host.err.bot_key_taken",
+    "description": "Réponse d'une commande de l'hôte, la clé de jeton de bot du nouveau nom est déjà prise, l'agent ne peut pas être renommé, Key nomme la variable",
+    "other": "la clé de jeton de bot {{.Key}} est déjà prise sous le nouveau nom : le renommage est refusé, rien n'a changé."
   },
   {
     "id": "cli.host.err.agent_skills_budget_read",

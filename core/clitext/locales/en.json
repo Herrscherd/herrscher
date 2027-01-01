@@ -12826,7 +12826,7 @@
   {
     "id": "cli.help.cmd.agent.rename",
     "description": "Help of the command agent rename",
-    "other": "rename an agent: the name is the first operand, the new name the second; refused while the agent has bot tokens"
+    "other": "rename an agent: the name is the first operand, the new name the second; its bot tokens move with it"
   },
   {
     "id": "cli.help.cmd.agent.delete",
@@ -12984,6 +12984,11 @@
     "other": "agent {{.Name}} renamed to {{.NewName}}."
   },
   {
+    "id": "cli.host.agent.renamed_stale",
+    "description": "Reply line, the bot of a gateway keeps the old agent name until the daemon restarts, Gateway names the gateway",
+    "other": "the bot on {{.Gateway}} keeps its old name until the daemon restarts."
+  },
+  {
     "id": "cli.host.agent.deleted",
     "description": "Reply of a host command, agent deleted",
     "other": "agent {{.Name}} deleted."
@@ -13080,8 +13085,23 @@
   },
   {
     "id": "cli.host.err.agent_has_bot",
-    "description": "Reply of a host command, agent has bot tokens so it cannot be renamed or deleted, Name names the agent",
-    "other": "agent {{.Name}} has bot tokens on a gateway: remove them before renaming or deleting it."
+    "description": "Reply of a host command, agent has bot tokens so it cannot be deleted, Name names the agent",
+    "other": "agent {{.Name}} has bot tokens on a gateway: remove them before deleting it."
+  },
+  {
+    "id": "cli.host.err.bot_key_unsynced",
+    "description": "Reply of a host command, a bot token differs between the daemon environment and the vault, so the agent cannot be renamed, Key names the variable",
+    "other": "the bot token {{.Key}} is in the daemon environment but differs from the vault: the rename was refused, nothing changed."
+  },
+  {
+    "id": "cli.host.err.bot_key_shared",
+    "description": "Reply of a host command, a bot token key is shared by several agents, so the agent cannot be renamed, Key names the variable",
+    "other": "the bot token key {{.Key}} is shared with another agent: the rename was refused, nothing changed."
+  },
+  {
+    "id": "cli.host.err.bot_key_taken",
+    "description": "Reply of a host command, the bot token key of the new name is already held, so the agent cannot be renamed, Key names the variable",
+    "other": "the bot token key {{.Key}} is already held under the new name: the rename was refused, nothing changed."
   },
   {
     "id": "cli.host.err.agent_skills_budget_read",

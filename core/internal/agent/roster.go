@@ -10,10 +10,12 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/gateway"
 )
 
-// RosterNeeds is everything a Roster is built from. Gateways names the running gateways, KnowsHost says whether sessions can run on a host, FallbackVendor names the vendor that serves a fallback model and refuses a model no vendor has, SessionsOf names the sessions that run an agent, SoulSessionsOf names those that kept a soul other than the one of the given fingerprint, and PullRequestAgentsOf names the agents that run a session holding a pull request. Voices may be nil.
+// RosterNeeds is everything a Roster is built from. Gateways names the running gateways, KnowsHost says whether sessions can run on a host, FallbackVendor names the vendor that serves a fallback model and refuses a model no vendor has, SessionsOf names the sessions that run an agent, SoulSessionsOf names those that kept a soul other than the one of the given fingerprint, and PullRequestAgentsOf names the agents that run a session holding a pull request. Tokens holds the bot tokens of the vault and LiveBots renames the running bots; a rename moves bot tokens only when Tokens is set. Voices, Tokens and LiveBots may be nil.
 type RosterNeeds struct {
 	Store               *Store
 	Voices              *Directory
+	Tokens              TokenVault
+	LiveBots            LiveBots
 	Gateways            func() []string
 	KnowsHost           func(host string) bool
 	FallbackVendor      func(modelID string) (string, error)
@@ -159,14 +161,6 @@ func (r *Roster) SetReply(name string, rule gateway.ReplyRule, channels []Channe
 func (r *Roster) AddChannel(name string, channel Channel) (ChannelPlacement, error) {
 	defer r.needs.Voices.InvalidateVoices()
 	return r.needs.Store.AddChannel(name, channel)
-}
-
-// Rename gives an agent a new name. An agent that has its own bot on a gateway keeps its name, since the bot token is filed under it.
-func (r *Roster) Rename(name, newName string) error {
-	if err := r.refuseWithBot(name); err != nil {
-		return err
-	}
-	return r.needs.Store.Rename(name, newName)
 }
 
 // Delete removes an agent and returns, in order, the sessions that keep its name. An agent that has its own bot on a gateway is not removed.

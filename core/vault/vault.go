@@ -365,6 +365,38 @@ func (v *Editor) Set(name, kind, value string) error {
 	return v.commit(next)
 }
 
+// EntryWrite is one entry Apply sets: its name, its kind and its value.
+type EntryWrite struct {
+	Name  string
+	Kind  string
+	Value string
+}
+
+// Apply sets every write and removes every name of removes in one commit, so either all of them land or none does.
+func (v *Editor) Apply(writes []EntryWrite, removes []string) error {
+	next := v.file.clone()
+	for _, write := range writes {
+		if err := checkName(write.Name); err != nil {
+			return err
+		}
+		if strings.TrimSpace(write.Value) == "" {
+			return ErrEmptySecret
+		}
+		sealed := entry{Type: write.Kind, UpdatedAt: time.Now().UTC()}
+		if err := sealEntry(v.key, write.Name, &sealed, []byte(write.Value)); err != nil {
+			return err
+		}
+		next.Entries[write.Name] = sealed
+	}
+	for _, name := range removes {
+		if _, ok := next.Entries[name]; !ok {
+			return fmt.Errorf("%s: %w", name, ErrNotFound)
+		}
+		delete(next.Entries, name)
+	}
+	return v.commit(next)
+}
+
 // Remove deletes the entry under name.
 func (v *Editor) Remove(name string) error {
 	if _, ok := v.file.Entries[name]; !ok {

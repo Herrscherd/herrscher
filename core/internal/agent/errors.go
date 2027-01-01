@@ -83,7 +83,31 @@ func (e *SettingsShapeError) Error() string {
 	return fmt.Sprintf("settings.json: %s is %T, not %s", e.Path, e.Got, e.Want)
 }
 
-// HasBotError reports a change refused on an agent that has its own bot on a gateway.
+// ErrBotKeyUnsynced means a bot token is in the daemon environment under a value the vault does not hold, so it cannot be moved.
+var ErrBotKeyUnsynced = errors.New("bot token differs from the vault")
+
+// ErrBotKeyShared means a bot token key is shared by several agents, so none of them can move it.
+var ErrBotKeyShared = errors.New("bot token key is shared with another agent")
+
+// ErrBotKeyTaken means the bot token key of the new name is already held, so a rename cannot move onto it.
+var ErrBotKeyTaken = errors.New("bot token key of the new name is already held")
+
+// BotKeyError reports a rename refused because the bot token key Key cannot move; Cause says why.
+type BotKeyError struct {
+	Key   string
+	Cause error
+}
+
+func (e *BotKeyError) Error() string {
+	return fmt.Sprintf("bot token key %s: %v", e.Key, e.Cause)
+}
+
+// Unwrap returns the reason the key cannot move.
+func (e *BotKeyError) Unwrap() error {
+	return e.Cause
+}
+
+// HasBotError reports a deletion refused on an agent that has its own bot on a gateway.
 type HasBotError struct {
 	Name string
 }

@@ -1411,10 +1411,12 @@ not follow. `bot show` reports the flag as `profile.inheritsImage`.
 the nickname of the bot and keeps the rule, `off` only changes the rule. `--inherit-name on`
 cannot be combined with `--nickname` in one command. A `--nickname` alone sets the nickname
 and turns the rule off. `--inherit-image on --inherit-name on` is sent to the gateway in one call.
-An agent that holds a bot token cannot be renamed, so its nickname and its name stay the same.
-Once the token is removed, `agent rename` works, but the gateway has no bot left to write to:
-the reply names each gateway whose rule is on and whose nickname did not follow. After the
-token is given to the new name, `bot set --inherit-name on` writes it. `bot show` reports the
+An agent that holds a bot token can be renamed: the token moves to the new name in the vault,
+and the live bot takes the new name without reconnecting. The reply names each gateway whose
+live bot could not follow, which keeps the old name until the daemon restarts, and each gateway
+whose rule is on and whose nickname did not follow. A rename is refused, with nothing changed,
+when the token of the new name is already taken, when the key is shared with another name
+(`my-agent` and `my_agent`), or when a token of the daemon environment differs from the vault copy. `bot show` reports the
 flag as `profile.inheritsName`.
 
 The presence of the bot next to its name is set by `--status VALUE` and `--activity VALUE`,
@@ -1535,11 +1537,11 @@ Every field of an agent's profile can be read and changed from the command
 line, and the daemon answers the same verbs for the desktop app. Each read
 takes `--json`.
 
-- `agent rename <name> --new-name <new>` and `agent delete <name>` move or
-  remove the agent's folder. Both are refused while a bot token is set for the
-  agent on any gateway: stop the token first, so no bot is left answering for a
-  name that no longer exists. The check reads the tokens stored for the agent,
-  so a gateway that is stopped still counts. A default agent follows a rename
+- `agent rename <name> --new-name <new>` moves the agent's folder and its bot
+  tokens with it. `agent delete <name>` removes the folder and is refused while
+  a bot token is set for the agent on any gateway: remove the token first, so no
+  bot is left answering for a name that no longer exists. The check reads the
+  tokens stored for the agent, so a gateway that is stopped still counts. A default agent follows a rename
   and is cleared by a delete. A delete does not stop the sessions that carry
   the agent's name: its reply lists them, and they keep that name until they
   are closed.

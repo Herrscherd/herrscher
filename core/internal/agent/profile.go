@@ -45,29 +45,53 @@ func (e *ProfileValueError) Error() string {
 	return fmt.Sprintf("invalid %s %q", e.Field, e.Value)
 }
 
-// Rename moves the home of an existing agent to newName.
+// CheckRename reports why the agent called name cannot take newName, and nothing when it can.
+func (s *Store) CheckRename(name, newName string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_, err := s.homeMove(name, newName)
+	return err
+}
+
+// Rename moves the home of an existing agent to newName, and the defaults that name it. A failure leaves both under the old name.
 func (s *Store) Rename(name, newName string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	oldHome, err := s.home(name)
+	move, err := s.homeMove(name, newName)
 	if err != nil {
 		return err
 	}
+	if err = os.Rename(move.from, move.to); err != nil {
+		return fmt.Errorf("rename agent %s: %w", name, err)
+	}
+	if err = s.retargetDefaultsLocked(name, newName); err != nil {
+		return errors.Join(err, s.retargetDefaultsLocked(newName, name), os.Rename(move.to, move.from))
+	}
+	return nil
+}
+
+type homeMove struct {
+	from string
+	to   string
+}
+
+func (s *Store) homeMove(name, newName string) (homeMove, error) {
+	oldHome, err := s.home(name)
+	if err != nil {
+		return homeMove{}, err
+	}
 	if !validateName(newName) {
-		return &InvalidNameError{Name: newName}
+		return homeMove{}, &InvalidNameError{Name: newName}
 	}
 	newHome := filepath.Join(s.root, newName)
 	_, statErr := os.Lstat(newHome)
 	if statErr == nil {
-		return &ExistsError{Name: newName}
+		return homeMove{}, &ExistsError{Name: newName}
 	}
 	if !errors.Is(statErr, fs.ErrNotExist) {
-		return fmt.Errorf("inspect agent %s: %w", newName, statErr)
+		return homeMove{}, fmt.Errorf("inspect agent %s: %w", newName, statErr)
 	}
-	if err = os.Rename(oldHome, newHome); err != nil {
-		return fmt.Errorf("rename agent %s: %w", name, err)
-	}
-	return s.retargetDefaultsLocked(name, newName)
+	return homeMove{from: oldHome, to: newHome}, nil
 }
 
 // Delete removes the home of an existing agent with everything in it.

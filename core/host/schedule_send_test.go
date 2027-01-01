@@ -90,8 +90,8 @@ func TestAScheduledTaskSendsUnderTheSendGrantAndStopsOnceItIsTakenBack(t *testin
 	if rig.record.Sends() != 1 {
 		t.Fatalf("sends = %d, want 1", rig.record.Sends())
 	}
-	if err := rig.catalog.Update(t.Context(), "mbox", func(mailbox *connectors.Instance) error {
-		mailbox.Agents["agent-a"] = connectors.AccessWrite
+	if err := rig.catalog.Update(t.Context(), "mbox", func(instance *connectors.Instance) error {
+		instance.Agents["agent-a"] = connectors.AccessWrite
 		return nil
 	}); err != nil {
 		t.Fatal(err)

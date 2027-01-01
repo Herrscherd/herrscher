@@ -69,6 +69,7 @@ type Rule struct {
 	PerMinute    int      `json:"perMinute"`
 	Daily        float64  `json:"daily"`
 	InheritImage bool     `json:"inheritImage"`
+	InheritName  bool     `json:"inheritName"`
 	Status       string   `json:"status"`
 	Activity     string   `json:"activity"`
 	ActivityText string   `json:"activityText"`

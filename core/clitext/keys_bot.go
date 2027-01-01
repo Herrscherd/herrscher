@@ -14,6 +14,7 @@ const (
 	HostBotApproverOwner       = "cli.host.bot.approver_owner"
 	HostBotApproverOperator    = "cli.host.bot.approver_operator"
 	HostBotImageNotFollowed    = "cli.host.bot.image_not_followed"
+	HostBotNameNotFollowed     = "cli.host.bot.name_not_followed"
 	HostBotPresenceNotApplied  = "cli.host.bot.presence_not_applied"
 	HostBotPlace               = "cli.host.bot.place"
 	HostBotPlaceAlready        = "cli.host.bot.place_already"
@@ -38,6 +39,7 @@ const (
 	HostErrBotNoImage          = "cli.host.err.bot_no_image"
 	HostErrBotImageRead        = "cli.host.err.bot_image_read"
 	HostErrBotSessionActivity  = "cli.host.err.bot_session_activity"
+	HostErrBotNameNickname     = "cli.host.err.bot_name_nickname"
 	HostBotTokenPrompt         = "cli.host.bot.token_prompt"
 	HostBotTokenKept           = "cli.host.bot.token_kept"
 	HostErrBotTokenShared      = "cli.host.err.bot_token_shared"
@@ -62,6 +64,7 @@ const (
 	CmdParamBotNickname        = "cli.help.param.bot.set.nickname"
 	CmdParamBotBanner          = "cli.help.param.bot.set.banner"
 	CmdParamBotInheritImage    = "cli.help.param.bot.set.inherit_image"
+	CmdParamBotInheritName     = "cli.help.param.bot.set.inherit_name"
 	CmdParamBotStatus          = "cli.help.param.bot.set.status"
 	CmdParamBotActivity        = "cli.help.param.bot.set.activity"
 	CmdParamBotActivityText    = "cli.help.param.bot.set.activity_text"
@@ -83,6 +86,7 @@ func botKeys() map[Key][]string {
 		HostBotApproverOwner:       nil,
 		HostBotApproverOperator:    nil,
 		HostBotImageNotFollowed:    {ParamGateway},
+		HostBotNameNotFollowed:     {ParamGateway},
 		HostBotPresenceNotApplied:  {ParamGateway},
 		HostBotPlace:               {ParamName, ParamChannels},
 		HostBotPlaceAlready:        {ParamName, ParamChannel},
@@ -108,6 +112,7 @@ func botKeys() map[Key][]string {
 		HostErrBotNoImage:          nil,
 		HostErrBotImageRead:        nil,
 		HostErrBotSessionActivity:  nil,
+		HostErrBotNameNickname:     nil,
 		HostBotTokenPrompt:         {ParamName, ParamGateway},
 		HostBotTokenKept:           {ParamName, ParamGateway, ParamKey},
 		HostErrBotTokenShared:      {ParamKey, ParamChoices},
@@ -132,6 +137,7 @@ func botKeys() map[Key][]string {
 		CmdParamBotNickname:        nil,
 		CmdParamBotBanner:          nil,
 		CmdParamBotInheritImage:    {ParamChoices},
+		CmdParamBotInheritName:     {ParamChoices},
 		CmdParamBotStatus:          nil,
 		CmdParamBotActivity:        nil,
 		CmdParamBotActivityText:    nil,

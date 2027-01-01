@@ -297,3 +297,88 @@ func TestAvatarFrameRewritesTheFramedBotImage(t *testing.T) {
 		t.Fatalf("writes = %+v, want the framed picture written to the bot", platform.writes)
 	}
 }
+
+func showsInheritedName(t *testing.T, opened *desk) bool {
+	t.Helper()
+	shown := showJSON(t, opened, "bot", "show", "--name", rin, "--gateway", runningGateway, "--json")
+	return childOf(t, shown, "profile")["inheritsName"] == true
+}
+
+func TestBotSetInheritNameOnWritesTheAgentNameAsNickname(t *testing.T) {
+	opened := deskWithRin(t, runningGateway)
+	platform := platformOf(t, opened)
+	opened.must(t, "bot", "set", "--name", rin, "--gateway", runningGateway, "--inherit-name", "on")
+	if len(platform.writes) != 1 || platform.writes[0].Nickname == nil || *platform.writes[0].Nickname != rin {
+		t.Fatalf("writes = %+v, want the agent name written as nickname", platform.writes)
+	}
+	if !showsInheritedName(t, opened) {
+		t.Fatal("inheritsName = false after inherit-name on")
+	}
+}
+
+func TestBotSetInheritNameOnRefusedByThePlatformStoresNothing(t *testing.T) {
+	opened := deskWithRin(t, runningGateway)
+	platform := platformOf(t, opened)
+	platform.writeErr = gateway.ErrBotProfileRefused
+	requireKey(t, opened.refused(t, "bot", "set", "--name", rin, "--gateway", runningGateway, "--inherit-name", "on"), clitext.HostErrBotRefused)
+	if showsInheritedName(t, opened) {
+		t.Fatal("inheritsName = true after the platform refused the nickname")
+	}
+}
+
+func TestBotSetInheritNameOnWithoutOwnBotStoresNothing(t *testing.T) {
+	opened := deskWithRin(t, runningGateway)
+	platform := platformOf(t, opened)
+	platform.writeErr = gateway.ErrNoOwnBot
+	requireKey(t, opened.refused(t, "bot", "set", "--name", rin, "--gateway", runningGateway, "--inherit-name", "on"), clitext.HostErrBotNoOwnBot)
+	if showsInheritedName(t, opened) {
+		t.Fatal("inheritsName = true without a bot of its own")
+	}
+}
+
+func TestBotSetInheritNameOffTouchesNoPlatform(t *testing.T) {
+	opened := deskWithRin(t, runningGateway)
+	platform := platformOf(t, opened)
+	opened.must(t, "bot", "set", "--name", rin, "--gateway", runningGateway, "--inherit-name", "on")
+	platform.writes = nil
+	opened.must(t, "bot", "set", "--name", rin, "--gateway", runningGateway, "--inherit-name", "off")
+	if len(platform.writes) != 0 || showsInheritedName(t, opened) {
+		t.Fatalf("writes = %+v, inherits = %v, want none when the name is no longer inherited", platform.writes, showsInheritedName(t, opened))
+	}
+}
+
+func TestBotSetInheritNameWithNicknameIsRefused(t *testing.T) {
+	opened := deskWithRin(t, runningGateway)
+	platform := platformOf(t, opened)
+	requireKey(t, opened.refused(t, "bot", "set", "--name", rin, "--gateway", runningGateway, "--inherit-name", "on", "--nickname", "other"), clitext.HostErrBotNameNickname)
+	if len(platform.writes) != 0 || showsInheritedName(t, opened) {
+		t.Fatalf("writes = %+v, want nothing stored or written", platform.writes)
+	}
+}
+
+func TestBotSetNicknameAloneTurnsTheInheritedNameOff(t *testing.T) {
+	opened := deskWithRin(t, runningGateway)
+	platform := platformOf(t, opened)
+	opened.must(t, "bot", "set", "--name", rin, "--gateway", runningGateway, "--inherit-name", "on")
+	opened.must(t, "bot", "set", "--name", rin, "--gateway", runningGateway, "--nickname", "other")
+	if len(platform.writes) != 2 || platform.writes[1].Nickname == nil || *platform.writes[1].Nickname != "other" {
+		t.Fatalf("writes = %+v, want the nickname of its own written", platform.writes)
+	}
+	if showsInheritedName(t, opened) {
+		t.Fatal("inheritsName = true after a nickname of its own")
+	}
+}
+
+func TestBotSetInheritImageAndNameShareOneCall(t *testing.T) {
+	opened := deskWithRin(t, runningGateway)
+	platform := platformOf(t, opened)
+	setAgentImage(t, opened, 8, 6)
+	opened.must(t, "bot", "set", "--name", rin, "--gateway", runningGateway, "--inherit-image", "on", "--inherit-name", "on")
+	writes := platform.writes
+	if len(writes) != 1 || writes[0].Image == nil || writes[0].Nickname == nil || *writes[0].Nickname != rin {
+		t.Fatalf("writes = %+v, want one write with the picture and the name", writes)
+	}
+	if !showsInheritedImage(t, opened) || !showsInheritedName(t, opened) {
+		t.Fatal("the picture and the name are not both inherited")
+	}
+}

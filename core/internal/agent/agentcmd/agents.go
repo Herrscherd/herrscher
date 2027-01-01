@@ -23,7 +23,7 @@ func (c commands) create(_ context.Context, input command.Input) (contracts.Resu
 	return c.said(clitext.HostAgentCreated, clitext.Params{clitext.ParamName: created.Name, clitext.ParamHome: created.Home}), nil
 }
 
-func (c commands) rename(_ context.Context, input command.Input) (contracts.Result, error) {
+func (c commands) rename(ctx context.Context, input command.Input) (contracts.Result, error) {
 	name, err := namedAgent(input)
 	if err != nil {
 		return contracts.Result{}, err
@@ -36,7 +36,8 @@ func (c commands) rename(_ context.Context, input command.Input) (contracts.Resu
 	if err := c.Agents.Rename(name, newName); err != nil {
 		return contracts.Result{}, err
 	}
-	return c.said(clitext.HostAgentRenamed, clitext.Params{clitext.ParamName: name, clitext.ParamNewName: newName}), nil
+	params := clitext.Params{clitext.ParamName: name, clitext.ParamNewName: newName}
+	return c.followedSaid(ctx, newName, c.nameFollow(), clitext.HostAgentRenamed, params), nil
 }
 
 func (c commands) remove(_ context.Context, input command.Input) (contracts.Result, error) {
@@ -108,7 +109,7 @@ func (c commands) setField(field agent.Field) runner {
 		}
 		params := clitext.Params{clitext.ParamName: name, clitext.ParamField: string(field)}
 		if field == agent.FieldAvatar {
-			return c.imageSaid(ctx, name, clitext.HostAgentFieldSet, params), nil
+			return c.followedSaid(ctx, name, c.imageFollow(), clitext.HostAgentFieldSet, params), nil
 		}
 		return c.said(clitext.HostAgentFieldSet, params), nil
 	}

@@ -21,19 +21,22 @@ const (
 	paramNickname     = "nickname"
 	paramBanner       = "banner"
 	paramInheritImage = "inherit-image"
+	paramInheritName  = "inherit-name"
 )
 
 var (
-	errBotNoImage   = localized.NewSentinel(clitext.HostErrBotNoImage, "agent has no picture for its bot")
-	errBotImageRead = localized.NewSentinel(clitext.HostErrBotImageRead, "agent picture cannot be read")
-	errNoBotDesk    = errors.New("gateway has no bot desk")
+	errBotNoImage      = localized.NewSentinel(clitext.HostErrBotNoImage, "agent has no picture for its bot")
+	errBotImageRead    = localized.NewSentinel(clitext.HostErrBotImageRead, "agent picture cannot be read")
+	errBotNameNickname = localized.NewSentinel(clitext.HostErrBotNameNickname, "inherit-name on and nickname exclude each other")
+	errNoBotDesk       = errors.New("gateway has no bot desk")
 )
 
 type botProfileInput struct {
-	About    *string
-	Nickname *string
-	Banner   *gateway.Picture
-	Inherit  *bool
+	About        *string
+	Nickname     *string
+	Banner       *gateway.Picture
+	InheritImage *bool
+	InheritName  *bool
 }
 
 func botProfileOf(input command.Input) (botProfileInput, error) {
@@ -58,7 +61,17 @@ func botProfileOf(input command.Input) (botProfileInput, error) {
 		if err != nil {
 			return botProfileInput{}, err
 		}
-		profile.Inherit = &inherit
+		profile.InheritImage = &inherit
+	}
+	if text, given := input.Lookup(paramInheritName); given {
+		inherit, err := bots.ParseSwitch(paramInheritName, text)
+		if err != nil {
+			return botProfileInput{}, err
+		}
+		profile.InheritName = &inherit
+	}
+	if profile.inheritsNameOn() && profile.Nickname != nil {
+		return botProfileInput{}, errBotNameNickname
 	}
 	return profile, nil
 }
@@ -82,26 +95,37 @@ func (p botProfileInput) touchesPlatform() bool {
 	return p.About != nil || p.Nickname != nil || p.Banner != nil
 }
 
-func (p botProfileInput) inheritsOn() bool {
-	return p.Inherit != nil && *p.Inherit
+func (p botProfileInput) inheritsImageOn() bool {
+	return p.InheritImage != nil && *p.InheritImage
+}
+
+func (p botProfileInput) inheritsNameOn() bool {
+	return p.InheritName != nil && *p.InheritName
 }
 
 func (p botProfileInput) change() gateway.BotProfileChange {
 	return gateway.BotProfileChange{About: p.About, Nickname: p.Nickname, Banner: p.Banner}
 }
 
-func inheritRule(on bool) botRuleChange {
+func inheritImageRule(on bool) botRuleChange {
 	return func(rule *bots.Rule) { rule.InheritImage = on }
+}
+
+func inheritNameRule(on bool) botRuleChange {
+	return func(rule *bots.Rule) { rule.InheritName = on }
 }
 
 func (c commands) pushBotProfile(ctx context.Context, name, kind string, profile botProfileInput) error {
 	change := profile.change()
-	if profile.inheritsOn() {
+	if profile.inheritsImageOn() {
 		picture, err := c.botImage(ctx, name)
 		if err != nil {
 			return err
 		}
 		change.Image = &picture
+	}
+	if profile.inheritsNameOn() {
+		change.Nickname = &name
 	}
 	if change == (gateway.BotProfileChange{}) {
 		return nil
@@ -163,43 +187,77 @@ func (c commands) botImage(ctx context.Context, name string) (gateway.Picture, e
 	return gateway.Picture{Data: content, Format: described.Format, Width: described.Width, Height: described.Height}, nil
 }
 
-func (c commands) followImage(ctx context.Context, name string) []string {
+type profileFollow struct {
+	follows     func(rule *bots.Rule) bool
+	change      func(ctx context.Context, name string) (gateway.BotProfileChange, error)
+	notFollowed clitext.Key
+}
+
+func (c commands) imageFollow() profileFollow {
+	return profileFollow{
+		follows:     func(rule *bots.Rule) bool { return rule.InheritImage },
+		change:      c.imageChange,
+		notFollowed: clitext.HostBotImageNotFollowed,
+	}
+}
+
+func (c commands) nameFollow() profileFollow {
+	return profileFollow{
+		follows:     func(rule *bots.Rule) bool { return rule.InheritName },
+		change:      nameChange,
+		notFollowed: clitext.HostBotNameNotFollowed,
+	}
+}
+
+func (c commands) imageChange(ctx context.Context, name string) (gateway.BotProfileChange, error) {
+	picture, err := c.botImage(ctx, name)
+	if err != nil {
+		return gateway.BotProfileChange{}, err
+	}
+	return gateway.BotProfileChange{Image: &picture}, nil
+}
+
+func nameChange(_ context.Context, name string) (gateway.BotProfileChange, error) {
+	return gateway.BotProfileChange{Nickname: &name}, nil
+}
+
+func (c commands) follow(ctx context.Context, name string, how profileFollow) []string {
 	gateways, err := c.Agents.BotGateways(name)
 	if err != nil {
-		slog.Warn("bot gateways not read for image", "agent", name, "err", err)
+		slog.Warn("bot gateways not read to follow", "agent", name, "err", err)
 		return nil
 	}
 	var followers, missed []string
 	for _, kind := range gateways {
 		rule, ruleErr := c.Agents.BotRule(name, kind)
 		if ruleErr != nil {
-			slog.Warn("bot rule not read for image", "agent", name, "gateway", kind, "err", ruleErr)
+			slog.Warn("bot rule not read to follow", "agent", name, "gateway", kind, "err", ruleErr)
 			missed = append(missed, kind)
 			continue
 		}
-		if rule.InheritImage {
+		if how.follows(&rule) {
 			followers = append(followers, kind)
 		}
 	}
 	if len(followers) == 0 {
 		return missed
 	}
-	picture, pictureErr := c.botImage(ctx, name)
-	if pictureErr != nil {
+	change, changeErr := how.change(ctx, name)
+	if changeErr != nil {
 		return slices.Concat(missed, followers)
 	}
 	for _, kind := range followers {
-		if writeErr := c.writeBotProfile(ctx, name, kind, gateway.BotProfileChange{Image: &picture}); writeErr != nil {
+		if writeErr := c.writeBotProfile(ctx, name, kind, change); writeErr != nil {
 			missed = append(missed, kind)
 		}
 	}
 	return missed
 }
 
-func (c commands) imageSaid(ctx context.Context, name string, key clitext.Key, params clitext.Params) contracts.Result {
+func (c commands) followedSaid(ctx context.Context, name string, how profileFollow, key clitext.Key, params clitext.Params) contracts.Result {
 	lines := []string{c.text(key, params)}
-	for _, kind := range c.followImage(ctx, name) {
-		lines = append(lines, c.text(clitext.HostBotImageNotFollowed, clitext.Params{clitext.ParamGateway: kind}))
+	for _, kind := range c.follow(ctx, name, how) {
+		lines = append(lines, c.text(how.notFollowed, clitext.Params{clitext.ParamGateway: kind}))
 	}
 	return contracts.DataResult(strings.Join(lines, "\n"))
 }

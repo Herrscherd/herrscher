@@ -293,6 +293,21 @@ shows it masked. A gateway that cannot listen to the chat, or that admits no cha
 one by one, refuses and writes nothing. The daemon reads the vault at start, and a variable
 already set in its environment wins over the stored value.
 
+`gateway access --enabled on|off` opens or closes the doors that devices reach the daemon
+by, for the operator alone. `off` refuses every device, direct and tailnet, closes the open
+connections after the device that switched them off has its reply, and stops the local-network
+announcement. ssh and the local socket are unchanged, and paired devices stay paired. `on`
+reopens the doors configured in `deviceListen` or `deviceTailscale` without a restart, and
+refuses, leaving the setting off, when no door is configured or one of them does not open. The
+setting is kept across restarts: a daemon that starts switched off opens no door. The answer is
+the updated list, as `gateway set` gives it.
+
+`gateway list --json` carries a top-level `access` field, next to `defaults` and `gateways`,
+`{"enabled":bool,"network":"Tailscale","address":"host:port"}` for the operator alone. `network`
+names the tailnet when the best open route crosses it and is left out for a direct door, and
+`address` is the configured listen address while the access is off. `access` is left out when no
+device door is configured.
+
 `gateway defaults --surfaces chat,other --ask everywhere|active|app` sets the gateways
 a new session is bound to and where an approval is asked. `--surfaces app` binds no
 gateway. Once saved, the choice replaces the boot defaults of the daemon, and a gateway

@@ -17239,7 +17239,7 @@
   {
     "id": "cli.usage.gateway.verbs",
     "description": "Usage line: the gateway verbs",
-    "other": "passerelles de discussion et défauts des nouvelles sessions : list, defaults, place, set, allow"
+    "other": "passerelles de discussion et défauts des nouvelles sessions : list, defaults, place, set, allow, access"
   },
   {
     "id": "cli.help.cmd.gateway.list",
@@ -17307,6 +17307,16 @@
     "other": "l'identifiant que la plateforme de discussion donne au chat à admettre"
   },
   {
+    "id": "cli.help.cmd.gateway.access",
+    "description": "Aide de la commande gateway access",
+    "other": "couper ou rouvrir les portes des appareils : off les ferme à tout appareil, on rouvre celles de la configuration, et le réglage tient au redémarrage"
+  },
+  {
+    "id": "cli.help.param.gateway.access.enabled",
+    "description": "Aide du paramètre gateway access --enabled",
+    "other": "on pour ouvrir les portes des appareils, off pour les fermer à tout appareil"
+  },
+  {
     "id": "cli.help.cmd.gateway.defaults",
     "description": "Help of the command gateway defaults",
     "other": "régler les passerelles auxquelles une nouvelle session est liée (--surfaces, app pour aucune) et où une approbation est demandée (--ask)"
@@ -17357,6 +17367,16 @@
     "other": "{{.Name}} ({{.Display}})"
   },
   {
+    "id": "cli.gateway.routing.access_open",
+    "description": "Line of gateway list for the operator while the device doors are open, Address is where devices reach the daemon",
+    "other": "les appareils joignent ce démon à {{.Address}}"
+  },
+  {
+    "id": "cli.gateway.routing.access_closed",
+    "description": "Line of gateway list for the operator while the device doors are switched off",
+    "other": "portes des appareils fermées : aucun appareil ne joint ce démon"
+  },
+  {
     "id": "cli.gateway.routing.none",
     "description": "Reply of a gateway list with no gateway surface, the app only",
     "other": "aucune, l'app seulement"
@@ -17405,6 +17425,16 @@
     "id": "cli.host.fault.chat_refused",
     "description": "Refus de la commande gateway allow avec un chat que cette passerelle ne peut pas écouter, Chat",
     "other": "cette passerelle ne peut pas écouter le chat {{.Chat}} : rien n'a été modifié"
+  },
+  {
+    "id": "cli.host.fault.gateway_access_unconfigured",
+    "description": "Refus de la commande gateway access on quand la configuration ne nomme aucune porte d'appareil",
+    "other": "aucune porte d'appareil n'est configurée : renseigne deviceListen ou deviceTailscale dans la configuration, puis rétablis l'accès"
+  },
+  {
+    "id": "cli.host.fault.gateway_access_stopped",
+    "description": "Refus de la commande gateway access on pendant l'arrêt du démon",
+    "other": "le démon s'arrête et n'ouvre aucune porte d'appareil"
   },
   {
     "id": "cli.host.fault.place_value",

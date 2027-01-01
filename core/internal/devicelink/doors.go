@@ -87,10 +87,9 @@ type door struct {
 
 // Doors is the set of listeners by which paired devices reach the daemon.
 type Doors struct {
-	server    server
-	doors     []door
-	routes    Routes
-	announcer *Announcer
+	server server
+	doors  []door
+	routes Routes
 }
 
 // Open binds the listeners of the plan. Nothing is accepted before Serve.
@@ -108,7 +107,6 @@ func Open(ctx context.Context, messages *clitext.Messages, plan Plan, store Stor
 		return nil, err
 	}
 	opened.routes = routesOf(opened.server.authority, opened.doors)
-	opened.announcer = newAnnouncer(store, plan.settings.Announce, opened.directZone(), startMulticastAnnouncement)
 	return opened, nil
 }
 
@@ -142,11 +140,6 @@ func (d *Doors) directZone() announceZone {
 // Routes returns the ways a device may reach the daemon, best first.
 func (d *Doors) Routes() Routes {
 	return d.routes
-}
-
-// Announcer returns the announcement of the direct listener on the local network.
-func (d *Doors) Announcer() *Announcer {
-	return d.announcer
 }
 
 // Serve answers the devices until ctx ends. The channel closes once the last connection has been released.

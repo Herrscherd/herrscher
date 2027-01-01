@@ -61,7 +61,7 @@ type Options struct {
 	Warnings        io.Writer
 	DefaultLanguage i18n.Language
 	live            *operatorLanguage
-	deviceRoutes    devicelink.Routes
+	deviceAccess    *devicelink.Access
 	announcer       devicescmd.Announcer
 	sshVersion      *runner.SSHVersion
 	usage           *usage.Reporter

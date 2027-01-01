@@ -247,6 +247,7 @@ type State struct {
 	DefaultDayCost      float64                        `json:"defaultDayCost,omitempty"`
 	SubagentsOff        bool                           `json:"subagentsOff,omitempty"`
 	SubscriptionsOff    bool                           `json:"subscriptionsOff,omitempty"`
+	DevicesOff          bool                           `json:"devicesOff,omitempty"`
 	LearnedSkills       string                         `json:"learnedSkills,omitempty"`
 	QuietFrom           string                         `json:"quietFrom,omitempty"`
 	QuietTo             string                         `json:"quietTo,omitempty"`

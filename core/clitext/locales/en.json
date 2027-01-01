@@ -17239,7 +17239,7 @@
   {
     "id": "cli.usage.gateway.verbs",
     "description": "Usage line: the gateway verbs",
-    "other": "chat gateways and the defaults of new sessions: list, defaults, place, set, allow"
+    "other": "chat gateways and the defaults of new sessions: list, defaults, place, set, allow, access"
   },
   {
     "id": "cli.help.cmd.gateway.list",
@@ -17307,6 +17307,16 @@
     "other": "the identifier the chat platform gives to the chat to admit"
   },
   {
+    "id": "cli.help.cmd.gateway.access",
+    "description": "Help of the command gateway access",
+    "other": "switch the device doors on or off: off closes them to every device, on opens the doors of the configuration again, and the switch holds across restarts"
+  },
+  {
+    "id": "cli.help.param.gateway.access.enabled",
+    "description": "Help of the parameter gateway access --enabled",
+    "other": "on to open the device doors, off to close them to every device"
+  },
+  {
     "id": "cli.help.cmd.gateway.defaults",
     "description": "Help of the command gateway defaults",
     "other": "set the gateways a new session is bound to (--surfaces, app for none) and where an approval is asked (--ask)"
@@ -17357,6 +17367,16 @@
     "other": "{{.Name}} ({{.Display}})"
   },
   {
+    "id": "cli.gateway.routing.access_open",
+    "description": "Line of gateway list for the operator while the device doors are open, Address is where devices reach the daemon",
+    "other": "devices reach this daemon at {{.Address}}"
+  },
+  {
+    "id": "cli.gateway.routing.access_closed",
+    "description": "Line of gateway list for the operator while the device doors are switched off",
+    "other": "device doors are closed: no device reaches this daemon"
+  },
+  {
     "id": "cli.gateway.routing.none",
     "description": "Reply of a gateway list with no gateway surface, the app only",
     "other": "none, the app only"
@@ -17405,6 +17425,16 @@
     "id": "cli.host.fault.chat_refused",
     "description": "Refusal of the command gateway allow with a chat this gateway cannot listen to, Chat",
     "other": "this gateway cannot listen to chat {{.Chat}}: nothing was changed"
+  },
+  {
+    "id": "cli.host.fault.gateway_access_unconfigured",
+    "description": "Refusal of the command gateway access on when the configuration names no device door",
+    "other": "no device door is configured: set deviceListen or deviceTailscale in the configuration, then switch the access on again"
+  },
+  {
+    "id": "cli.host.fault.gateway_access_stopped",
+    "description": "Refusal of the command gateway access on while the daemon stops",
+    "other": "the daemon is stopping and opens no device door"
   },
   {
     "id": "cli.host.fault.place_value",

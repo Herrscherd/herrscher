@@ -17,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
+	"github.com/Herrscherd/herrscher/core/internal/devicelink"
 	"github.com/Herrscherd/herrscher/core/internal/noticeroute"
 	"github.com/Herrscherd/herrscher/core/internal/settings"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -32,9 +33,11 @@ const (
 	verbPlace         = "place"
 	verbSet           = "set"
 	verbGatewayAllow  = "allow"
+	verbGatewayAccess = "access"
 	paramAllowGateway = "gateway"
 	paramAllowChat    = "chat"
 	chatReadWait      = 5 * time.Second
+	listingHeadLines  = 2
 	paramSetName      = "name"
 	paramSetEnabled   = "enabled"
 	paramSurfaces     = "surfaces"
@@ -56,11 +59,19 @@ type gatewayFamily struct {
 	boot     []string
 	plugins  *settings.Plugins
 	chatWait time.Duration
+	access   *devicelink.Access
 }
 
 type gatewayListing struct {
 	Defaults gatewayDefaults `json:"defaults"`
 	Gateways []gatewayRow    `json:"gateways"`
+	Access   *gatewayAccess  `json:"access,omitempty"`
+}
+
+type gatewayAccess struct {
+	Enabled bool   `json:"enabled"`
+	Network string `json:"network,omitempty"`
+	Address string `json:"address,omitempty"`
 }
 
 type gatewayDefaults struct {
@@ -125,6 +136,8 @@ func (f gatewayFamily) node() (command.FamilyNode, error) {
 		command.Leaf(name(verbGatewayAllow), contracts.EffectAdmin, f.allowRun).Role(contracts.RoleOperator).Access(defaultsResource).
 			ValueParam(paramAllowGateway, clitext.CmdParamGatewayAllowGateway, true).
 			ValueParam(paramAllowChat, clitext.CmdParamGatewayAllowChat, true),
+		command.Leaf(name(verbGatewayAccess), contracts.EffectAdmin, f.accessRun).Role(contracts.RoleOperator).Access(defaultsResource).
+			ValueParam(paramSetEnabled, clitext.CmdParamGatewayAccessEnabled, true),
 	).Sessions(command.SessionNever).Stewards(command.SessionNever)
 	if len(failures) > 0 {
 		return command.FamilyNode{}, errors.Join(failures...)
@@ -244,6 +257,21 @@ func (f gatewayFamily) allowRun(ctx context.Context, input command.Input) (contr
 	return contracts.DataResult(listing), nil
 }
 
+func (f gatewayFamily) accessRun(ctx context.Context, input command.Input) (contracts.Result, error) {
+	value := input.Get(paramSetEnabled)
+	if value != placeOn && value != placeOff {
+		return contracts.Result{}, f.refuse(clitext.HostFaultGatewaySetValue, clitext.Params{clitext.ParamValue: value, clitext.ParamAllowed: placeOn + surfaceSeparator + placeOff})
+	}
+	if err := f.access.Set(ctx, value == placeOn); err != nil {
+		return contracts.Result{}, err
+	}
+	listing, err := f.listing(ctx)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	return contracts.DataResult(listing), nil
+}
+
 func (f gatewayFamily) gatewayOf(kind string) gateway.Gateway {
 	for _, dep := range f.sessions.gateways {
 		if dep.Gateway != nil && dep.Gateway.Manifest().Kind == kind {
@@ -335,6 +363,9 @@ func (f gatewayFamily) listing(ctx context.Context) (gatewayListing, error) {
 	person := people.Acting(principal)
 	policy := f.store.NoticePolicy()
 	listing := gatewayListing{Defaults: f.defaults(), Gateways: []gatewayRow{}}
+	if operator && f.access != nil {
+		listing.Access = accessRowOf(f.access.Status())
+	}
 	for _, dep := range f.sessions.gateways {
 		if dep.Gateway == nil {
 			continue
@@ -359,6 +390,17 @@ func (f gatewayFamily) rowOf(ctx context.Context, surface gateway.Gateway, polic
 		row.Chats = f.chatsOf(ctx, surface)
 	}
 	return row
+}
+
+func accessRowOf(status devicelink.Status) *gatewayAccess {
+	if !status.Configured {
+		return nil
+	}
+	row := gatewayAccess{Enabled: status.Enabled, Address: status.Listen}
+	if route, open := status.Best(); open {
+		row.Network, row.Address = route.Network(), route.Addresses[0]
+	}
+	return &row
 }
 
 func (f gatewayFamily) chatsOf(ctx context.Context, surface gateway.Gateway) *[]gatewayChat {
@@ -468,15 +510,25 @@ func askNames() []string {
 
 func (l gatewayListing) RenderText(messages *clitext.Messages, lang i18n.Language) (string, error) {
 	translator := messages.For(lang)
-	lines := make([]string, 0, len(l.Gateways)+1)
+	lines := make([]string, 0, len(l.Gateways)+listingHeadLines)
 	lines = append(lines, translator.Text(clitext.GatewayDefaultsLine, clitext.Params{
 		clitext.ParamSurfaces: surfacesText(translator, l.Defaults.Surfaces),
 		clitext.ParamAsk:      l.Defaults.Ask,
 	}))
+	if l.Access != nil {
+		lines = append(lines, l.Access.text(translator))
+	}
 	for _, row := range l.Gateways {
 		lines = append(lines, translator.Text(clitext.GatewayListRow, clitext.Params{clitext.ParamName: row.Name, clitext.ParamDisplay: row.DisplayName}))
 	}
 	return strings.Join(lines, "\n"), nil
+}
+
+func (a gatewayAccess) text(translator *clitext.Translator) string {
+	if !a.Enabled {
+		return translator.Text(clitext.GatewayAccessClosed, nil)
+	}
+	return translator.Text(clitext.GatewayAccessOpen, clitext.Params{clitext.ParamAddress: a.Address})
 }
 
 func surfacesText(translator *clitext.Translator, surfaces []string) string {

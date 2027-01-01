@@ -7876,6 +7876,11 @@
     "other": "the server did not stop cleanly"
   },
   {
+    "id": "cli.host.err.gateway_cut",
+    "description": "Refusal to use a gateway that is switched off, Gateway is its kind",
+    "other": "gateway {{.Gateway}} is switched off, so nothing is created on it: switch it on with gateway set first"
+  },
+  {
     "id": "cli.host.err.no_channel_admin",
     "description": "Error when setting the home while no gateway manages channels",
     "other": "no running gateway manages channels, so there is no home to set: start a gateway that does"
@@ -9288,6 +9293,11 @@
     "id": "cli.host.fault.follow_gateway",
     "description": "Error of a host command, gateway unknown",
     "other": "no gateway of this kind is installed"
+  },
+  {
+    "id": "cli.host.fault.follow_gateway_cut",
+    "description": "Error of a host command, the gateway is switched off",
+    "other": "the gateway is switched off, so it cannot follow the session: switch it on with gateway set first"
   },
   {
     "id": "cli.host.fault.follow_salon",

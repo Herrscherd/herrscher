@@ -114,6 +114,7 @@ const (
 	HostHandoffReport               = "cli.host.handoff.report"
 	HostErrMissingChannel           = "cli.host.err.missing_channel"
 	HostErrNoChannelAdmin           = "cli.host.err.no_channel_admin"
+	HostErrGatewayCut               = "cli.host.err.gateway_cut"
 	HostErrMissingName              = "cli.host.err.missing_name"
 	HostErrMissingNewName           = "cli.host.err.missing_new_name"
 	HostErrMissingPath              = "cli.host.err.missing_path"
@@ -406,6 +407,7 @@ func hostKeys() map[Key][]string {
 		HostHandoffReport:               {ParamTarget, ParamSource, ParamAccount, ParamReply, ParamBrief},
 		HostErrMissingChannel:           nil,
 		HostErrNoChannelAdmin:           nil,
+		HostErrGatewayCut:               {ParamGateway},
 		HostErrMissingName:              nil,
 		HostErrMissingNewName:           nil,
 		HostErrMissingPath:              nil,

@@ -65,10 +65,13 @@ func statusContent(instanceID string, snap health.Snapshot) string {
 		prefix, dot, word, uptime, snap.PingMS, snap.Sessions, metrics.TurnsCompleted, metrics.TurnsAbandoned, metrics.BridgeRestarts)
 }
 
-func statusLoop(ctx context.Context, channels gateway.ChannelReader, channelID string, hostState *state.State, monitor *health.Health, instanceID string) {
+func statusLoop(ctx context.Context, channels gateway.ChannelReader, channelID string, hostState *state.State, monitor *health.Health, instanceID string, enabled func() bool) {
 	ticker := time.NewTicker(statusInterval)
 	defer ticker.Stop()
 	render := func() {
+		if !enabled() {
+			return
+		}
 		snap := monitor.Snapshot(time.Now(), healthWindow)
 		content := statusContent(instanceID, snap)
 		messageID, err := channels.UpsertStatusMessage(ctx, channelID, hostState.StatusMessageID, content)

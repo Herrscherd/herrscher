@@ -7861,6 +7861,11 @@
     "other": "le serveur ne s'est pas arrêté proprement"
   },
   {
+    "id": "cli.host.err.gateway_cut",
+    "description": "Refus d'utiliser une passerelle coupée, Gateway est son genre",
+    "other": "la passerelle {{.Gateway}} est coupée, rien n'est créé dessus : rallume-la avec gateway set d'abord"
+  },
+  {
     "id": "cli.host.err.no_channel_admin",
     "description": "Error when setting the home while no gateway manages channels",
     "other": "aucune passerelle en marche ne gère de salons, donc pas de maison à définir : démarre une passerelle qui en gère"
@@ -9273,6 +9278,11 @@
     "id": "cli.host.fault.follow_gateway",
     "description": "Erreur d'une commande hôte, passerelle inconnue",
     "other": "aucune passerelle de ce type n'est installée"
+  },
+  {
+    "id": "cli.host.fault.follow_gateway_cut",
+    "description": "Erreur d'une commande hôte, passerelle coupée",
+    "other": "la passerelle est coupée, elle ne peut pas suivre la session : rallume-la avec gateway set d'abord"
   },
   {
     "id": "cli.host.fault.follow_salon",

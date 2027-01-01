@@ -16,6 +16,7 @@ func newFollowers(store *state.State, sessions *sessionTable, salons following.S
 		Salons:   salons,
 		Gateways: gatewaySets(sessions.gateways),
 		Rebind:   func(session string) bool { return sessions.Rebind(store, session) },
+		Cut:      gatewayCutOf(store),
 		Language: lang,
 		Clock:    sessions.clock,
 		Log:      log,

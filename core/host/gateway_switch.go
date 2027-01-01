@@ -11,6 +11,7 @@ import (
 
 type switchedControl struct {
 	gateway.SessionControl
+
 	kind  string
 	store *state.State
 }
@@ -51,15 +52,15 @@ func (c switchedControl) Interrupt(name string) bool {
 	return c.enabled() && c.SessionControl.Interrupt(name)
 }
 
-func (c switchedControl) Submit(name string, in gateway.Inbound) bool {
-	return c.enabled() && c.SessionControl.Submit(name, in)
+func (c switchedControl) Submit(name string, inbound gateway.Inbound) bool {
+	return c.enabled() && c.SessionControl.Submit(name, inbound)
 }
 
-func (c switchedControl) Send(ctx context.Context, name string, in gateway.Inbound) error {
+func (c switchedControl) Send(ctx context.Context, name string, inbound gateway.Inbound) error {
 	if !c.enabled() {
 		return gateway.ErrStaySilent
 	}
-	return c.SessionControl.Send(ctx, name, in)
+	return c.SessionControl.Send(ctx, name, inbound)
 }
 
 func (c switchedControl) Pick(name, value string) bool {
@@ -73,12 +74,25 @@ func (c switchedControl) Repos(ctx context.Context) ([]gateway.RepoRef, error) {
 	return c.SessionControl.Repos(ctx)
 }
 
+func (c switchedControl) Scrollback(name string) []gateway.ScrollbackLine {
+	if !c.enabled() {
+		return nil
+	}
+	return c.SessionControl.Scrollback(name)
+}
+
 func (c switchedControl) AgentVoices(gatewayKind string) []gateway.AgentVoice {
 	directory, ok := c.SessionControl.(gateway.AgentDirectory)
 	if !ok {
 		return nil
 	}
 	return directory.AgentVoices(gatewayKind)
+}
+
+func gatewayCutOf(store *state.State) func(kind string) bool {
+	return func(kind string) bool {
+		return !store.GatewayEnabled(kind)
+	}
 }
 
 func switchedOnSurfaces(store *state.State, surfaces []string) []string {

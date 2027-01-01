@@ -47,13 +47,13 @@ func TestGatewaySetSwitchesTheRowOffAndBackOn(t *testing.T) {
 	if _, err := family.setRun(operatorContext(), setInput("chat", placeOff)); err != nil {
 		t.Fatal(err)
 	}
-	if rowNamed(t, listingOf(operatorContext(), t, family), "chat").Enabled {
+	if rowNamed(t, listingOf(operatorContext(), t, family)).Enabled {
 		t.Fatal("the row of a switched-off gateway still says enabled")
 	}
 	if _, err := family.setRun(operatorContext(), setInput("chat", placeOn)); err != nil {
 		t.Fatal(err)
 	}
-	if !rowNamed(t, listingOf(operatorContext(), t, family), "chat").Enabled {
+	if !rowNamed(t, listingOf(operatorContext(), t, family)).Enabled {
 		t.Fatal("the row of a switched-on gateway says disabled")
 	}
 }

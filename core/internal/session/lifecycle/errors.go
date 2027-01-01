@@ -1,6 +1,7 @@
 package lifecycle
 
 import (
+	"errors"
 	"fmt"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -148,3 +149,6 @@ func failed(cause error, key clitext.Key, params clitext.Params) error {
 func notSaved(cause error) error {
 	return failed(cause, clitext.HostErrPersist, clitext.Params{})
 }
+
+// ErrGatewayCut is the reason a session is refused a gateway that is switched off.
+var ErrGatewayCut = errors.New("gateway is switched off")

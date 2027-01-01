@@ -44,7 +44,7 @@ func (w connectorWiring) family(service connectors.Service) *hosted.Family {
 	return hosted.NewFamily(hosted.Needs{
 		Service:     service,
 		Voice:       w.line,
-		Posts:       connectorPosts{line: w.line, ledger: operatorLedgerIn(service.Catalog().Dir())},
+		Posts:       connectorPosts{line: w.line, ledger: operatorLedgerIn(service.Catalog().Dir()), cut: gatewayCutOf(w.store)},
 		Reminders:   connectors.NewReminders(),
 		Sessions:    func() []string { return sessionNames(w.store) },
 		Texts:       w.messages.External,

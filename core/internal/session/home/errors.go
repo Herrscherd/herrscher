@@ -66,3 +66,16 @@ func (e *gatewayError) Phrase(messages *clitext.Messages, lang i18n.Language) st
 func (e *gatewayError) Unwrap() error {
 	return e.cause
 }
+
+// GatewayCutError reports a conversation asked on a gateway that is switched off.
+type GatewayCutError struct {
+	Gateway string
+}
+
+func (e *GatewayCutError) Error() string {
+	return e.Phrase(clitext.NewMessages(), i18n.English)
+}
+
+func (e *GatewayCutError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
+	return messages.For(lang).Text(clitext.HostErrGatewayCut, clitext.Params{clitext.ParamGateway: e.Gateway})
+}

@@ -247,9 +247,9 @@ func allReleased(released ...<-chan struct{}) <-chan struct{} {
 }
 
 func bindSessionControl(gws []Deps, hubCore *hub) {
-	for _, g := range gws {
-		if rcv, ok := g.Gateway.(gateway.SessionControlReceiver); ok {
-			rcv.BindSessionControl(switchedControl{SessionControl: hubCore, kind: g.Gateway.Manifest().Kind, store: hubCore.st})
+	for _, set := range gws {
+		if rcv, ok := set.Gateway.(gateway.SessionControlReceiver); ok {
+			rcv.BindSessionControl(switchedControl{SessionControl: hubCore, kind: set.Gateway.Manifest().Kind, store: hubCore.st})
 		}
 	}
 }
@@ -270,8 +270,8 @@ func startHubProbes(ctx context.Context, messages *clitext.Messages, gws []Deps,
 		go pingLoop(ctx, pr, monitor)
 	}
 	if options.StatusChannel != "" {
-		if cr := firstReader(gws); cr != nil {
-			go statusLoop(ctx, cr, options.StatusChannel, store, monitor, instID)
+		if cr, kind := firstReader(gws); cr != nil {
+			go statusLoop(ctx, cr, options.StatusChannel, store, monitor, instID, func() bool { return store.GatewayEnabled(kind) })
 		}
 	}
 }
@@ -353,13 +353,13 @@ func adminForHome(gws []Deps, current home.Ref, terminal gateway.ChannelAdmin) g
 	return firstAdmin(gws)
 }
 
-func firstReader(gws []Deps) gateway.ChannelReader {
+func firstReader(gws []Deps) (gateway.ChannelReader, string) {
 	for _, dep := range gws {
-		if dep.Reader != nil {
-			return dep.Reader
+		if dep.Reader != nil && dep.Gateway != nil {
+			return dep.Reader, dep.Gateway.Manifest().Kind
 		}
 	}
-	return nil
+	return nil, ""
 }
 
 func kindsOf(all []Deps) []string {

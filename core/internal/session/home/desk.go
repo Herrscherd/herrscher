@@ -27,21 +27,25 @@ type Admin interface {
 type Needs struct {
 	Messages *clitext.Messages
 	Home     Admin
+	HomeKind string
 	Terminal Admin
 	Gateways map[string]Admin
+	Cut      func(kind string) bool
 }
 
 // Desk opens, names and tidies the conversations of the sessions.
 type Desk struct {
 	messages *clitext.Messages
 	home     Admin
+	homeKind string
 	terminal Admin
 	gateways map[string]Admin
+	cut      func(kind string) bool
 }
 
 // New returns the desk of the given gateways.
 func New(needs Needs) *Desk {
-	return &Desk{messages: needs.Messages, home: needs.Home, terminal: needs.Terminal, gateways: needs.Gateways}
+	return &Desk{messages: needs.Messages, home: needs.Home, homeKind: needs.HomeKind, terminal: needs.Terminal, gateways: needs.Gateways, cut: needs.Cut}
 }
 
 // Wish is where the author of a new session wants it to talk. Current is the home of the daemon, Under the home asked instead, and Adopted the existing conversation to talk in.
@@ -57,11 +61,12 @@ type Place struct {
 	Home    Ref
 	Adopted string
 	admin   Admin
+	cut     bool
 }
 
-// ServedByChat reports whether a chat gateway serves the place: every adopted conversation has one, and a home has one or not.
+// ServedByChat reports whether a chat gateway serves the place: every adopted conversation has one, and a home has one or not, unless its gateway is switched off.
 func (p Place) ServedByChat() bool {
-	return p.Adopted != "" || KindOf(p.Home.Type).HasChatGateway()
+	return p.Adopted != "" || (!p.cut && KindOf(p.Home.Type).HasChatGateway())
 }
 
 // Announced reports whether a running gateway can announce the session there.
@@ -80,6 +85,9 @@ func (d *Desk) Choose(ctx context.Context, wish Wish) (Place, error) {
 		if wish.Terminal && place.admin == nil {
 			return Place{}, ErrNoChannelAdmin
 		}
+		if !wish.Terminal && wish.Adopted == "" && d.switchedOff(d.homeKind) {
+			place.admin, place.cut = nil, true
+		}
 		return place, nil
 	}
 	switch {
@@ -89,6 +97,8 @@ func (d *Desk) Choose(ctx context.Context, wish Wish) (Place, error) {
 		return Place{}, ErrConflictingPlacement
 	case place.admin == nil:
 		return Place{}, ErrNoChannelAdmin
+	case d.switchedOff(d.homeKind):
+		return Place{}, &GatewayCutError{Gateway: d.homeKind}
 	}
 	under, err := inspect(ctx, place.admin, wish.Under)
 	if err != nil {
@@ -98,15 +108,18 @@ func (d *Desk) Choose(ctx context.Context, wish Wish) (Place, error) {
 	return place, nil
 }
 
-// AnnouncedBy returns place served by the gateways its session follows. An adopted conversation of one gateway is announced and named through that gateway, never through the one of the home, and is not announced when that gateway is not running.
-func (d *Desk) AnnouncedBy(place Place, gateways []string) Place {
+// AnnouncedBy returns place served by the gateways its session follows. An adopted conversation of one gateway is announced and named through that gateway, never through the one of the home, and is not announced when that gateway is not running. It is refused when that gateway is switched off.
+func (d *Desk) AnnouncedBy(place Place, gateways []string) (Place, error) {
 	if place.Adopted == "" {
-		return place
+		return place, nil
+	}
+	if len(gateways) == 1 && d.switchedOff(gateways[0]) {
+		return Place{}, &GatewayCutError{Gateway: gateways[0]}
 	}
 	if admin, routed := d.route(false, gateways); routed {
 		place.admin = admin
 	}
-	return place
+	return place, nil
 }
 
 // Opened is the conversation of a new session. Owned tells it was opened for it.
@@ -118,6 +131,9 @@ type Opened struct {
 
 // Open opens the conversation of a new session at place, whose first words are in lang. An adopted conversation is taken as it is.
 func (d *Desk) Open(ctx context.Context, place Place, title string, lang i18n.Language) (Opened, error) {
+	if place.cut {
+		return Opened{}, nil
+	}
 	if place.Adopted != "" {
 		return Opened{Channel: place.Adopted, Type: TextType}, nil
 	}
@@ -151,6 +167,9 @@ func (d *Desk) OpenSalon(ctx context.Context, kind, under, title string, lang i1
 	admin := d.gateways[kind]
 	if admin == nil {
 		return "", ErrNoChannelAdmin
+	}
+	if d.switchedOff(kind) {
+		return "", &GatewayCutError{Gateway: kind}
 	}
 	place, err := inspect(ctx, admin, under)
 	if err != nil {
@@ -227,6 +246,10 @@ func (d *Desk) adminOf(talk Conversation) Admin {
 		return admin
 	}
 	return d.home
+}
+
+func (d *Desk) switchedOff(kind string) bool {
+	return d.cut != nil && kind != "" && d.cut(kind)
 }
 
 func (d *Desk) route(owned bool, gateways []string) (Admin, bool) {

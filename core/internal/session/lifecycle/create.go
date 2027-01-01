@@ -147,9 +147,13 @@ func (d *Desk) plan(ctx context.Context, wanted Wanted) (*birth, error) {
 	if err := checkBranches(wanted); err != nil {
 		return nil, err
 	}
+	announced, err := d.Homes.AnnouncedBy(talks, options.Gateways)
+	if err != nil {
+		return nil, err
+	}
 	return &birth{
 		wanted: wanted,
-		talks:  d.Homes.AnnouncedBy(talks, options.Gateways),
+		talks:  announced,
 		owed:   settled.Notices,
 		session: Session{
 			Name:       wanted.Name,

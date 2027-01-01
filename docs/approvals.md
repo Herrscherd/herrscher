@@ -320,10 +320,23 @@ operator may run it. An unknown gateway or a value other than `on` or `off` is r
 nothing is written. A switched-off gateway sends nothing (replies, chunks, notices, approval
 asks, files, launch messages, notices held by the quiet hours, operator posts) and accepts
 nothing (session messages, commands, buttons). The switch takes effect at once, without a
-restart. Messages written while the gateway is off are not replayed when it is switched back
-on: they are dropped, not queued. Pending approvals stay visible in the app and the terminal.
-New sessions do not bind to a switched-off gateway, and a session whose defaults are all
-switched off binds no gateway. `gateway list --json` reports `enabled` for each gateway.
+restart. Messages written while the gateway is off, and those it had not yet taken when it was
+cut, are not replayed when it is switched back on: switching it on forgets the read position of
+its salons, so each resumes at the latest message. Pending approvals stay visible in the app and
+the terminal.
+
+A switched-off gateway is also refused as a place for new work: a new session with no channel
+goes to no gateway, a home or a salon under a switched-off gateway is refused with nothing
+created, and `session follow` and adoption of a salon are refused for it. The status message of
+the gateway is no longer updated while it is off and keeps its last content. The scrollback
+it would serve is empty. Operator posts left by a previous run in a switched-off gateway are
+neither withdrawn nor announced as abandoned: they stay in the ledger, without an attempt
+counted, and are handled at the next start once the gateway is on again.
+
+Not covered by the switch: the listing of sessions, the archiving of the channels of a session
+that is closed, and what a gateway writes on its own initiative without going through the host,
+such as a text it composes itself to refuse a message. `gateway list --json` reports `enabled`
+for each gateway.
 
 During the window the daemon holds every notice it would send to a gateway. The
 rule is checked at each send: the account notices of new sessions, the project and

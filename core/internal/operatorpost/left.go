@@ -17,6 +17,11 @@ type Restart struct {
 	Gateways []gateway.Gateway
 	Quiet    quiet.Gate
 	Undrawn  func()
+	Cut      func(kind string) bool
+}
+
+func (r Restart) switchedOff(kind string) bool {
+	return r.Cut != nil && r.Cut(kind)
 }
 
 type abandonKey struct {
@@ -52,7 +57,7 @@ func (l *Ledger) WithdrawLeft(ctx context.Context, restart Restart) ([]Record, e
 			settled = append(settled, record.Token)
 			continue
 		}
-		if ctx.Err() != nil {
+		if ctx.Err() != nil || restart.switchedOff(record.Gateway) {
 			remainders[record.Token] = leftOutcome{untried: true}
 			continue
 		}

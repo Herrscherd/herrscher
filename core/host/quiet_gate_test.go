@@ -1,6 +1,7 @@
 package host
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -49,6 +50,13 @@ func quietAtNoon(t *testing.T, window approval.QuietHours) quiet.Gate {
 	return quietGateOf(storeWithWindow(t, window), quietNoon, runAfter)
 }
 
+func noticeState(t *testing.T) *state.State {
+	t.Helper()
+	return state.NewStateWith(filepath.Join(t.TempDir(), "state.json"), func(name string, data []byte, perm os.FileMode) error {
+		return os.WriteFile(name, data, perm)
+	})
+}
+
 func accountNotice() contracts.Notice {
 	return contracts.Notice{Code: contracts.CodeAccountFallback, Args: []contracts.Arg{contracts.Text("From", "work"), contracts.Text("To", "perso")}}
 }
@@ -56,7 +64,7 @@ func accountNotice() contracts.Notice {
 func TestQuietWindowHoldsAccountNoticesOffTheGatewayButKeepsThemOnTheSocket(t *testing.T) {
 	recorder := &socketRecorder{}
 	chatGateway := newNoticeGateway()
-	sessions := newSessionTable(tableNeeds{messages: clitext.NewMessages(), gateways: []Deps{{Gateway: chatGateway, Admin: labeledAdmin{"chat"}}}, quiet: quietAtNoon(t, windowAroundNoon())})
+	sessions := newSessionTable(tableNeeds{messages: clitext.NewMessages(), store: noticeState(t), gateways: []Deps{{Gateway: chatGateway, Admin: labeledAdmin{"chat"}}}, quiet: quietAtNoon(t, windowAroundNoon())})
 	sessions.notices = recorder.sink()
 	notices := newHomeNotices(sessions)
 
@@ -73,7 +81,7 @@ func TestQuietWindowHoldsAccountNoticesOffTheGatewayButKeepsThemOnTheSocket(t *t
 
 func TestOutsideTheQuietWindowAccountNoticesReachTheGateway(t *testing.T) {
 	chatGateway := newNoticeGateway()
-	sessions := newSessionTable(tableNeeds{messages: clitext.NewMessages(), gateways: []Deps{{Gateway: chatGateway, Admin: labeledAdmin{"chat"}}}, quiet: quietAtNoon(t, windowAfterNoon())})
+	sessions := newSessionTable(tableNeeds{messages: clitext.NewMessages(), store: noticeState(t), gateways: []Deps{{Gateway: chatGateway, Admin: labeledAdmin{"chat"}}}, quiet: quietAtNoon(t, windowAfterNoon())})
 	notices := newHomeNotices(sessions)
 
 	notices.Notify(t.Context(), "", home.Ref{ID: "home", Type: "forum"}, nil, "chan-1", i18n.English, accountNotice())

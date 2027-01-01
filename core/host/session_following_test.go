@@ -70,7 +70,7 @@ func followedRegistry(t *testing.T, recorded state.Session, onArchive func(sessi
 	giveLocalSources(sessions, options)
 	reg := commandregistry.New(clitext.NewMessages())
 	err := buildRegistry(t.Context(), registryAssembly{
-		admins:    channelAdminsOf(sessions.gateways, home.Ref{}),
+		admins:    channelAdminsOf(sessions.gateways, home.Ref{}, nil),
 		options:   options,
 		store:     st,
 		registry:  reg,

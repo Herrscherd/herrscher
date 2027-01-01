@@ -61,6 +61,7 @@ type botSnapshot struct {
 
 // NewDirectory builds the directory of store. environ is the environment of the
 // daemon, as os.Environ returns it: only the entries naming a bot token are kept.
+// A nil log uses the default logger.
 func NewDirectory(store *Store, environ []string, log *slog.Logger, running RunningSession) *Directory {
 	if log == nil {
 		log = slog.Default()
@@ -114,7 +115,7 @@ func (d *Directory) SessionVoices(gatewayKind string) []gateway.AgentVoice {
 }
 
 func (d *Directory) composedVoices(gatewayKind string) ([]gateway.AgentVoice, map[string]bots.Rule) {
-	voices, botRules := d.voicesLocked(gatewayKind)
+	voices, botRules := d.ruledVoices(gatewayKind)
 	for index := range voices {
 		voices[index].Presence = botRules[voices[index].Agent].Presence(d.running.Designation(voices[index].Agent, gatewayKind))
 	}
@@ -122,7 +123,7 @@ func (d *Directory) composedVoices(gatewayKind string) ([]gateway.AgentVoice, ma
 	return voices, botRules
 }
 
-func (d *Directory) voicesLocked(gatewayKind string) ([]gateway.AgentVoice, map[string]bots.Rule) {
+func (d *Directory) ruledVoices(gatewayKind string) ([]gateway.AgentVoice, map[string]bots.Rule) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	rules := d.currentLocked()

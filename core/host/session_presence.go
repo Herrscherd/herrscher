@@ -19,7 +19,8 @@ func newSessionPresence(gws []Deps, store *state.State, voices *agent.Directory,
 			}
 			return desk.RefreshBot(ctx, agentName)
 		},
-		Log: log,
+		Wait: botStandingWait,
+		Log:  log,
 	})
 }
 

@@ -122,6 +122,33 @@ func TestFailedRefreshRetriesAtMostOncePerMinute(t *testing.T) {
 	}
 }
 
+func TestAFailedFirstPassWithAnEmptyTextIsRetried(t *testing.T) {
+	f := newFixture(t)
+	f.errs = []error{errPlatform}
+	f.show("")
+	f.watch.Round(t.Context())
+	f.clock = f.clock.Add(time.Minute)
+	f.watch.Round(t.Context())
+	if len(f.calls) != 2 {
+		t.Fatalf("an empty text that failed was not sent again: calls %v", f.calls)
+	}
+}
+
+func TestTheFormerTextIsSentAgainAfterAFailedChange(t *testing.T) {
+	f := newFixture(t)
+	f.show(textSet)
+	f.watch.Round(t.Context())
+	f.errs = []error{errPlatform}
+	f.show(textShown)
+	f.watch.Round(t.Context())
+	f.show(textSet)
+	f.clock = f.clock.Add(time.Minute)
+	f.watch.Round(t.Context())
+	if len(f.calls) != 3 {
+		t.Fatalf("the former text was not sent after a change that may have applied: calls %v", f.calls)
+	}
+}
+
 func TestRecoveredRefreshStopsRetrying(t *testing.T) {
 	f := newFixture(t)
 	f.errs = []error{errPlatform}

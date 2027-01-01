@@ -171,7 +171,8 @@ func (c commands) setBot(ctx context.Context, input command.Input) (contracts.Re
 	if plan.empty() {
 		return contracts.Result{}, errNothingToSet
 	}
-	if err := c.Agents.KnownBotGateway(gateway); err != nil {
+	err = c.Agents.KnownBotGateway(gateway)
+	if err != nil {
 		return contracts.Result{}, c.botRefused(err)
 	}
 	current, err := c.Agents.BotRule(name, gateway)

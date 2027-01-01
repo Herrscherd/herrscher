@@ -166,11 +166,11 @@ func sessionSwitchOf(input command.Input) (sessionSwitch, error) {
 	if !given {
 		return sessionSwitch{}, nil
 	}
-	on, err := bots.ParseSwitch(paramShowSession, text)
+	shown, err := bots.ParseSwitch(paramShowSession, text)
 	if err != nil {
 		return sessionSwitch{}, err
 	}
-	return sessionSwitch{given: true, on: on}, nil
+	return sessionSwitch{given: true, on: shown}, nil
 }
 
 func (s sessionSwitch) shows() bool {

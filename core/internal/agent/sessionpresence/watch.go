@@ -83,17 +83,17 @@ func (w *Watch) forgetAbsent(voices []Voice) {
 	for index := range voices {
 		listed[key{agent: voices[index].Agent, kind: voices[index].Kind}] = true
 	}
-	for id := range w.memories {
-		if !listed[id] {
-			delete(w.memories, id)
+	for bot := range w.memories {
+		if !listed[bot] {
+			delete(w.memories, bot)
 		}
 	}
 }
 
 func (w *Watch) follow(ctx context.Context, voice *Voice) {
-	id := key{agent: voice.Agent, kind: voice.Kind}
-	last, known := w.memories[id]
-	if known && last.shown == voice.Text {
+	bot := key{agent: voice.Agent, kind: voice.Kind}
+	last, known := w.memories[bot]
+	if known && !last.failing && last.shown == voice.Text {
 		return
 	}
 	now := w.needs.Now()
@@ -102,13 +102,13 @@ func (w *Watch) follow(ctx context.Context, voice *Voice) {
 	}
 	err := w.refresh(ctx, voice)
 	if err == nil || errors.Is(err, gateway.ErrNoOwnBot) {
-		w.memories[id] = memory{shown: voice.Text}
+		w.memories[bot] = memory{shown: voice.Text}
 		return
 	}
 	if !last.failing {
 		w.needs.Log.Warn("bot presence not refreshed", "agent", voice.Agent, "gateway", voice.Kind, "err", err)
 	}
-	w.memories[id] = memory{shown: last.shown, failing: true, failedAt: now}
+	w.memories[bot] = memory{shown: last.shown, failing: true, failedAt: now}
 }
 
 func (w *Watch) refresh(ctx context.Context, voice *Voice) error {

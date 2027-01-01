@@ -14,6 +14,7 @@ import (
 
 type statusRecorder struct {
 	gateway.ChannelReader
+
 	upserts int
 }
 
@@ -23,9 +24,7 @@ func (r *statusRecorder) UpsertStatusMessage(context.Context, string, string, st
 }
 
 func TestTheStatusMessageIsNotUpdatedWhileItsGatewayIsCutAndResumesAtSwitchOn(t *testing.T) {
-	store := state.NewStateWith(filepath.Join(t.TempDir(), "state.json"), func(name string, data []byte, perm os.FileMode) error {
-		return os.WriteFile(name, data, perm)
-	})
+	store := state.NewStateWith(filepath.Join(t.TempDir(), "state.json"), os.WriteFile)
 	reader := &statusRecorder{}
 	enabled := func() bool { return store.GatewayEnabled("chat") }
 	monitor := health.NewHealth(time.Now())

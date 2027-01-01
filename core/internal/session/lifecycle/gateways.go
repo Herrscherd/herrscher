@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/session/home"
 )
 
 const maxGateways = 16
@@ -23,7 +23,7 @@ func (d *Desk) gatewaysOf(list string, chatServesHome bool) ([]string, error) {
 	if chosen := gatewaysIn(list); len(chosen) > 0 {
 		for _, kind := range chosen {
 			if d.gatewayCut(kind) {
-				return nil, refused(ErrGatewayCut, clitext.HostErrGatewayCut, clitext.Params{clitext.ParamGateway: kind})
+				return nil, &home.GatewayCutError{Gateway: kind}
 			}
 		}
 		return chosen, nil

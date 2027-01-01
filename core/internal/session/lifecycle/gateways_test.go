@@ -75,8 +75,9 @@ func TestGatewaysRefusesAnExplicitGatewayThatIsCut(t *testing.T) {
 		DefaultGateways: fixedGateways([]string{"chat"}),
 		GatewayCut:      func(kind string) bool { return kind == "alpha" },
 	})
-	if _, err := desk.gatewaysOf("chat,alpha", true); !errors.Is(err, ErrGatewayCut) {
-		t.Fatalf("gatewaysOf with a cut gateway named = %v, want ErrGatewayCut", err)
+	_, err := desk.gatewaysOf("chat,alpha", true)
+	if cut, ok := errors.AsType[*home.GatewayCutError](err); !ok || cut.Gateway != "alpha" {
+		t.Fatalf("gatewaysOf with a cut gateway named = %v, want alpha refused", err)
 	}
 	if got, err := desk.gatewaysOf("chat", true); err != nil || !slices.Equal(got, []string{"chat"}) {
 		t.Fatalf("gatewaysOf with only switched-on gateways = %v, %v", got, err)

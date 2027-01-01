@@ -18,9 +18,7 @@ func (scrollbackControl) Scrollback(string) []gateway.ScrollbackLine {
 }
 
 func TestAGatewayCutFromTheSessionsReceivesNoScrollback(t *testing.T) {
-	store := state.NewStateWith(filepath.Join(t.TempDir(), "state.json"), func(name string, data []byte, perm os.FileMode) error {
-		return os.WriteFile(name, data, perm)
-	})
+	store := state.NewStateWith(filepath.Join(t.TempDir(), "state.json"), os.WriteFile)
 	control := switchedControl{SessionControl: scrollbackControl{}, kind: "chat", store: store}
 
 	if err := store.ChangeGatewayEnabled("chat", false); err != nil {

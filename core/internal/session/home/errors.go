@@ -76,6 +76,7 @@ func (e *GatewayCutError) Error() string {
 	return e.Phrase(clitext.NewMessages(), i18n.English)
 }
 
+// Phrase says in lang which gateway is switched off.
 func (e *GatewayCutError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
 	return messages.For(lang).Text(clitext.HostErrGatewayCut, clitext.Params{clitext.ParamGateway: e.Gateway})
 }

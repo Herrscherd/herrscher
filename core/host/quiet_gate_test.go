@@ -52,9 +52,7 @@ func quietAtNoon(t *testing.T, window approval.QuietHours) quiet.Gate {
 
 func noticeState(t *testing.T) *state.State {
 	t.Helper()
-	return state.NewStateWith(filepath.Join(t.TempDir(), "state.json"), func(name string, data []byte, perm os.FileMode) error {
-		return os.WriteFile(name, data, perm)
-	})
+	return state.NewStateWith(filepath.Join(t.TempDir(), "state.json"), os.WriteFile)
 }
 
 func accountNotice() contracts.Notice {

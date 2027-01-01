@@ -97,6 +97,7 @@ func TestTableResumesParkedTurnOnlyForLiveSessions(t *testing.T) {
 
 func TestTableResumesEveryParkedTurnAfterADayCapChange(t *testing.T) {
 	table := idleTable()
+	table.store.Sessions = []state.Session{{Name: "a"}, {Name: "b"}}
 	first, _, _ := newNamedParkingDriver(t, "a", &lockedGate{})
 	second, _, _ := newNamedParkingDriver(t, "b", &lockedGate{})
 	table.register(first)

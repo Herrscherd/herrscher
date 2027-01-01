@@ -141,10 +141,12 @@ func (d *Desk) plan(ctx context.Context, wanted Wanted) (*birth, error) {
 		return nil, err
 	}
 	settled := d.Launches.Settle(ctx, runtime, payment)
-	if err := d.Launches.CheckConnection(ctx, settled.Runtime, settled.Account, wanted.Connection); err != nil {
+	err = d.Launches.CheckConnection(ctx, settled.Runtime, settled.Account, wanted.Connection)
+	if err != nil {
 		return nil, err
 	}
-	if err := checkBranches(wanted); err != nil {
+	err = checkBranches(wanted)
+	if err != nil {
 		return nil, err
 	}
 	announced, err := d.Homes.AnnouncedBy(talks, options.Gateways)

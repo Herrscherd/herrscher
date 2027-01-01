@@ -3,9 +3,11 @@ package botdoor
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 
 	"github.com/Herrscherd/herrscher-contracts/gateway"
+	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/agent/bots"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
@@ -45,6 +47,7 @@ type Needs struct {
 	SpentToday func(agentName, gatewayKind string) (float64, error)
 	ReadsOnly  func(session string) bool
 	Opens      func(ctx context.Context, agentName string) (Opening, error)
+	Visible    func(agentName string, principal authz.Principal) bool
 }
 
 // Door holds back the messages the bot of an agent must not answer.
@@ -90,6 +93,13 @@ func (d *Door) Creation(ctx context.Context, agentName string) (bool, error) {
 	}
 	people := d.needs.People()
 	principal := people.Identified(authz.PrincipalFrom(ctx))
+	opening, openErr := d.needs.Opens(ctx, agentName)
+	if _, refused := errors.AsType[*agent.VisibilityRefusedError](openErr); refused {
+		return false, gateway.ErrStaySilent
+	}
+	if openErr == nil && !d.needs.Visible(opening.Agent, principal) {
+		return false, gateway.ErrStaySilent
+	}
 	guest, err := people.Guest(principal)
 	if err != nil || !guest {
 		return false, err
@@ -98,9 +108,8 @@ func (d *Door) Creation(ctx context.Context, agentName string) (bool, error) {
 	if !named {
 		return false, gateway.ErrStaySilent
 	}
-	opening, err := d.needs.Opens(ctx, agentName)
-	if err != nil {
-		slog.WarnContext(ctx, "runtime of a new session not known: the bot stays silent", "agent", agentName, "gateway", gatewayKind, "err", err)
+	if openErr != nil {
+		slog.WarnContext(ctx, "runtime of a new session not known: the bot stays silent", "agent", agentName, "gateway", gatewayKind, "err", openErr)
 		return false, gateway.ErrStaySilent
 	}
 	if opening.Agent == "" || !d.needs.Voices.HasToken(gatewayKind, opening.Agent) {
@@ -122,12 +131,18 @@ func (d *Door) judge(ctx context.Context, session, gatewayKind string) (judgment
 		return judgment{}, false, nil
 	}
 	agentName := d.needs.AgentOf(session)
-	if agentName == "" || !d.needs.Voices.HasToken(gatewayKind, agentName) {
+	if agentName == "" {
 		return judgment{}, false, nil
 	}
 	people := d.needs.People()
 	principal := people.Identified(authz.PrincipalFrom(ctx))
 	if principal.ID == "" {
+		return judgment{}, false, nil
+	}
+	if !d.needs.Visible(agentName, principal) {
+		return judgment{}, true, gateway.ErrStaySilent
+	}
+	if !d.needs.Voices.HasToken(gatewayKind, agentName) {
 		return judgment{}, false, nil
 	}
 	rule, err := d.needs.Rules.BotRule(agentName, gatewayKind)

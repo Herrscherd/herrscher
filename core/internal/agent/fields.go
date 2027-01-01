@@ -13,6 +13,7 @@ const (
 	FieldHost            Field = hostFile
 	FieldAccount         Field = accountFile
 	FieldAccountFallback Field = accountFallbackFile
+	FieldVisibility      Field = visibilityFile
 )
 
 const (
@@ -45,6 +46,8 @@ func (r *Roster) Set(name string, field Field, value string) error {
 		return store.SetAccount(name, value)
 	case FieldAccountFallback:
 		return r.setFallback(name, strings.TrimSpace(value))
+	case FieldVisibility:
+		return r.setVisibility(name, value)
 	}
 	return &ProfileValueError{Field: string(field), Value: value}
 }
@@ -80,6 +83,17 @@ func (r *Roster) clearFallback(name string, value Switch) error {
 		return err
 	}
 	return r.needs.Store.SetFallbackModel(name, "", "")
+}
+
+func (r *Roster) setVisibility(name, value string) error {
+	visibility, err := ParseVisibility(value)
+	if err != nil {
+		return err
+	}
+	if org, limited := visibility.Organisation(); limited && !r.needs.OrgKnown(org) {
+		return &UnknownOrganisationError{Name: org}
+	}
+	return r.needs.Store.SetVisibility(name, visibility)
 }
 
 func splitTags(text string) []string {

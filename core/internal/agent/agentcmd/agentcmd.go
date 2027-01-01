@@ -41,6 +41,7 @@ const (
 	verbSetReply           = "set-reply"
 	verbSetSoul            = "set-soul"
 	verbSetTags            = "set-tags"
+	verbSetVisibility      = "set-visibility"
 	verbShared             = "shared"
 	verbTemplates          = "templates"
 	verbSetShared          = "set-shared"
@@ -145,6 +146,7 @@ func (c commands) family() (command.FamilyNode, error) {
 		set(verbSetHost, agent.FieldHost),
 		set(verbSetAccount, agent.FieldAccount),
 		set(verbSetFallback, agent.FieldAccountFallback),
+		set(verbSetVisibility, agent.FieldVisibility),
 		changeNamed(verbSetBudget, c.setCaps).
 			Param(string(agent.CapSessionCost), clitext.CmdParamAgentSessionCost, false),
 		changeNamed(verbSetMemoryBudget, c.setCaps).

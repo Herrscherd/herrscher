@@ -119,6 +119,7 @@ func governedLevels() map[string]contracts.Level {
 	m["agent set-default-reviewer"] = contracts.LevelWrite
 	m["agent set-description"] = contracts.LevelWrite
 	m["agent set-fallback"] = contracts.LevelWrite
+	m["agent set-visibility"] = contracts.LevelWrite
 	m["agent set-host"] = contracts.LevelWrite
 	m["agent set-language"] = contracts.LevelWrite
 	m["agent set-memory-budget"] = contracts.LevelWrite

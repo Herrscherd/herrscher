@@ -45,6 +45,7 @@ func TestAgentFamilyLeavesAreDeclaredInTheTree(t *testing.T) {
 		{verb: "set-host", role: contracts.RoleOperator, sessions: command.SessionAsks, effect: contracts.EffectWrite, resource: "agent", params: name + "," + value},
 		{verb: "set-account", role: contracts.RoleOperator, sessions: command.SessionAsks, effect: contracts.EffectWrite, resource: "agent", params: name + "," + value},
 		{verb: "set-fallback", role: contracts.RoleOperator, sessions: command.SessionAsks, effect: contracts.EffectWrite, resource: "agent", params: name + "," + value},
+		{verb: "set-visibility", role: contracts.RoleOperator, sessions: command.SessionAsks, effect: contracts.EffectWrite, resource: "agent", params: name + "," + value},
 		{verb: "set-budget", role: contracts.RoleOperator, sessions: command.SessionAsks, effect: contracts.EffectWrite, resource: "agent", params: name + ",session-cost"},
 		{verb: "set-memory-budget", role: contracts.RoleOperator, sessions: command.SessionAsks, effect: contracts.EffectWrite, resource: "agent", params: name + ",memory-recall,skills-menu,skills-expansion"},
 		{verb: "set-default", role: contracts.RoleOperator, sessions: command.SessionAsks, effect: contracts.EffectWrite, resource: "agent", params: "name"},

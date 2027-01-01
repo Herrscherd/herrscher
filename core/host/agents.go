@@ -83,9 +83,15 @@ func mountAgents(ctx context.Context, reg *cli.Registry, host agentHost) error {
 			SoulSessionsOf:      host.soulSessionsOf,
 			PullRequestAgentsOf: host.pullRequestAgentsOf,
 			MCPServers:          host.mcpServers,
+			OrgKnown:            host.orgKnown,
 			Log:                 operatorLogger(host.warnings),
 		}),
 	})
+}
+
+func (h agentHost) orgKnown(org string) bool {
+	_, known := h.store.FindOrg(org)
+	return known
 }
 
 func (h agentHost) knowsHost(name string) bool {
@@ -189,4 +195,11 @@ func sessionTitleOrName(session *state.Session) string {
 		return session.Title
 	}
 	return session.Name
+}
+
+func memberOf(store *state.State) agent.InOrganisation {
+	return func(org, person string) bool {
+		_, member := store.OrgRoleOf(org, person)
+		return member
+	}
 }

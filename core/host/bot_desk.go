@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"log/slog"
 	"slices"
 	"time"
 
@@ -44,6 +45,9 @@ func newBotDoor(door *frontDoor, needs hubNeeds) *botdoor.Door {
 			runtime, err := needs.foresee(ctx, launch.Wish{Agent: agentName})
 			return botdoor.Opening{Agent: runtime.Agent, HoldsReading: gates.Gated(runtime.Vendor)}, err
 		},
+		Visible: func(agentName string, principal authz.Principal) bool {
+			return visibleTo(store, needs.agents, needs.log, agentName, principal)
+		},
 		IsOperator: func(identity string) bool {
 			person, linked := store.PersonOf(identity)
 			return linked && person == authz.LocalPersonID
@@ -52,6 +56,14 @@ func newBotDoor(door *frontDoor, needs hubNeeds) *botdoor.Door {
 			return usagefeed.SpentToday(needs.partDir, func(session string) bool { return botOwnsSession(store, session, agentName, kind) })
 		},
 	})
+}
+
+func visibleTo(store *state.State, agents *agent.Store, log *slog.Logger, agentName string, principal authz.Principal) bool {
+	actor, err := store.ActorOfPrincipal(principal.ID)
+	if err != nil {
+		actor = authz.Actor{}
+	}
+	return agent.Gate{Profiles: agents, Belongs: memberOf(store), Log: log}.Require(actor.Person, agentName) == nil
 }
 
 func botOwnsSession(store *state.State, sessionName, agentName, kind string) bool {

@@ -70,7 +70,7 @@ func newLifecycleDesk(ctx context.Context, assembly lifecycleAssembly) *lifecycl
 		PlanRetirement:   forgecmd.Retirements{Messages: assembly.messages, Desk: assembly.forge, Language: lang, Wanted: records.RetiresAfterMerge, Log: log}.Plan,
 		RetireProjection: skillview.ProjectionRetirer(assembly.options.StatePath),
 		ProjectChanged:   projectChangesOf(ctx, assembly.sessions).ProjectChanged,
-		Agents:           sessionstore.Agents{Profiles: assembly.agents},
+		Agents:           sessionstore.Agents{Profiles: assembly.agents, Belongs: memberOf(assembly.store), Log: log},
 		Projects:         owned,
 		Rooms:            sessionstore.Rooms{Records: records, Hosts: assembly.hosts},
 		Processes:        sessionstore.Processes{Store: assembly.store, Supervisor: assembly.supervisor},

@@ -21,6 +21,7 @@ type RosterNeeds struct {
 	SoulSessionsOf      func(ctx context.Context, agent, fingerprint string) []SoulSession
 	PullRequestAgentsOf func() []string
 	MCPServers          func(ctx context.Context, name string) MCPSource
+	OrgKnown            func(org string) bool
 	Log                 *slog.Logger
 }
 

@@ -122,6 +122,8 @@ type Agent struct {
 	CreatedAt   string
 	// AccountFallback is the per-agent account fallback switch, from <home>/account-fallback.
 	AccountFallback   Switch
+	Visibility        Visibility
+	VisibilityErr     error
 	FallbackVendor    string
 	FallbackModel     string
 	SessionCostBudget float64

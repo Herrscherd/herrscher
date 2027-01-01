@@ -141,6 +141,8 @@ const (
 	HostErrSoulDayCap               = "cli.host.err.soul_day_cap"
 	HostErrAgentValue               = "cli.host.err.agent_value"
 	HostErrAgentHasBot              = "cli.host.err.agent_has_bot"
+	HostErrAgentVisibility          = "cli.host.err.agent_visibility"
+	HostErrVisibilityOrg            = "cli.host.err.visibility_org"
 	HostErrAgentSkillsBudgetRead    = "cli.host.err.agent_skills_budget_read"
 	HostErrMissingTo                = "cli.host.err.missing_to"
 	HostErrConflictingChannel       = "cli.host.err.conflicting_channel"
@@ -420,6 +422,8 @@ func hostKeys() map[Key][]string {
 		HostErrSoulDayCap:               {ParamCap, ParamSpent},
 		HostErrAgentValue:               {ParamField, ParamValue},
 		HostErrAgentHasBot:              {ParamName},
+		HostErrAgentVisibility:          {ParamAgent},
+		HostErrVisibilityOrg:            {ParamName},
 		HostErrAgentSkillsBudgetRead:    {ParamName},
 		HostErrMissingTo:                nil,
 		HostErrConflictingChannel:       nil,

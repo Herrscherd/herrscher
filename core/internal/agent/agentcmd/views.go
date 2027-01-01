@@ -35,6 +35,7 @@ type profileView struct {
 	Host            string  `json:"host"`
 	Account         string  `json:"account"`
 	AccountFallback string  `json:"accountFallback"`
+	Visibility      string  `json:"visibility"`
 	FallbackVendor  string  `json:"fallbackVendor"`
 	FallbackModel   string  `json:"fallbackModel"`
 	SessionCost     float64 `json:"sessionCostBudget"`
@@ -231,6 +232,7 @@ func viewOfAgent(current *agent.Agent, isDefault bool) profileView {
 		Host:            current.Host,
 		Account:         current.Account,
 		AccountFallback: switchWord(current.AccountFallback),
+		Visibility:      current.EffectiveVisibility().String(),
 		FallbackVendor:  current.FallbackVendor,
 		FallbackModel:   current.FallbackModel,
 		SessionCost:     current.SessionCostBudget,

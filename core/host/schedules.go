@@ -41,7 +41,7 @@ func mountScheduleFamily(reg *cli.Registry, messages *clitext.Messages, lang lan
 			Book:         scheduleBook{State: store},
 			Projects:     scheduleProjects{store: store},
 			ActorOf:      store.ActorOfPrincipal,
-			RequireAgent: func(name string) error { return requireScheduledAgent(agents, name) },
+			RequireAgent: func(person, name string) error { return requireScheduledAgent(agents, store, person, name) },
 			SessionLive:  func(name string) bool { return liveSessionNamed(store, name) },
 			Fire:         fire,
 		}),
@@ -61,11 +61,11 @@ func currentScheduleTime(messages *clitext.Messages) (time.Time, error) {
 	return clock(), nil
 }
 
-func requireScheduledAgent(agents agentLookup, name string) error {
+func requireScheduledAgent(agents agentLookup, store *state.State, person, name string) error {
 	if _, ok := agents.Get(name); !ok {
 		return &agent.UnknownError{Name: name}
 	}
-	return nil
+	return agent.Gate{Profiles: agents, Belongs: memberOf(store), Log: slog.Default()}.Require(person, name)
 }
 
 func liveSessionNamed(sessions sessionLister, name string) bool {

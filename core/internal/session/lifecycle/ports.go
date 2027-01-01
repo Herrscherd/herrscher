@@ -84,10 +84,11 @@ type Defaults struct {
 	SessionCost float64
 }
 
-// Agents reads what the agents set for the sessions they run.
+// Agents reads what the agents set for the sessions they run, and refuses a person the use of an agent.
 type Agents interface {
 	Profile(name string) (Profile, bool)
 	SoulFingerprint(name string) (string, error)
+	Require(person, name string) error
 }
 
 // Profile is what an agent sets for its sessions. The zero profile sets nothing.

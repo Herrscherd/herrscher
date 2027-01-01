@@ -64,6 +64,14 @@ type fakeAgents struct {
 	known    map[string]bool
 	profiles map[string]Agent
 	roster   []Agent
+	refuse   func(person, name string) error
+}
+
+func (f fakeAgents) Require(person, name string) error {
+	if f.refuse == nil {
+		return nil
+	}
+	return f.refuse(person, name)
 }
 
 func (f fakeAgents) Get(name string) (Agent, bool) {

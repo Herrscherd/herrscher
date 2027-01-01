@@ -83,7 +83,6 @@ func mountAgents(ctx context.Context, reg *cli.Registry, host agentHost) error {
 			SoulSessionsOf:      host.soulSessionsOf,
 			PullRequestAgentsOf: host.pullRequestAgentsOf,
 			MCPServers:          host.mcpServers,
-			Belongs:             memberOf(host.store),
 			OrgKnown:            host.orgKnown,
 			Log:                 operatorLogger(host.warnings),
 		}),

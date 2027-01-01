@@ -18,19 +18,12 @@ type AgentProfiles interface {
 // Agents gives the settings of the agents to the life of the sessions, and says who may make them work.
 type Agents struct {
 	Profiles AgentProfiles
-	Belongs  agent.InOrganisation
+	Gate     agent.Gate
 }
 
-// Require refuses person the use of the agent called name when its visibility excludes them. An empty name needs no agent, and an agent that does not exist is refused by the sessions that name it.
+// Require refuses person the use of the agent called name when its visibility excludes them.
 func (a Agents) Require(person, name string) error {
-	if name == "" {
-		return nil
-	}
-	known, found := a.Profiles.Get(name)
-	if !found {
-		return nil
-	}
-	return agent.MayUse(person, known, a.Belongs)
+	return a.Gate.Require(person, name)
 }
 
 // Profile returns what the agent named name sets for its sessions.

@@ -420,7 +420,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 		turnReviews:  sessionforge.NewTurnReviews(deps.forge, log),
 	})
 	schedules := newHostScheduler(store, runningHub, sessions.Seed, clock, tick, log)
-	coordinator := newCoordinator(runningHub, cohorts, deps, store, sessions)
+	coordinator := newCoordinator(runningHub, cohorts, deps, store, sessions, log)
 	served := runningHub.serving(coordinator, schedules, suite)
 	runningHub.records.turnReviews.Bind(served.delegateReview)
 	err = mountCommandTree(ctx, deps, served)

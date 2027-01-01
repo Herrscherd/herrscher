@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"io"
+	"log/slog"
 
 	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -28,12 +29,12 @@ type agentLookup interface {
 	List() ([]agent.Agent, error)
 }
 
-func newCoordinator(sessionsOf *hub, cohorts *coordination.Cohorts, deps *hostEngines, store *state.State, sessions *sessionTable) *coordination.Coordinator {
+func newCoordinator(sessionsOf *hub, cohorts *coordination.Cohorts, deps *hostEngines, store *state.State, sessions *sessionTable, log *slog.Logger) *coordination.Coordinator {
 	modes := postureview.Modes{Store: store, Gates: ungatedBackend}
 	return coordination.New(coordination.Needs{
 		Messages:  sessionsOf.messages,
 		Sessions:  coordinationview.Sessions{Recorded: store, Lifecycle: sessionsOf, SetDone: store.SetTaskDone},
-		Agents:    coordinationview.Agents{Roster: deps.agents, Belongs: memberOf(store)},
+		Agents:    coordinationview.Agents{Roster: deps.agents, Gate: agent.Gate{Profiles: deps.agents, Belongs: memberOf(store), Log: log}},
 		Worktrees: coordinationview.Worktrees{Worktreer: deps.wt},
 		Postures: coordinationview.Postures{
 			Gates:    ungatedBackend,

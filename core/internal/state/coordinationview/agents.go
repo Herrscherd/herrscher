@@ -13,8 +13,8 @@ type Roster interface {
 
 // Agents reads the agents a task can be given to.
 type Agents struct {
-	Roster  Roster
-	Belongs agent.InOrganisation
+	Roster Roster
+	Gate   agent.Gate
 }
 
 // Get returns the agent called name.
@@ -28,11 +28,7 @@ func (a Agents) Get(name string) (coordination.Agent, bool) {
 
 // Require refuses the agent called name to a person its visibility excludes.
 func (a Agents) Require(person, name string) error {
-	current, found := a.Roster.Get(name)
-	if !found {
-		return nil
-	}
-	return agent.MayUse(person, current, a.Belongs)
+	return a.Gate.Require(person, name)
 }
 
 // List returns every agent.

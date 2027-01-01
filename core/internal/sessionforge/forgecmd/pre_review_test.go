@@ -33,10 +33,10 @@ func duoBeforeOpen() sessionforge.Duo {
 	return sessionforge.Duo{BeforePullRequest: true, Reviewer: preReviewAgent}
 }
 
-func openAs(t *testing.T, reg *cli.Registry, principal authz.Principal) error {
+func openAs(t *testing.T, reg *cli.Registry, principal authz.Principal, flags ...string) error {
 	t.Helper()
 	ctx := authz.WithPrincipal(t.Context(), principal)
-	_, err := dispatchText(ctx, reg, []string{"session", "pr", "open", "--name", "alpha", "--title", "Titre"})
+	_, err := dispatchText(ctx, reg, append([]string{"session", "pr", "open", "--name", "alpha", "--title", "Title"}, flags...))
 	return err
 }
 
@@ -71,6 +71,25 @@ func TestPreReviewStartsTheDefaultReviewerAndRefusesWhileItRuns(t *testing.T) {
 	}
 	if len(remote.Opened) != 0 {
 		t.Fatalf("forge opened %d pull requests while the review runs, want none", len(remote.Opened))
+	}
+}
+
+func TestPreReviewReadsTheWorkAgainstTheBaseThatWasAsked(t *testing.T) {
+	dir := sessionforgetest.Clone(t)
+	st := sessionforgetest.StateWith(t, &state.Session{Dir: dir, Agent: "builder"})
+	addReviewerSession(t, st)
+	coord := &reviewDelegate{reviewer: reviewerSession}
+	reg := preReviewRegistry(t, st, &forgefake.Fake{}, duoBeforeOpen(), coord)
+
+	if err := openAs(t, reg, selfPrincipal(), "--base", "release"); !errors.Is(err, sessionforge.ErrReviewAwaited) {
+		t.Fatalf("open = %v, want the review awaited", err)
+	}
+	if len(coord.requests) != 1 {
+		t.Fatalf("delegations = %d, want 1", len(coord.requests))
+	}
+	task := coord.requests[0].Task
+	if !strings.Contains(task, "Base: release\n") || !strings.Contains(task, "Head commit: "+headOf(t, dir)+"\n") {
+		t.Fatalf("brief = %q, want the asked base and the head commit", task)
 	}
 }
 
@@ -113,6 +132,19 @@ func TestPreReviewIsSkippedWhenTheReviewerRunsTheSessionsAgent(t *testing.T) {
 
 	if err := openAs(t, reg, selfPrincipal()); err != nil {
 		t.Fatalf("open by a session of the reviewer agent = %v, want it to proceed", err)
+	}
+	if len(coord.requests) != 0 {
+		t.Fatalf("delegations = %d, want none", len(coord.requests))
+	}
+}
+
+func TestPreReviewIsSkippedWithoutADefaultReviewer(t *testing.T) {
+	st := sessionforgetest.StateWith(t, &state.Session{Dir: sessionforgetest.Clone(t), Agent: "builder"})
+	coord := &reviewDelegate{reviewer: reviewerSession}
+	reg := preReviewRegistry(t, st, &forgefake.Fake{Pull: forgefake.OpenPull(t)}, sessionforge.Duo{BeforePullRequest: true}, coord)
+
+	if err := openAs(t, reg, selfPrincipal()); err != nil {
+		t.Fatalf("open without a default reviewer = %v, want it to proceed", err)
 	}
 	if len(coord.requests) != 0 {
 		t.Fatalf("delegations = %d, want none", len(coord.requests))

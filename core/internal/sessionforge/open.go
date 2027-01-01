@@ -21,8 +21,6 @@ type Draft struct {
 
 // Open opens the pull request of the session name for the branch it has pushed, and records it.
 func (d *Desk) Open(ctx context.Context, name string, draft Draft, delegate Delegate) (contractsforge.PullRequest, error) {
-	ctx, cancel := d.bounded(ctx)
-	defer cancel()
 	if err := d.needs.Store.ReservePullRequest(name); err != nil {
 		return contractsforge.PullRequest{}, refuse(err, Facts{Session: name})
 	}
@@ -38,9 +36,12 @@ func (d *Desk) Open(ctx context.Context, name string, draft Draft, delegate Dele
 	if err != nil {
 		return contractsforge.PullRequest{}, err
 	}
-	if err := d.awaitPreReview(ctx, sess, tree, delegate); err != nil {
+	err = d.awaitPreReview(ctx, sess, tree, draft.Base, delegate)
+	if err != nil {
 		return contractsforge.PullRequest{}, err
 	}
+	ctx, cancel := d.bounded(ctx)
+	defer cancel()
 	opened, err := d.open(ctx, tree, draft)
 	if err != nil {
 		return contractsforge.PullRequest{}, err
@@ -61,18 +62,22 @@ func (d *Desk) open(ctx context.Context, tree workTree, draft Draft) (contractsf
 	if err != nil {
 		return contractsforge.PullRequest{}, err
 	}
-	base := draft.Base
-	if base == "" {
-		base, err = tree.defaultBranch(ctx)
-		if err != nil {
-			return contractsforge.PullRequest{}, err
-		}
+	base, err := tree.baseOr(ctx, draft.Base)
+	if err != nil {
+		return contractsforge.PullRequest{}, err
 	}
 	client, err := d.needs.Open(ctx, repo.Host(), credentials)
 	if err != nil {
 		return contractsforge.PullRequest{}, err
 	}
 	return client.OpenPullRequest(ctx, contractsforge.PullRequestDraft{Repo: repo, Head: branch, Base: base, Title: draft.Title, Body: draft.Body, Draft: draft.Draft})
+}
+
+func (w workTree) baseOr(ctx context.Context, asked string) (string, error) {
+	if asked != "" {
+		return asked, nil
+	}
+	return w.defaultBranch(ctx)
 }
 
 func (w workTree) head(ctx context.Context) (string, error) {

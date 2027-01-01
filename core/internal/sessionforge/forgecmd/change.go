@@ -42,6 +42,7 @@ func (c commands) open(name naming) command.LeafNode {
 			clitext.ParamURL:    opened.URL,
 		}))
 	}).
+		Bound(c.Limit+c.SpawnLimit).
 		ValueParam(paramTitle, clitext.CmdParamSessionPRTitle, true).
 		ValueParam(paramBody, clitext.CmdParamSessionPRBody, false).
 		ValueParam(paramBase, clitext.CmdParamSessionPRBase, false).

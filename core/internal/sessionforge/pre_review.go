@@ -8,6 +8,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
+	"github.com/Herrscherd/herrscher/core/termpaint"
 )
 
 // ErrReviewAwaited refuses the pull request of a session until the default reviewer has read its work.
@@ -20,7 +21,7 @@ type Duo struct {
 	Reviewer          string
 }
 
-func (d *Desk) awaitPreReview(ctx context.Context, sess Session, tree workTree, delegate Delegate) error {
+func (d *Desk) awaitPreReview(ctx context.Context, sess Session, tree workTree, base string, delegate Delegate) error {
 	duo := d.needs.Duo()
 	if !d.reviewsBeforeOpen(ctx, sess, duo) {
 		return nil
@@ -28,7 +29,7 @@ func (d *Desk) awaitPreReview(ctx context.Context, sess Session, tree workTree, 
 	d.reviewStarts.Lock()
 	defer d.reviewStarts.Unlock()
 	if sess.AgentReview == nil {
-		return d.startPreReview(ctx, sess, tree, duo, delegate)
+		return d.startPreReview(ctx, sess, tree, base, duo.Reviewer, delegate)
 	}
 	if sess.AgentReview.Running() {
 		return refuse(ErrReviewAwaited, Facts{Session: sess.Name, Value: sess.AgentReview.Session})
@@ -43,27 +44,27 @@ func (d *Desk) reviewsBeforeOpen(ctx context.Context, sess Session, duo Duo) boo
 	return authz.PrincipalFrom(ctx).Session == sess.Name
 }
 
-func (d *Desk) startPreReview(ctx context.Context, sess Session, tree workTree, duo Duo, delegate Delegate) error {
+func (d *Desk) startPreReview(ctx context.Context, sess Session, tree workTree, asked, agent string, delegate Delegate) error {
 	head, err := tree.head(ctx)
 	if err != nil {
 		return err
 	}
-	base, err := tree.defaultBranch(ctx)
+	base, err := tree.baseOr(ctx, asked)
 	if err != nil {
 		return err
 	}
 	brief, err := d.needs.Messages.Text(d.needs.Language(sess.Name), clitext.SessionPRPreReviewBrief, clitext.Params{
-		clitext.ParamName: sess.Name,
-		clitext.ParamBase: base,
+		clitext.ParamName: termpaint.Escape(sess.Name).String(),
+		clitext.ParamBase: termpaint.Escape(base).String(),
 		clitext.ParamHead: head,
 	})
 	if err != nil {
 		return err
 	}
-	asked := forge.AgentReview{Agent: duo.Reviewer, Commit: head, State: forge.AgentReviewRunning}
-	reviewer, err := d.startReview(ctx, sess.Name, brief, asked, delegate)
+	review := forge.AgentReview{Agent: agent, Commit: head, State: forge.AgentReviewRunning}
+	reviewer, err := d.startReview(ctx, sess.Name, brief, review, delegate)
 	if err != nil {
-		slog.Warn("default reviewer not started before the pull request", "session", sess.Name, "agent", duo.Reviewer, "err", err)
+		slog.Warn("default reviewer not started before the pull request", "session", sess.Name, "agent", agent, "err", err)
 		return nil
 	}
 	return refuse(ErrReviewAwaited, Facts{Session: sess.Name, Value: reviewer})

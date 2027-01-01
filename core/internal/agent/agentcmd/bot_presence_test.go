@@ -69,6 +69,16 @@ func TestBotSetPresenceRefusesWhenTheListIsUnreadable(t *testing.T) {
 	}
 }
 
+func TestBotSetPresenceRefusesAPartialList(t *testing.T) {
+	opened := deskWithRin(t, runningGateway)
+	platform := presencePlatform(t, opened)
+	platform.standing.Partial = true
+	requireKey(t, opened.refused(t, "bot", "set", "--name", rin, "--gateway", runningGateway, "--activity", playingActivity), clitext.HostErrBotPlatform)
+	if rule := storedRule(t, opened); rule.Activity != "" {
+		t.Fatalf("a presence refused for a partial list was stored: %+v", rule)
+	}
+}
+
 func TestBotSetPresenceRefusesAnAgentWithoutItsOwnBot(t *testing.T) {
 	opened := deskWithRin(t, runningGateway)
 	platform := presencePlatform(t, opened)

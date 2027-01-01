@@ -140,7 +140,7 @@ func TestRenameReadsTheDirectoryBeforeRenamingLiveBots(t *testing.T) {
 
 func TestRenameRefusesTokenNotSyncedWithTheVault(t *testing.T) {
 	key := BotTokenKey("chat", "rin")
-	fixture := renameWith(t, []string{key + "=" + testSecret}, map[string]string{})
+	fixture := renameWith(t, []string{key + "=" + testSecret}, make(map[string]string))
 
 	_, err := fixture.roster.Rename(context.Background(), "rin", "ren")
 	var keyErr *BotKeyError
@@ -263,7 +263,7 @@ func TestRenameReportsLiveBotsThatCouldNotFollow(t *testing.T) {
 }
 
 func TestRenameWithoutBotKeepsThePlainRename(t *testing.T) {
-	fixture := renameWith(t, nil, map[string]string{})
+	fixture := renameWith(t, nil, make(map[string]string))
 
 	if _, err := fixture.roster.Rename(context.Background(), "rin", "ren"); err != nil {
 		t.Fatalf("rename: %v", err)

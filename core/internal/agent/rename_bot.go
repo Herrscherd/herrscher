@@ -46,18 +46,19 @@ type tokenState struct {
 
 // Rename gives an agent a new name. Its bot tokens, on every gateway kind, move with it into the vault and the directory, and its live bots take the new name. A name already taken, or a token key that cannot move, refuses the rename before anything is written.
 func (r *Roster) Rename(ctx context.Context, name, newName string) (Renamed, error) {
-	err := r.needs.Store.CheckRename(name, newName)
-	if err != nil {
+	if err := r.needs.Store.CheckRename(name, newName); err != nil {
 		return Renamed{}, err
 	}
 	moves, err := r.tokenMoves(ctx, name, newName)
 	if err != nil {
 		return Renamed{}, err
 	}
-	if err = r.writeTokens(ctx, moves); err != nil {
+	err = r.writeTokens(ctx, moves)
+	if err != nil {
 		return Renamed{}, err
 	}
-	if err = r.needs.Store.Rename(name, newName); err != nil {
+	err = r.needs.Store.Rename(name, newName)
+	if err != nil {
 		return Renamed{}, r.restoreTokens(ctx, moves, err)
 	}
 	r.needs.Voices.MoveTokens(moves)
@@ -160,11 +161,11 @@ func (r *Roster) keyPairs(ctx context.Context, name, newName string) ([]keyPair,
 	kinds := r.heldKinds(name, vaultKeys)
 	pairs := make([]keyPair, 0, len(kinds))
 	for _, kind := range kinds {
-		from, to := BotTokenKey(kind, name), BotTokenKey(kind, newName)
-		if from != to {
+		oldKey, newKey := BotTokenKey(kind, name), BotTokenKey(kind, newName)
+		if oldKey != newKey {
 			pairs = append(pairs, keyPair{
-				from:         from,
-				to:           to,
+				from:         oldKey,
+				to:           newKey,
 				sharedFrom:   len(BotTokenSharers(kind, name, others)) > 0,
 				sharedTarget: len(BotTokenSharers(kind, newName, others)) > 0,
 			})
@@ -214,8 +215,8 @@ func (r *Roster) vaultKeys(ctx context.Context) ([]string, error) {
 }
 
 func (r *Roster) tokenState(ctx context.Context, pairs []keyPair) (tokenState, error) {
-	keys := make([]string, 0, 2*len(pairs))
-	envValues := make(map[string]string, 2*len(pairs))
+	keys := make([]string, 0, len(pairs)+len(pairs))
+	envValues := make(map[string]string, cap(keys))
 	for _, pair := range pairs {
 		keys = append(keys, pair.from, pair.to)
 		if value, found := r.needs.Voices.envValue(pair.from); found {
@@ -225,7 +226,7 @@ func (r *Roster) tokenState(ctx context.Context, pairs []keyPair) (tokenState, e
 			envValues[pair.to] = value
 		}
 	}
-	vaultValues := map[string]string{}
+	vaultValues := make(map[string]string)
 	if r.needs.Tokens != nil {
 		read, err := r.needs.Tokens.Values(ctx, keys)
 		if err != nil {

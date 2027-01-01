@@ -126,3 +126,32 @@ func TestGarbledVisibilityFileIsReadAsOwnerOnly(t *testing.T) {
 		t.Fatalf("garbled file read as %v (%v), want owner with an error", got.EffectiveVisibility(), got.VisibilityErr)
 	}
 }
+
+func TestRosterRefusesAVisibilityNamingAnUnknownOrganisation(t *testing.T) {
+	st := NewStore(t.TempDir())
+	if _, err := st.Create(CreateSpec{Name: "cedar", Backend: "cedar"}); err != nil {
+		t.Fatalf("seed agent: %v", err)
+	}
+	roster := NewRoster(RosterNeeds{Store: st, OrgKnown: func(string) bool { return false }})
+	err := roster.Set("cedar", FieldVisibility, "org:ghost")
+	if unknown, ok := errors.AsType[*UnknownOrganisationError](err); !ok || unknown.Name != "ghost" {
+		t.Fatalf("Set gave %v, want the organisation ghost refused", err)
+	}
+	if got, _ := st.Get("cedar"); got.Visibility.String() != "everyone" {
+		t.Fatalf("visibility = %q after a refused change, want everyone", got.Visibility.String())
+	}
+}
+
+func TestRosterStoresAVisibilityNamingAKnownOrganisation(t *testing.T) {
+	st := NewStore(t.TempDir())
+	if _, err := st.Create(CreateSpec{Name: "cedar", Backend: "cedar"}); err != nil {
+		t.Fatalf("seed agent: %v", err)
+	}
+	roster := NewRoster(RosterNeeds{Store: st, OrgKnown: func(org string) bool { return org == "vsk" }})
+	if err := roster.Set("cedar", FieldVisibility, "org:vsk"); err != nil {
+		t.Fatalf("Set: %v", err)
+	}
+	if got, _ := st.Get("cedar"); got.Visibility.String() != "org:vsk" {
+		t.Fatalf("visibility = %q, want org:vsk", got.Visibility.String())
+	}
+}

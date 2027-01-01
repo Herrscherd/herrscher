@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
 
 // Family is the word every agent command starts with.
@@ -54,7 +55,7 @@ type SoulDrafter interface {
 	Draft(ctx context.Context, prompt string) (string, error)
 }
 
-// Needs is everything the commands are built from. Language is the language of the operator. Memories counts what an agent remembers, and answers false when the count is not known or the caller may not have it. Plugin dispatches a command as the caller, which is how the picture of a connector is read. Soul writes drafts of souls. BotPending counts the approvals waiting in the sessions an agent runs on a gateway. BotDesk gives the bot desk of a running gateway kind, and BotCredential tells what the daemon holds of the bot token of an agent on a gateway. BotWait bounds the reading of a bot desk.
+// Needs is everything the commands are built from. Language is the language of the operator. Memories counts what an agent remembers, and answers false when the count is not known or the caller may not have it. Plugin dispatches a command as the caller, which is how the picture of a connector is read. Soul writes drafts of souls. BotPending counts the approvals waiting in the sessions an agent runs on a gateway. BotDesk gives the bot desk of a running gateway kind, and BotCredential tells what the daemon holds of the bot token of an agent on a gateway. BotWait bounds the reading of a bot desk. BotMappings gives the role each platform group is mapped to, and BotApprovers lists the people who may answer requests.
 type Needs struct {
 	Messages       *clitext.Messages
 	Language       func() i18n.Language
@@ -64,6 +65,8 @@ type Needs struct {
 	BotDesk        func(kind string) (gateway.BotDesk, bool)
 	BotCredential  func(ctx context.Context, name, kind string) (BotCredential, bool)
 	BotWait        time.Duration
+	BotMappings    func() (map[string]authz.Role, error)
+	BotApprovers   func() ([]authz.Approver, error)
 	RunningSession agent.RunningSession
 	Plugin         func(ctx context.Context, args []string) (contracts.Result, error)
 	Soul           SoulDrafter

@@ -1357,7 +1357,23 @@ come from the gateway: `handle`, `server`, `connectedAt`, `latencyMs`, `profile`
 bounded to five seconds; a slow or failing platform gives the daemon facts with
 `partial` set to `true`. An agent with no bot of its own on the gateway gets the
 daemon facts only, with no error. A field the daemon does not know is left out, not
-guessed. The roles, the approvers and the sensitive waits are not read yet.
+guessed. The sensitive waits are not read yet.
+
+`access.roles` lists, by name, the groups of the platform (the roles of a server, for
+instance) that the role map links to `member` or `viewer`, and `access.rolesScope` says
+in the language of the caller what those groups open. A group that is not in the role
+map is left out, and so is a mapped group the gateway does not name. Both fields are
+omitted when no group is linked, or when the platform or the role map cannot be read.
+They are changed with `herrscher role map add <group> <role>` and
+`herrscher role map remove <group>`.
+
+`access.approvers` lists the people who may answer approval requests, as
+`{"name","scope"}` entries, owners first, then by name. `scope` is a sentence in the
+language of the caller: an owner answers every request, an operator answers their own
+and those naming no one, except those only the owner may answer. The list is the same
+on every gateway. An identity that holds a role but belongs to no person is not listed.
+The field is omitted when the people cannot be read. The role of a person is changed
+with `herrscher role grant`.
 
 `herrscher bot set rin discord --active off` sets how `rin` answers on `discord`.
 It takes `--active on|off`, `--answers-to mentions,replies,private` (empty answers

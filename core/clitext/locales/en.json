@@ -17367,6 +17367,26 @@
     "other": "paused"
   },
   {
+    "id": "cli.host.bot.roles_member",
+    "description": "Word of bot show: what the platform groups mapped to the member role may do",
+    "other": "sessions and commands"
+  },
+  {
+    "id": "cli.host.bot.roles_viewer",
+    "description": "Word of bot show: what the platform groups mapped to the viewer role may do",
+    "other": "read only"
+  },
+  {
+    "id": "cli.host.bot.approver_owner",
+    "description": "Word of bot show: the approval requests an owner may answer",
+    "other": "every request"
+  },
+  {
+    "id": "cli.host.bot.approver_operator",
+    "description": "Word of bot show: the approval requests an operator may answer",
+    "other": "their own requests and those naming no one, except those only the owner may answer"
+  },
+  {
     "id": "cli.host.err.bot_value",
     "description": "Reply of a host command, err bot value",
     "other": "{{.Field}} takes {{.Choices}}, not {{.Value}}"

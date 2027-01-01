@@ -54,6 +54,11 @@ type desk struct {
 	platform gateway.BotDesk
 	held     *agentcmd.BotCredential
 	session  string
+
+	mappings     map[string]authz.Role
+	mappingsErr  error
+	approvers    []authz.Approver
+	approversErr error
 }
 
 type fakeDrafter struct {
@@ -92,6 +97,12 @@ func newDesk(t *testing.T, tokenHolders ...string) *desk {
 		Soul:           opened.drafter,
 		BotWait:        testBotWait,
 		RunningSession: opened.runningSession,
+		BotMappings: func() (map[string]authz.Role, error) {
+			return opened.mappings, opened.mappingsErr
+		},
+		BotApprovers: func() ([]authz.Approver, error) {
+			return opened.approvers, opened.approversErr
+		},
 		BotDesk: func(string) (gateway.BotDesk, bool) {
 			return opened.platform, opened.platform != nil
 		},

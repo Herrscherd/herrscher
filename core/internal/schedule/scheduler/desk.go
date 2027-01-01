@@ -35,7 +35,7 @@ type DeskNeeds struct {
 	Book         Book
 	Projects     Projects
 	ActorOf      func(principalID string) (authz.Actor, error)
-	RequireAgent func(name string) error
+	RequireAgent func(person, name string) error
 	SessionLive  func(name string) bool
 	Fire         func(ctx context.Context, name string) error
 }
@@ -76,6 +76,9 @@ func (d *Desk) Add(principal authz.Principal, sched schedule.Schedule, now time.
 	if err != nil {
 		return err
 	}
+	if agentErr := d.requireAgent(creator, sched.Agent); agentErr != nil {
+		return agentErr
+	}
 	sched.CreatedAt = stampOf(now)
 	sched.CreatedBy = creator.Label()
 	sched.ProjectID = project.ID
@@ -99,6 +102,9 @@ func (d *Desk) Pause(principal authz.Principal, name string) error {
 
 // Resume lets the schedule called name fire again and counts its cadence from now.
 func (d *Desk) Resume(principal authz.Principal, name string, now time.Time) error {
+	if err := d.requireNamedAgent(principal, name); err != nil {
+		return err
+	}
 	if err := d.setPaused(principal, name, false); err != nil {
 		return err
 	}
@@ -112,17 +118,33 @@ func (d *Desk) Fire(ctx context.Context, principal authz.Principal, name string)
 			return err
 		}
 	}
+	if err := d.requireNamedAgent(principal, name); err != nil {
+		return err
+	}
 	return d.needs.Fire(ctx, name)
 }
 
 func (d *Desk) checkNew(sched schedule.Schedule, now time.Time) error {
-	if err := schedule.Validate(sched, now); err != nil {
-		return err
-	}
-	if sched.Agent == "" {
+	return schedule.Validate(sched, now)
+}
+
+func (d *Desk) requireNamedAgent(principal authz.Principal, name string) error {
+	sched, found := named(d.All(), name)
+	if !found {
 		return nil
 	}
-	return d.needs.RequireAgent(sched.Agent)
+	actor, err := d.needs.ActorOf(principal.ID)
+	if err != nil {
+		return err
+	}
+	return d.requireAgent(actor, sched.Agent)
+}
+
+func (d *Desk) requireAgent(actor authz.Actor, agentName string) error {
+	if agentName == "" || actor.Principal == authz.LocalPrincipal {
+		return nil
+	}
+	return d.needs.RequireAgent(actor.Person, agentName)
 }
 
 func (d *Desk) projectOf(sched schedule.Schedule) (Project, error) {

@@ -99,7 +99,7 @@ func newBench(t *testing.T) *bench {
 			Book:         bench.book,
 			Projects:     noProjects{},
 			ActorOf:      func(string) (authz.Actor, error) { return authz.PersonActor("sam"), nil },
-			RequireAgent: requireScout,
+			RequireAgent: func(_, name string) error { return requireScout(name) },
 			SessionLive:  func(string) bool { return false },
 			Fire:         bench.fire,
 		}),

@@ -233,12 +233,12 @@ func (s *Session) Run(ctx context.Context) {
 	s.Engine.Run(running)
 }
 
-// Bind changes who follows the session while it runs.
 // RenameAgent makes the events this session publishes from now on name the agent called to, when it ran the agent called from.
 func (s *Session) RenameAgent(from, to string) {
 	s.Signature.RenameAgent(from, to)
 }
 
+// Bind changes who follows the session while it runs.
 func (s *Session) Bind(following audience.Following) {
 	s.Audience.Bind(following)
 	s.Salons.Reconcile()

@@ -1407,6 +1407,14 @@ profile, and `bot show` tells which. When a change of the agent picture cannot r
 gateway, the agent picture still changes and the reply names each gateway that did
 not follow. `bot show` reports the flag as `profile.inheritsImage`.
 
+`--inherit-name on|off` does the same for the nickname: `on` writes the name of the agent as
+the nickname of the bot and keeps the rule, `off` only changes the rule. `--inherit-name on`
+cannot be combined with `--nickname` in one command. A `--nickname` alone sets the nickname
+and turns the rule off. `--inherit-image on --inherit-name on` is sent to the gateway in one call.
+`agent rename` gives the new name to each bot whose rule is on, and the reply names each gateway
+that did not follow. A rename is still refused while the agent holds a bot token. `bot show`
+reports the flag as `profile.inheritsName`.
+
 The presence of the bot next to its name is set by `--status VALUE` and `--activity VALUE`,
 whose values are the ones the gateway offers (`bot show` lists them under
 `presence.statuses` and `presence.activities`), and by `--activity-text TEXT`, one line of

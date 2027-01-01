@@ -27,6 +27,19 @@ type fakeDesk struct {
 	blockWrite bool
 	refreshes  int
 	refreshErr error
+	placeIDs   map[string]string
+	placeErr   error
+}
+
+func (f *fakeDesk) FindBotPlace(_ context.Context, _, text string) (string, error) {
+	if f.placeErr != nil {
+		return "", f.placeErr
+	}
+	identifier, found := f.placeIDs[text]
+	if !found {
+		return "", gateway.ErrUnknownBotPlace
+	}
+	return identifier, nil
 }
 
 func (f *fakeDesk) BotStanding(ctx context.Context, _ string, _ i18n.Language) (gateway.BotStanding, error) {

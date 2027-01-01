@@ -154,6 +154,12 @@ func (r *Roster) SetReply(name string, rule gateway.ReplyRule, channels []Channe
 	return r.needs.Store.SetReplyWithChannels(name, rule, channels)
 }
 
+// AddChannel makes an agent answer in one more conversation, after the ones it already answers in, and drops the voices read before.
+func (r *Roster) AddChannel(name string, channel Channel) (ChannelPlacement, error) {
+	defer r.needs.Voices.InvalidateVoices()
+	return r.needs.Store.AddChannel(name, channel)
+}
+
 // Rename gives an agent a new name. An agent that has its own bot on a gateway keeps its name, since the bot token is filed under it.
 func (r *Roster) Rename(name, newName string) error {
 	if err := r.refuseWithBot(name); err != nil {

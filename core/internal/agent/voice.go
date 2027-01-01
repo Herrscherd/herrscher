@@ -146,6 +146,16 @@ func (s *Store) Channels(name string) ([]Channel, error) {
 	return channels, nil
 }
 
+// ErrNeverAnswers is returned when an agent never answers, whatever its channels.
+var ErrNeverAnswers = errors.New("the agent never answers")
+
+// ChannelPlacement is the outcome of [Store.AddChannel].
+type ChannelPlacement struct {
+	Previous gateway.ReplyRule
+	Channels []Channel
+	Added    bool
+}
+
 // SetReplyWithChannels replaces the channels and the reply rule of an existing
 // agent. Both are checked before anything is written, then the channels are
 // written and the rule after them. When the rule cannot be written, the channels
@@ -158,6 +168,42 @@ func (s *Store) SetReplyWithChannels(name string, rule gateway.ReplyRule, channe
 	if err != nil {
 		return err
 	}
+	return writeVoice(name, home, rule, normalizeChannels(channels))
+}
+
+// AddChannel adds a conversation to the channels of an agent, unless it is already listed.
+func (s *Store) AddChannel(name string, channel Channel) (ChannelPlacement, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	home, err := s.home(name)
+	if err != nil {
+		return ChannelPlacement{}, err
+	}
+	previous, err := s.Reply(name)
+	if err != nil {
+		return ChannelPlacement{}, err
+	}
+	if previous == gateway.ReplyNever {
+		return ChannelPlacement{}, ErrNeverAnswers
+	}
+	listed, err := s.Channels(name)
+	if err != nil {
+		return ChannelPlacement{}, err
+	}
+	placement := ChannelPlacement{Previous: previous, Channels: listed, Added: !slices.Contains(listed, channel)}
+	if !placement.Added && previous == gateway.ReplyInChannels {
+		return placement, nil
+	}
+	if placement.Added {
+		placement.Channels = slices.Concat(listed, []Channel{channel})
+	}
+	if err := writeVoice(name, home, gateway.ReplyInChannels, placement.Channels); err != nil {
+		return ChannelPlacement{}, err
+	}
+	return placement, nil
+}
+
+func writeVoice(name, home string, rule gateway.ReplyRule, channels []Channel) error {
 	ruleText, err := ruleFileText(rule)
 	if err != nil {
 		return err
@@ -191,7 +237,7 @@ func ruleFileText(rule gateway.ReplyRule) ([]byte, error) {
 
 func channelsFileText(channels []Channel) ([]byte, error) {
 	var out strings.Builder
-	for _, channel := range normalizeChannels(channels) {
+	for _, channel := range channels {
 		if !channel.valid() {
 			return nil, ErrBadChannel
 		}

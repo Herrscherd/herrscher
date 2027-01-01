@@ -17650,5 +17650,55 @@
     "id": "cli.host.fault.notice_app",
     "description": "Refusal of the command notice route for an event that only reaches the app, Value is the event",
     "other": "{{.Value}} notices stay in the app: no gateway receives them, so no route sets them"
+  },
+  {
+    "id": "cli.host.bot.place",
+    "description": "Reply of a host command, bot place added a conversation the agent answers in",
+    "other": "bot of {{.Name}} now answers in {{.Channels}}."
+  },
+  {
+    "id": "cli.host.bot.place_already",
+    "description": "Reply of a host command, bot place found the conversation already listed",
+    "other": "{{.Name}} already answers in {{.Channel}}, nothing added."
+  },
+  {
+    "id": "cli.host.err.bot_place_missing",
+    "description": "Reply of a host command, err bot place without a conversation",
+    "other": "missing conversation: name the channel or its identifier"
+  },
+  {
+    "id": "cli.host.err.bot_place_no_desk",
+    "description": "Reply of a host command, err bot place on a gateway that cannot look up a conversation by name",
+    "other": "gateway {{.Gateway}} cannot find a conversation by name"
+  },
+  {
+    "id": "cli.host.err.bot_place_unknown",
+    "description": "Reply of a host command, err bot place no conversation the bot can write in",
+    "other": "this bot reaches no conversation named {{.Channel}} on {{.Gateway}} where it can write"
+  },
+  {
+    "id": "cli.host.err.bot_place_ambiguous",
+    "description": "Reply of a host command, err bot place several conversations share the name",
+    "other": "several conversations are named {{.Channel}}, give the identifier of the one to place"
+  },
+  {
+    "id": "cli.host.err.bot_place_unreachable",
+    "description": "Reply of a host command, err bot place the platform did not answer",
+    "other": "the platform of {{.Gateway}} did not answer, try again"
+  },
+  {
+    "id": "cli.host.err.bot_place_never",
+    "description": "Reply of a host command, err bot place the agent never answers",
+    "other": "agent {{.Name}} never answers: run herrscher agent set-reply {{.Name}} channels, then place the conversation again"
+  },
+  {
+    "id": "cli.help.cmd.bot.place",
+    "description": "Help of the command bot place",
+    "other": "adds a conversation to the ones an agent answers in on a gateway, found by its name or its identifier"
+  },
+  {
+    "id": "cli.help.param.bot.place.place",
+    "description": "Help of the place operand of the command bot place",
+    "other": "the name or the identifier of the conversation"
   }
 ]

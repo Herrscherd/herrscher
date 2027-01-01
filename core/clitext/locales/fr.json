@@ -17650,5 +17650,55 @@
     "id": "cli.host.fault.notice_app",
     "description": "Refusal of the command notice route for an event that only reaches the app, Value is the event",
     "other": "les avis {{.Value}} restent dans l'application : aucune passerelle ne les reçoit, aucune route ne les règle"
+  },
+  {
+    "id": "cli.host.bot.place",
+    "description": "Réponse d'une commande de l'hôte, salon ajouté aux salons où l'agent répond",
+    "other": "le bot de {{.Name}} répond désormais dans {{.Channels}}."
+  },
+  {
+    "id": "cli.host.bot.place_already",
+    "description": "Réponse d'une commande de l'hôte, salon déjà présent dans la liste",
+    "other": "{{.Name}} répond déjà dans {{.Channel}}, rien d'ajouté."
+  },
+  {
+    "id": "cli.host.err.bot_place_missing",
+    "description": "Réponse d'une commande de l'hôte, err bot place sans salon",
+    "other": "salon manquant : nomme le salon ou son identifiant"
+  },
+  {
+    "id": "cli.host.err.bot_place_no_desk",
+    "description": "Réponse d'une commande de l'hôte, err bot place passerelle qui ne sait pas chercher un salon par son nom",
+    "other": "la passerelle {{.Gateway}} ne sait pas chercher un salon par son nom"
+  },
+  {
+    "id": "cli.host.err.bot_place_unknown",
+    "description": "Réponse d'une commande de l'hôte, err bot place aucun salon où le bot puisse écrire",
+    "other": "ce bot n'atteint aucun salon nommé {{.Channel}} sur {{.Gateway}} où il puisse écrire"
+  },
+  {
+    "id": "cli.host.err.bot_place_ambiguous",
+    "description": "Réponse d'une commande de l'hôte, err bot place plusieurs salons portent le même nom",
+    "other": "plusieurs salons portent le nom {{.Channel}}, donne l'identifiant de celui à ajouter"
+  },
+  {
+    "id": "cli.host.err.bot_place_unreachable",
+    "description": "Réponse d'une commande de l'hôte, err bot place la plateforme n'a pas répondu",
+    "other": "la plateforme de {{.Gateway}} n'a pas répondu, réessaie"
+  },
+  {
+    "id": "cli.host.err.bot_place_never",
+    "description": "Réponse d'une commande de l'hôte, err bot place l'agent ne répond jamais",
+    "other": "l'agent {{.Name}} ne répond jamais : lance herrscher agent set-reply {{.Name}} channels, puis refais l'ajout du salon"
+  },
+  {
+    "id": "cli.help.cmd.bot.place",
+    "description": "Aide de la commande bot place",
+    "other": "ajoute un salon à ceux où un agent répond sur une passerelle, trouvé par son nom ou son identifiant"
+  },
+  {
+    "id": "cli.help.param.bot.place.place",
+    "description": "Aide de l'opérande salon de la commande bot place",
+    "other": "le nom ou l'identifiant du salon"
   }
 ]

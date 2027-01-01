@@ -17327,6 +17327,26 @@
     "other": "en pause"
   },
   {
+    "id": "cli.host.bot.roles_member",
+    "description": "Mot de bot show : les rôles de la plateforme membre, ce qu'ils font",
+    "other": "sessions et commandes"
+  },
+  {
+    "id": "cli.host.bot.roles_viewer",
+    "description": "Mot de bot show : les rôles de la plateforme lecteur, ce qu'ils font",
+    "other": "lecture seule"
+  },
+  {
+    "id": "cli.host.bot.approver_owner",
+    "description": "Mot de bot show : la portée d'un propriétaire qui répond aux approbations",
+    "other": "toutes les demandes"
+  },
+  {
+    "id": "cli.host.bot.approver_operator",
+    "description": "Mot de bot show : la portée d'un opérateur qui répond aux approbations",
+    "other": "ses demandes et celles de personne, sauf celles réservées au propriétaire"
+  },
+  {
     "id": "cli.host.err.bot_value",
     "description": "Réponse d'une commande de l'hôte, valeur de bot refusée",
     "other": "{{.Field}} accepte {{.Choices}}, pas {{.Value}}"

@@ -17327,6 +17327,26 @@
     "other": "paused"
   },
   {
+    "id": "cli.host.bot.roles_member",
+    "description": "Word of bot show: the platform roles of the members, what they run",
+    "other": "sessions and commands"
+  },
+  {
+    "id": "cli.host.bot.roles_viewer",
+    "description": "Word of bot show: the platform roles of the viewers, what they run",
+    "other": "read only"
+  },
+  {
+    "id": "cli.host.bot.approver_owner",
+    "description": "Word of bot show: the scope of an owner who answers approvals",
+    "other": "every request"
+  },
+  {
+    "id": "cli.host.bot.approver_operator",
+    "description": "Word of bot show: the scope of an operator who answers approvals",
+    "other": "their own requests and those of nobody, except those only the owner may answer"
+  },
+  {
     "id": "cli.host.err.bot_value",
     "description": "Reply of a host command, err bot value",
     "other": "{{.Field}} takes {{.Choices}}, not {{.Value}}"

@@ -17,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/agent/agentcmd"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/memory"
 	"github.com/Herrscherd/herrscher/core/internal/projects"
@@ -61,6 +62,8 @@ func mountAgents(ctx context.Context, reg *cli.Registry, host agentHost) error {
 		BotDesk:        func(kind string) (gateway.BotDesk, bool) { return botDeskOf(host.deps, kind) },
 		BotCredential:  host.botCredential,
 		BotWait:        botStandingWait,
+		BotMappings:    func() (map[string]authz.Role, error) { return accessview.Of(host.store).Mappings() },
+		BotApprovers:   func() ([]authz.Approver, error) { return accessview.Of(host.store).Approvers() },
 		RunningSession: host.running,
 		Plugin:         reg.Dispatch,
 		Soul: soulDrafter{

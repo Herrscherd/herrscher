@@ -90,7 +90,10 @@ type botShowIntent struct {
 }
 
 type botShowAccess struct {
-	Unknown string `json:"unknown"`
+	Unknown    string            `json:"unknown"`
+	Roles      []string          `json:"roles,omitempty"`
+	RolesScope string            `json:"rolesScope,omitempty"`
+	Approvers  []botShowApprover `json:"approvers,omitempty"`
 }
 
 type botShowPlace struct {
@@ -149,6 +152,7 @@ func (c commands) showBot(ctx context.Context, input command.Input) (contracts.R
 	view := newBotShowView(kind, &rule)
 	view.fillSession(c.RunningSession.Designation(name, kind), rule.ShowSession)
 	c.showCredential(ctx, name, kind, &view)
+	c.fillApprovers(&view)
 	c.readPlatform(ctx, name, kind, &view)
 	return rendered(view, c.botShowText(name, &view)), nil
 }
@@ -205,6 +209,7 @@ func (c commands) readPlatform(ctx context.Context, name, kind string, view *bot
 		return
 	}
 	view.fillPlatform(&standing)
+	c.fillRoles(&standing, view)
 }
 
 func (v *botShowView) fillPlatform(standing *gateway.BotStanding) {

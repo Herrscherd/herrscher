@@ -6,15 +6,19 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
+func notice(code contracts.Code) contracts.EventBody {
+	return contracts.StatusNoticeEvent{Notice: contracts.Notice{Code: code}}
+}
+
 func TestACutTurnStreamStopsOnlyItsPlace(t *testing.T) {
 	alpha := Place{Surface: "chat", Project: "alpha"}
 	beta := Place{Surface: "chat", Project: "beta"}
-	turn := contracts.Notice{Code: contracts.CodeTurnInterrupted}
+	turn := notice(contracts.CodeTurnInterrupted)
 	policy := Policy{}.WithPlace(alpha, []PlaceSetting{{Stream: StreamTurns, Receives: false}})
-	if policy.AdmitsIn(turn, alpha) {
+	if policy.AdmitsBody(turn, alpha, Origin{}) {
 		t.Fatal("a turn notice reached the salon that cut turns")
 	}
-	if !policy.AdmitsIn(turn, beta) {
+	if !policy.AdmitsBody(turn, beta, Origin{}) {
 		t.Fatal("a turn notice was cut on another project's salon")
 	}
 }
@@ -22,11 +26,10 @@ func TestACutTurnStreamStopsOnlyItsPlace(t *testing.T) {
 func TestACutApprovalStreamKeepsOtherNoticesOnThePlace(t *testing.T) {
 	place := Place{Surface: "chat", Project: "alpha"}
 	policy := Policy{}.WithPlace(place, []PlaceSetting{{Stream: StreamApprovals, Receives: false}})
-	reminder := contracts.Notice{Code: contracts.CodeApprovalReminder}
-	if policy.AdmitsIn(reminder, place) {
+	if policy.AdmitsBody(notice(contracts.CodeApprovalReminder), place, Origin{}) {
 		t.Fatal("an approval reminder reached the salon that cut approvals")
 	}
-	if !policy.AdmitsIn(contracts.Notice{Code: contracts.CodeSessionChecksRed}, place) {
+	if !policy.AdmitsBody(notice(contracts.CodeSessionChecksRed), place, Origin{}) {
 		t.Fatal("a pull request notice was cut by the approvals stream")
 	}
 }
@@ -34,29 +37,67 @@ func TestACutApprovalStreamKeepsOtherNoticesOnThePlace(t *testing.T) {
 func TestTheEventRoutesStillApplyOnTopOfThePlaceCuts(t *testing.T) {
 	place := Place{Surface: "chat", Project: "alpha"}
 	policy := Policy{}.With(Turn, "chat", false)
-	turn := contracts.Notice{Code: contracts.CodeTurnInterrupted}
-	if policy.AdmitsIn(turn, place) {
+	if policy.AdmitsBody(notice(contracts.CodeTurnInterrupted), place, Origin{}) {
 		t.Fatal("a notice cut by the event routes reached a salon that receives turns")
 	}
 }
 
-func TestAReplyReachesItsOwnSalonEvenWhenMessagesAreCut(t *testing.T) {
+func TestEveryMessageKindIsCutWithTheMessagesStream(t *testing.T) {
 	place := Place{Surface: "chat", Project: "alpha"}
 	policy := Policy{}.WithPlace(place, []PlaceSetting{{Stream: StreamMessages, Receives: false}})
-	if policy.AdmitsReply(place, Origin{}) {
+	for _, body := range []contracts.EventBody{
+		contracts.ChunkEvent{Text: "a"},
+		contracts.ThinkingEvent{Text: "a"},
+		contracts.ReplyEvent{Text: "a"},
+		contracts.StatusTextEvent{Text: "a"},
+		contracts.StatusToolEvent{},
+		contracts.ToolDoneEvent{},
+		contracts.TodosEvent{},
+		contracts.SubagentEvent{},
+		contracts.HumanEvent{Text: "a"},
+		contracts.InputEvent{Text: "a"},
+		contracts.AbandonedEvent{Text: "a"},
+	} {
+		if policy.AdmitsBody(body, place, Origin{}) {
+			t.Fatalf("%T reached a salon that cut messages", body)
+		}
+	}
+}
+
+func TestTheClosingAndTheLanguageAreNeverCutByMessages(t *testing.T) {
+	place := Place{Surface: "chat", Project: "alpha"}
+	policy := Policy{}.WithPlace(place, []PlaceSetting{{Stream: StreamMessages, Receives: false}})
+	for _, body := range []contracts.EventBody{
+		contracts.ClosedEvent{},
+		contracts.LanguageEvent{Language: "fr"},
+	} {
+		if !policy.AdmitsBody(body, place, Origin{}) {
+			t.Fatalf("%T was cut by the messages stream", body)
+		}
+	}
+}
+
+func TestAMessageReachesItsOwnSalonEvenWhenMessagesAreCut(t *testing.T) {
+	place := Place{Surface: "chat", Project: "alpha"}
+	policy := Policy{}.WithPlace(place, []PlaceSetting{{Stream: StreamMessages, Receives: false}})
+	reply := contracts.ReplyEvent{Text: "a"}
+	if policy.AdmitsBody(reply, place, Origin{}) {
 		t.Fatal("a reply without origin reached a cut salon")
 	}
-	if !policy.AdmitsReply(place, Origin{Surface: "chat", Known: true}) {
+	if !policy.AdmitsBody(reply, place, Origin{Surface: "chat", Known: true}) {
 		t.Fatal("the reply to a message written from the cut salon was lost")
 	}
-	if policy.AdmitsReply(place, Origin{Surface: "pager", Known: true}) {
+	if !policy.AdmitsBody(contracts.ChunkEvent{Text: "a"}, place, Origin{Surface: "chat", Known: true}) {
+		t.Fatal("the text of the turn written from the cut salon was lost")
+	}
+	if policy.AdmitsBody(reply, place, Origin{Surface: "pager", Known: true}) {
 		t.Fatal("a reply to a message from another gateway reached the cut salon")
 	}
 }
 
-func TestAReplyReachesASalonThatKeepsMessages(t *testing.T) {
+func TestAMessageReachesASalonThatKeepsMessages(t *testing.T) {
 	place := Place{Surface: "chat", Project: "alpha"}
-	if !(Policy{}).AdmitsReply(place, Origin{}) {
+	if !(Policy{}).AdmitsBody(contracts.ReplyEvent{Text: "a"}, place, Origin{}) {
 		t.Fatal("a reply was cut by default")
 	}
 }
@@ -76,13 +117,12 @@ func TestWithPlaceSettingTrueRestoresTheStream(t *testing.T) {
 	}
 }
 
-func TestAnUnknownStreamIsRefused(t *testing.T) {
-	if _, known := ParseStream("replies"); known {
-		t.Fatal("replies is not a stream")
+func TestCutsReportsAnyCutOnly(t *testing.T) {
+	place := Place{Surface: "chat", Project: "alpha"}
+	if (Policy{}).Cuts() {
+		t.Fatal("an empty policy reports cuts")
 	}
-	for _, stream := range Streams() {
-		if got, known := ParseStream(string(stream)); !known || got != stream {
-			t.Fatalf("ParseStream(%q) = %q, %v", stream, got, known)
-		}
+	if !(Policy{}).WithPlace(place, []PlaceSetting{{Stream: StreamTurns}}).Cuts() {
+		t.Fatal("a policy with a cut reports none")
 	}
 }

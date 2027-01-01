@@ -26,6 +26,7 @@ const (
 	testMaxBytes int64 = 1 << 20
 	testTurn           = "turn-7"
 	testWait           = 5 * time.Second
+	testProject        = "alpha"
 )
 
 type quietHours struct{ running bool }
@@ -144,6 +145,10 @@ func voiceIn(t *testing.T, setting setting) *fixture {
 			Session: "s1", Audience: followers, Quiet: hours, Stamp: signature.Stamp,
 			Language: tongue.Language, Spoken: tongue.Spoken, After: time.After, Log: log,
 			Routing: func() noticeroute.Policy { return setting.routes },
+			PlaceOf: func(surface string) noticeroute.Place {
+				return noticeroute.Place{Surface: surface, Project: testProject}
+			},
+			Origin: func() noticeroute.Origin { return made.Voice.Origin() },
 		}),
 		Quiet:     hours,
 		Signature: signature,

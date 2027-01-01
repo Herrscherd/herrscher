@@ -31,7 +31,7 @@ func (r *Relay) unread() int {
 // Relay queues an event for every follower of the whole session.
 func (d *Delivery) Relay(ctx context.Context, event contracts.Event) {
 	for _, room := range d.needs.Audience.Rooms(audience.Stream) {
-		if room.Gateway != nil {
+		if room.Gateway != nil && d.Admits(room, event) {
 			d.relayTo(ctx, Relay{room: room, event: event, bypassElsewhere: true})
 		}
 	}
@@ -55,7 +55,7 @@ func (d *Delivery) Show(ctx context.Context, relay Relay, saidElsewhere bool) {
 	case !relay.released && d.waits(relay):
 		d.holdAndShowState(ctx, relay)
 	default:
-		d.Emit(ctx, relay.room, relay.event)
+		d.emitAdmitted(ctx, relay.room, relay.event)
 	}
 }
 

@@ -137,6 +137,9 @@ func (v *Voice) speak(ctx context.Context, event contracts.Event, files contract
 }
 
 func (v *Voice) speakIn(ctx context.Context, room audience.Room, event contracts.Event, files contracts.TurnFilesEvent, held bool) {
+	if !v.needs.Delivery.Admits(room, event) {
+		return
+	}
 	sender, canSend := v.needs.Senders[room.Kind()]
 	reply := v.inRoom(event, files, canSend)
 	if held {

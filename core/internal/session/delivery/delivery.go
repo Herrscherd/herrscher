@@ -127,11 +127,16 @@ func (d *Delivery) Stop(ctx context.Context) {
 // Emit shows an event to one follower now. An event for a follower that left
 // is counted, and told to the first one still there.
 func (d *Delivery) Emit(ctx context.Context, room audience.Room, event contracts.Event) {
-	if !d.routedTo(room, event) {
+	if !d.Admits(room, event) {
 		d.log.Debug("event cut by the notice routes for this gateway", keyEvent, event.Body.Type(), keyGateway, room.Kind())
 		return
 	}
-	d.emitStamped(ctx, room, d.needs.Stamp(event))
+	d.emitAdmitted(ctx, room, event)
+}
+
+// Admits reports whether an event goes to a follower now, under the routes and the cuts in force and the origin of the message being answered.
+func (d *Delivery) Admits(room audience.Room, event contracts.Event) bool {
+	return d.admitsBody(room.Kind(), event.Body)
 }
 
 // PlaceOf returns the salon of the gateway surface for the project of this session.
@@ -149,16 +154,20 @@ func (d *Delivery) origin() noticeroute.Origin {
 	return d.needs.Origin()
 }
 
-func (d *Delivery) routedTo(room audience.Room, event contracts.Event) bool {
-	place := d.PlaceOf(room.Kind())
-	switch body := event.Body.(type) {
-	case contracts.StatusNoticeEvent:
-		return d.Policy().AdmitsIn(body.Notice, place)
-	case contracts.ReplyEvent:
-		return d.Policy().AdmitsReply(place, d.origin())
-	default:
-		return true
+func (d *Delivery) admitsBody(surface string, body contracts.EventBody) bool {
+	policy := d.Policy()
+	return policy.AdmitsBody(body, d.placeIn(policy, surface), d.origin())
+}
+
+func (d *Delivery) placeIn(policy noticeroute.Policy, surface string) noticeroute.Place {
+	if !policy.Cuts() {
+		return noticeroute.Place{Surface: surface}
 	}
+	return d.PlaceOf(surface)
+}
+
+func (d *Delivery) emitAdmitted(ctx context.Context, room audience.Room, event contracts.Event) {
+	d.emitStamped(ctx, room, d.needs.Stamp(event))
 }
 
 func (d *Delivery) emitStamped(ctx context.Context, room audience.Room, event contracts.Event) {

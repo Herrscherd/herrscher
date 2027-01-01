@@ -22,12 +22,6 @@ func Streams() []Stream {
 	return []Stream{StreamMessages, StreamApprovals, StreamTurns}
 }
 
-// ParseStream returns the stream named raw, and false when no stream has that name.
-func ParseStream(raw string) (Stream, bool) {
-	stream := Stream(raw)
-	return stream, slices.Contains(Streams(), stream)
-}
-
 // Place is the salon of one gateway surface that one project is linked to.
 type Place struct {
 	Surface string
@@ -40,14 +34,36 @@ type PlaceSetting struct {
 	Receives bool
 }
 
-func streamOfEvent(event Event) (Stream, bool) {
-	if event == Approval {
-		return StreamApprovals, true
+// StreamOf names the stream an event body belongs to, and false when no stream cuts it: the closing and the language always reach a salon.
+func StreamOf(body contracts.EventBody) (Stream, bool) {
+	switch typed := body.(type) {
+	case contracts.StatusNoticeEvent:
+		return noticeStream(typed.Notice)
+	case contracts.ChunkEvent, contracts.ThinkingEvent, contracts.ReplyEvent, contracts.AbandonedEvent,
+		contracts.HumanEvent, contracts.InputEvent, contracts.StatusTextEvent, contracts.StatusToolEvent,
+		contracts.StatusCoordinationEvent, contracts.ToolDoneEvent, contracts.TodosEvent, contracts.SubagentEvent:
+		return StreamMessages, true
 	}
-	if event == Turn {
+	return "", false
+}
+
+func noticeStream(notice contracts.Notice) (Stream, bool) {
+	event, known := Of(notice)
+	if !known {
+		return "", false
+	}
+	switch event {
+	case Approval:
+		return StreamApprovals, true
+	case Turn:
 		return StreamTurns, true
 	}
 	return "", false
+}
+
+// Cuts reports whether any place cuts a stream, so that the place need not be looked up when none does.
+func (p Policy) Cuts() bool {
+	return len(p.Cut) > 0
 }
 
 // AdmitsStream reports whether place receives the stream under the cuts of the places.
@@ -55,22 +71,23 @@ func (p Policy) AdmitsStream(stream Stream, place Place) bool {
 	return !slices.Contains(p.Cut[place], stream)
 }
 
-// AdmitsIn reports whether notice goes to place: the event routes must admit it and the place must not cut its stream.
-func (p Policy) AdmitsIn(notice contracts.Notice, place Place) bool {
-	if !p.Admits(notice, place.Surface) {
+// AdmitsBody reports whether an event body goes to place. The event routes decide the notices; the cuts of the place decide the streams. A message reaches the salon its origin came from even when messages are cut there.
+func (p Policy) AdmitsBody(body contracts.EventBody, place Place, origin Origin) bool {
+	if notice, isNotice := body.(contracts.StatusNoticeEvent); isNotice && !p.Admits(notice.Notice, place.Surface) {
 		return false
 	}
-	event, known := Of(notice)
-	if !known {
+	stream, cuttable := StreamOf(body)
+	if !cuttable {
 		return true
 	}
-	stream, cuttable := streamOfEvent(event)
-	return !cuttable || p.AdmitsStream(stream, place)
+	if stream == StreamMessages {
+		return p.AdmitsStream(StreamMessages, place) || origin.answers(place.Surface)
+	}
+	return p.AdmitsStream(stream, place)
 }
 
-// AdmitsReply reports whether a reply to a session goes to place. A reply always reaches the salon its message came from, whatever the messages stream says.
-func (p Policy) AdmitsReply(place Place, origin Origin) bool {
-	return p.AdmitsStream(StreamMessages, place) || (origin.Known && origin.Surface == place.Surface)
+func (o Origin) answers(surface string) bool {
+	return o.Known && o.Surface == surface
 }
 
 // WithPlace returns the policy where place receives, or does not receive, each setting. The receiver is not changed.

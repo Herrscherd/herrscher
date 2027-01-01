@@ -34,13 +34,16 @@ func (h *heldItem) unread() int {
 // Hold keeps an event for the end of the quiet hours. What the event says of
 // the state of the session, without its text, goes out now.
 func (d *Delivery) Hold(ctx context.Context, room audience.Room, event contracts.Event) {
+	if !d.Admits(room, event) {
+		return
+	}
 	d.holdAndShowState(ctx, Relay{room: room, event: event})
 }
 
 func (d *Delivery) holdAndShowState(ctx context.Context, relay Relay) {
 	d.hold(ctx, heldItem{room: relay.room, relay: &relay})
 	if state, ok := stateOnly(relay.event); ok {
-		d.Emit(ctx, relay.room, state)
+		d.emitAdmitted(ctx, relay.room, state)
 	}
 }
 

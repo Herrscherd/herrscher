@@ -415,6 +415,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 		bridges:      deps.supervisor,
 		machines:     newHostPlacer(messages, store, hostview.NewPlacement(store, dialer, func() string { return hostview.SourceVersion(ctx, store) }), instID, nil, options.workspaces),
 		claim:        deps.lifecycle.Desk.Reserve,
+		foresee:      deps.lifecycle.Desk.Foresee,
 		stopped:      ctx.Done(),
 	})
 	schedules := newHostScheduler(store, runningHub, sessions.Seed, clock, tick, log)

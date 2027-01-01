@@ -78,3 +78,12 @@ func verifiedPrincipal(ctx context.Context) (Principal, bool) {
 	principal, verified := ctx.Value(principalKey{}).(Principal)
 	return principal, verified
 }
+
+// GatewayOf returns the gateway kind named by the identity of a chat author, "chat" for "chat:9", and false for an identity that names none.
+func GatewayOf(principal Principal) (string, bool) {
+	if Reserved(principal.ID) || principal.OnlyClaimed() {
+		return "", false
+	}
+	kind, _, found := strings.Cut(principal.ID, ":")
+	return kind, found && kind != ""
+}

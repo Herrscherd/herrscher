@@ -2,6 +2,7 @@ package live
 
 import (
 	"context"
+	"errors"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/gateway"
@@ -46,6 +47,8 @@ func (s *Session) relay(ctx context.Context, inbound gateway.Inbound) bool {
 	}
 	child, relayed, err := s.needs.Relay(ctx, inbound)
 	switch {
+	case errors.Is(err, gateway.ErrStaySilent):
+		return true
 	case err != nil:
 		s.Voice.Say(ctx, contracts.Event{Body: contracts.StatusTextEvent{Text: s.needs.ErrorText(s.Tongue.Language(), err)}})
 		return true

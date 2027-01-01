@@ -40,6 +40,7 @@ const (
 	CmdParamBotActivity        = "cli.help.param.bot.set.activity"
 	CmdParamBotActivityText    = "cli.help.param.bot.set.activity_text"
 	CmdParamBotShowSession     = "cli.help.param.bot.set.show_session"
+	CmdParamBotUnknown         = "cli.help.param.bot.set.unknown"
 )
 
 func botKeys() map[Key][]string {
@@ -80,5 +81,6 @@ func botKeys() map[Key][]string {
 		CmdParamBotActivity:        nil,
 		CmdParamBotActivityText:    nil,
 		CmdParamBotShowSession:     {ParamChoices},
+		CmdParamBotUnknown:         {ParamChoices},
 	}
 }

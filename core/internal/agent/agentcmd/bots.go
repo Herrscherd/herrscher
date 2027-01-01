@@ -28,6 +28,7 @@ const (
 	paramPerMin      = "per-minute"
 	paramDaily       = "daily"
 	paramShowSession = "show-session"
+	paramUnknown     = "unknown"
 )
 
 var (
@@ -51,6 +52,7 @@ type botView struct {
 	Daily     *float64 `json:"daily"`
 	Persona   string   `json:"persona"`
 	Pending   int      `json:"pending"`
+	ReadOnly  bool     `json:"readOnly,omitempty"`
 }
 
 type botList struct {
@@ -80,7 +82,8 @@ func (c commands) botFamily() (command.FamilyNode, error) {
 			Param(paramStatus, clitext.CmdParamBotStatus, false).
 			Param(paramActivity, clitext.CmdParamBotActivity, false).
 			Param(paramActivityText, clitext.CmdParamBotActivityText, false).
-			Param(paramShowSession, clitext.CmdParamBotShowSession, false),
+			Param(paramShowSession, clitext.CmdParamBotShowSession, false).
+			Param(paramUnknown, clitext.CmdParamBotUnknown, false),
 	)
 	return node, errors.Join(failures...)
 }
@@ -133,6 +136,7 @@ func (c commands) botViewOf(listed *agent.Listed, gateway string) (botView, erro
 		Daily:     amountOrNil(rule.Daily),
 		Persona:   listed.Soul,
 		Pending:   c.pendingOf(current.Name, gateway),
+		ReadOnly:  rule.Unknown.Reads(),
 	}, nil
 }
 
@@ -280,42 +284,43 @@ func (c commands) applyBotRule(name, gateway string, changes []botRuleChange) er
 	return nil
 }
 
+type botField func(input command.Input) (botRuleChange, bool, error)
+
+func ruleField[V any](field string, parse func(field, text string) (V, error), write func(rule *bots.Rule, value V)) botField {
+	return func(input command.Input) (botRuleChange, bool, error) {
+		text, given := input.Lookup(field)
+		if !given {
+			return nil, false, nil
+		}
+		value, err := parse(field, text)
+		if err != nil {
+			return nil, false, err
+		}
+		return func(rule *bots.Rule) { write(rule, value) }, true, nil
+	}
+}
+
+func botFields() []botField {
+	return []botField{
+		ruleField(paramActive, bots.ParseSwitch, func(rule *bots.Rule, active bool) { rule.Active = active }),
+		ruleField(paramUnknown, bots.ParseUnknown, func(rule *bots.Rule, unknown bots.Unknown) { rule.Unknown = unknown }),
+		ruleField(paramAnswers, bots.ParseTriggers, func(rule *bots.Rule, triggers bots.Triggers) { rule.AnswersTo = triggers }),
+		ruleField(paramHourly, bots.ParseLimit, func(rule *bots.Rule, hourly int) { rule.Hourly = hourly }),
+		ruleField(paramPerMin, bots.ParseLimit, func(rule *bots.Rule, perMinute int) { rule.PerMinute = perMinute }),
+		ruleField(paramDaily, bots.ParseAmount, func(rule *bots.Rule, daily float64) { rule.Daily = daily }),
+	}
+}
+
 func botChanges(input command.Input) ([]botRuleChange, error) {
 	var changes []botRuleChange
-	if text, given := input.Lookup(paramActive); given {
-		active, err := bots.ParseSwitch(paramActive, text)
+	for _, field := range botFields() {
+		change, given, err := field(input)
 		if err != nil {
 			return nil, err
 		}
-		changes = append(changes, func(rule *bots.Rule) { rule.Active = active })
-	}
-	if text, given := input.Lookup(paramAnswers); given {
-		triggers, err := bots.ParseTriggers(paramAnswers, text)
-		if err != nil {
-			return nil, err
+		if given {
+			changes = append(changes, change)
 		}
-		changes = append(changes, func(rule *bots.Rule) { rule.AnswersTo = triggers })
-	}
-	if text, given := input.Lookup(paramHourly); given {
-		hourly, err := bots.ParseLimit(paramHourly, text)
-		if err != nil {
-			return nil, err
-		}
-		changes = append(changes, func(rule *bots.Rule) { rule.Hourly = hourly })
-	}
-	if text, given := input.Lookup(paramPerMin); given {
-		perMinute, err := bots.ParseLimit(paramPerMin, text)
-		if err != nil {
-			return nil, err
-		}
-		changes = append(changes, func(rule *bots.Rule) { rule.PerMinute = perMinute })
-	}
-	if text, given := input.Lookup(paramDaily); given {
-		daily, err := bots.ParseAmount(paramDaily, text)
-		if err != nil {
-			return nil, err
-		}
-		changes = append(changes, func(rule *bots.Rule) { rule.Daily = daily })
 	}
 	return changes, nil
 }

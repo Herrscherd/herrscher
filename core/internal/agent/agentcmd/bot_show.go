@@ -14,10 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/agent/bots"
 )
 
-const (
-	botStoreVault    = "vault"
-	botUnknownIgnore = "ignore"
-)
+const botStoreVault = "vault"
 
 // BotCredential is what the daemon knows of the bot token of an agent on a gateway: its masked form, and whether the vault holds it.
 type BotCredential struct {
@@ -160,7 +157,7 @@ func newBotShowView(kind string, rule *bots.Rule) botShowView {
 	return botShowView{
 		Gateway:  kind,
 		Active:   rule.Active,
-		Access:   botShowAccess{Unknown: botUnknownIgnore},
+		Access:   botShowAccess{Unknown: rule.Unknown.String()},
 		Profile:  &botShowProfile{InheritsImage: rule.InheritImage},
 		Presence: presenceOfRule(rule),
 		Limits:   botShowLimits{PerMinute: limitOrNil(rule.PerMinute)},

@@ -56,6 +56,7 @@ type sessionRooms struct {
 	sessions *sessionTable
 	records  *turnRecords
 	routes   mention.Resolver
+	permit   botPermit
 	serve    func(session string) daemonsocket.Server
 
 	runtime    runtimedir.Layout
@@ -74,13 +75,14 @@ type sessionRooms struct {
 	listenedSessions map[string]struct{}
 }
 
-func newSessionRooms(voice hostVoice, needs hubNeeds, records *turnRecords, routes mention.Resolver, serve func(session string) daemonsocket.Server) *sessionRooms {
+func newSessionRooms(voice hostVoice, needs hubNeeds, records *turnRecords, routes mention.Resolver, permit botPermit, serve func(session string) daemonsocket.Server) *sessionRooms {
 	return &sessionRooms{
 		hostVoice:        voice,
 		store:            needs.store,
 		sessions:         needs.sessions,
 		records:          records,
 		routes:           routes,
+		permit:           permit,
 		serve:            serve,
 		runtime:          needs.runtime,
 		instanceID:       needs.instanceID,
@@ -146,7 +148,7 @@ func (o *sessionRooms) driverNeedsOf(sess state.Session) driverNeeds {
 		sink:        o.records.liveSink(sess),
 		metrics:     o.metrics,
 		mentions:    o.mentions.of(sess.Name),
-		relay:       o.sessions.relayFrom(sess.Name, o.routes),
+		relay:       o.sessions.relayFrom(sess.Name, o.routes, o.permit),
 	}
 }
 

@@ -17247,6 +17247,11 @@
     "other": "{{.Choices}} ; on affiche le titre de la session en cours de l'agent après le texte de l'activité, et ce titre devient alors visible de tous ceux qui voient le bot ; off n'affiche que le texte de l'activité"
   },
   {
+    "id": "cli.help.param.bot.set.unknown",
+    "description": "Aide du paramètre --unknown de la commande bot set",
+    "other": "{{.Choices}} ; ignore ne répond à aucune personne inconnue (par défaut) ; read ne répond à une personne inconnue que dans une session en mode plan avec une porte d'approbation, où l'agent lit sans rien écrire, et ce qu'il lit dans les fichiers de la session peut alors ressortir dans le salon"
+  },
+  {
     "id": "cli.host.bot.image_not_followed",
     "description": "Ligne de réponse, passerelle dont l'image du bot n'a pas suivi",
     "other": "image du bot non mise à jour sur {{.Gateway}}"

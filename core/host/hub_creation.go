@@ -24,6 +24,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
 	"github.com/Herrscherd/herrscher/core/internal/session/budget"
 	"github.com/Herrscherd/herrscher/core/internal/session/coordination"
+	"github.com/Herrscherd/herrscher/core/internal/session/launch"
 	"github.com/Herrscherd/herrscher/core/internal/session/lifecycle"
 	"github.com/Herrscherd/herrscher/core/internal/session/presence"
 	"github.com/Herrscherd/herrscher/core/internal/sessiongit"
@@ -76,6 +77,7 @@ type hubNeeds struct {
 	bridges       presence.Bridges
 	machines      sessionstore.Machines
 	claim         func(lifecycle.Session) (func(), error)
+	foresee       func(context.Context, launch.Wish) (launch.Runtime, error)
 	stopped       <-chan struct{}
 	teardownGrace time.Duration
 	warnBudget    time.Duration
@@ -107,6 +109,9 @@ func (n hubNeeds) withDefaults() hubNeeds {
 	if n.claim == nil {
 		n.claim = noResumeClaim
 	}
+	if n.foresee == nil {
+		n.foresee = runtimeAsWished
+	}
 	n.teardownGrace = cmp.Or(n.teardownGrace, defaultTeardownGrace)
 	n.warnBudget = cmp.Or(n.warnBudget, warnsink.WriteBudget)
 	return n
@@ -114,6 +119,10 @@ func (n hubNeeds) withDefaults() hubNeeds {
 
 func noResumeClaim(lifecycle.Session) (func(), error) {
 	return func() {}, nil
+}
+
+func runtimeAsWished(_ context.Context, wish launch.Wish) (launch.Runtime, error) {
+	return launch.Runtime{Agent: wish.Agent, Vendor: wish.Vendor}, nil
 }
 
 type hub struct {
@@ -164,7 +173,7 @@ func newHub(needs hubNeeds) *hub {
 		seeds:         &seedRuntimes{hostVoice: voice, records: records, backend: needs.seedBackend, models: needs.models, asked: needs.asked, sessions: needs.sessions},
 		devices:       newDeviceJournal(needs),
 	}
-	created.rooms = newSessionRooms(voice, needs, records, created.mentions.route, created.sessionServer)
+	created.rooms = newSessionRooms(voice, needs, records, created.mentions.route, created.bots.Permits, created.sessionServer)
 	created.presence = newPresence(voice, needs, sink, records.turnPushes, created.rooms.open)
 	if needs.store != nil {
 		needs.store.OnSessionRenamed(created.presence.Renamed)

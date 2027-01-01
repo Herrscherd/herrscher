@@ -1342,15 +1342,15 @@ that has its own bot token or a saved rule: `agent`, `gateway`, `active`,
 `answersTo` (the triggers answered), `hourly`, `perMinute` and `daily` (`null` when
 no limit applies), `persona` (the agent's soul, as `agent list` shows it) and
 `pending` (the approvals waiting in the bot's sessions on that gateway). An agent
-without a rule answers every trigger, without limits. Two fields are not listed:
-`readOnly`, because no read mode exists for a bot, and the host roles, which belong
-to people and not to bots.
+without a rule answers every trigger, without limits. `readOnly: true` is listed only
+when the rule answers unknown people in read mode (`--unknown read`); it is left out
+otherwise. The host roles are not listed, because they belong to people and not to bots.
 
 `herrscher bot show rin discord --json` reads the bot of `rin` on `discord`, as the
 platform and the daemon know it, without changing anything. The daemon facts are
 `gateway`, `active` (the rule), `partial`, `application.token` (masked) and
 `application.store` (`vault` when the token comes from the vault), and `access.unknown`
-(always `ignore`: the bot stays silent on what it does not answer). The platform facts
+(the rule for unknown people: `ignore`, the default, or `read`). The platform facts
 come from the gateway: `handle`, `server`, `connectedAt`, `latencyMs`, `profile`,
 `presence`, `application.id`, `application.inviteUrl`, `application.intents`, `places`,
 `commands`, `limits.messageLength`, `permissions` and `events`. The platform read is
@@ -1411,6 +1411,19 @@ activity text alone. Shown on the bot, the title becomes visible to everyone who
 so only switch it on when that is wanted. The setting needs an activity, and `--activity ""` is refused
 while it is on; both can be given in one command. When no session runs, the bot shows its activity
 text alone. `bot show` reports it as `presence.showsSession`, and the running session as `presence.session`.
+
+`--unknown ignore|read` sets what the bot does with an unknown person, a guest who is not
+a known person of the daemon. `ignore`, the default, leaves every message from a guest
+unanswered, in any session, and refuses a guest who asks the agent to open a session
+through the bot. `read` answers a guest only in a session in plan mode behind an approval
+gate, where the agent reads the project but writes nothing; the guest does not get a
+session in another mode. What the agent reads in the files of the session can then come up
+in the chat, so switch it on only where those files may be seen by anyone who writes there. A guest who asks for a new session on an agent that has its own
+bot, or on the default agent when it names none, gets a session in plan mode under `read`, and nothing is created under `ignore` or
+when the engine refuses plan mode. Messages a guest sends through a mention or a salon
+pass the same rule. A value other than `ignore` or `read` is refused and nothing is
+written; a rule file holding another value is an error and the bot stays silent. `bot show`
+reports it as `access.unknown`, and `bot list` shows `readOnly: true` when it is `read`.
 
 `herrscher agent soul history <name> --json` returns the versions of the persona
 as `[{"soul","createdAt"}]`, the newest first. Each `set-soul` that changes the

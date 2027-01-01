@@ -28,7 +28,13 @@ type People interface {
 	GuestMayReach(session string) bool
 }
 
-// Needs is what a door reads before it lets a message in.
+// Opening is what a new session would run on: the agent it would start with, and whether its backend can hold it to reading.
+type Opening struct {
+	Agent        string
+	HoldsReading bool
+}
+
+// Needs is what a door reads before it lets a message in. ReadsOnly tells whether a session only reads, and Opens what a session asked for agentName would run on, the default agent when it is empty.
 type Needs struct {
 	Rules      Rules
 	Voices     Voices
@@ -37,6 +43,8 @@ type Needs struct {
 	AgentOf    func(session string) string
 	IsOperator func(identity string) bool
 	SpentToday func(agentName, gatewayKind string) (float64, error)
+	ReadsOnly  func(session string) bool
+	Opens      func(ctx context.Context, agentName string) (Opening, error)
 }
 
 // Door holds back the messages the bot of an agent must not answer.
@@ -49,45 +57,105 @@ func New(needs Needs) *Door {
 	return &Door{needs: needs}
 }
 
+type judgment struct {
+	agentName   string
+	gatewayKind string
+	rule        bots.Rule
+	principal   authz.Principal
+}
+
 // Admit counts a message for session and returns its reservation. The zero reservation goes with a message no bot rule concerns, and [gateway.ErrStaySilent] with one the bot leaves unanswered. A nil door lets everything in.
 func (d *Door) Admit(ctx context.Context, session, gatewayKind string) (bots.Reservation, error) {
+	judged, concerned, err := d.judge(ctx, session, gatewayKind)
+	if err != nil || !concerned {
+		return bots.Reservation{}, err
+	}
+	ledger, err := d.needs.Rules.BotLedger(judged.agentName, judged.gatewayKind)
+	if err != nil {
+		return bots.Reservation{}, err
+	}
+	return ledger.Reserve(judged.rule, judged.principal.ID)
+}
+
+// Permits tells whether the bot would answer a message for session on gatewayKind, without counting it. A session a message reaches by another route passes the same door through it.
+func (d *Door) Permits(ctx context.Context, session, gatewayKind string) error {
+	_, _, err := d.judge(ctx, session, gatewayKind)
+	return err
+}
+
+// Creation tells whether the session a chat asks for agentName must be held to reading, and gives [gateway.ErrStaySilent] when its bot opens none to the guest who asks. An empty agentName asks for the default agent.
+func (d *Door) Creation(ctx context.Context, agentName string) (bool, error) {
+	if d == nil || !d.needs.FromChat(ctx) {
+		return false, nil
+	}
+	people := d.needs.People()
+	principal := people.Identified(authz.PrincipalFrom(ctx))
+	guest, err := people.Guest(principal)
+	if err != nil || !guest {
+		return false, err
+	}
+	gatewayKind, named := authz.GatewayOf(principal)
+	if !named {
+		return false, gateway.ErrStaySilent
+	}
+	opening, err := d.needs.Opens(ctx, agentName)
+	if err != nil {
+		slog.WarnContext(ctx, "runtime of a new session not known: the bot stays silent", "agent", agentName, "gateway", gatewayKind, "err", err)
+		return false, gateway.ErrStaySilent
+	}
+	if opening.Agent == "" || !d.needs.Voices.HasToken(gatewayKind, opening.Agent) {
+		return false, nil
+	}
+	rule, err := d.needs.Rules.BotRule(opening.Agent, gatewayKind)
+	if err != nil {
+		slog.WarnContext(ctx, "bot rule not read: the bot stays silent", "agent", opening.Agent, "gateway", gatewayKind, "err", err)
+		return false, gateway.ErrStaySilent
+	}
+	if !rule.Active || !rule.Unknown.Reads() || !opening.HoldsReading {
+		return false, gateway.ErrStaySilent
+	}
+	return true, nil
+}
+
+func (d *Door) judge(ctx context.Context, session, gatewayKind string) (judgment, bool, error) {
 	if d == nil || gatewayKind == "" || !d.needs.FromChat(ctx) {
-		return bots.Reservation{}, nil
+		return judgment{}, false, nil
 	}
 	agentName := d.needs.AgentOf(session)
 	if agentName == "" || !d.needs.Voices.HasToken(gatewayKind, agentName) {
-		return bots.Reservation{}, nil
+		return judgment{}, false, nil
 	}
 	people := d.needs.People()
 	principal := people.Identified(authz.PrincipalFrom(ctx))
 	if principal.ID == "" {
-		return bots.Reservation{}, nil
+		return judgment{}, false, nil
 	}
 	rule, err := d.needs.Rules.BotRule(agentName, gatewayKind)
 	if err != nil {
 		slog.Warn("bot rule not read: the bot stays silent", "agent", agentName, "gateway", gatewayKind, "err", err)
-		return bots.Reservation{}, gateway.ErrStaySilent
+		return judgment{}, true, gateway.ErrStaySilent
 	}
 	if !rule.Active {
-		return bots.Reservation{}, gateway.ErrStaySilent
+		return judgment{}, true, gateway.ErrStaySilent
 	}
 	guest, err := people.Guest(principal)
 	if err != nil {
-		return bots.Reservation{}, err
+		return judgment{}, true, err
 	}
-	if guest && !people.GuestMayReach(session) {
-		return bots.Reservation{}, gateway.ErrStaySilent
+	if guest && !d.answersGuest(people, session, rule) {
+		return judgment{}, true, gateway.ErrStaySilent
 	}
+	judged := judgment{agentName: agentName, gatewayKind: gatewayKind, rule: rule, principal: principal}
 	if d.needs.IsOperator(principal.ID) {
-		rule = rule.Unlimited()
+		judged.rule = rule.Unlimited()
 	} else if d.capReached(agentName, gatewayKind, rule) {
-		return bots.Reservation{}, gateway.ErrStaySilent
+		return judgment{}, true, gateway.ErrStaySilent
 	}
-	ledger, err := d.needs.Rules.BotLedger(agentName, gatewayKind)
-	if err != nil {
-		return bots.Reservation{}, err
-	}
-	return ledger.Reserve(rule, principal.ID)
+	return judged, true, nil
+}
+
+func (d *Door) answersGuest(people People, session string, rule bots.Rule) bool {
+	return rule.Unknown.Reads() && people.GuestMayReach(session) && d.needs.ReadsOnly(session)
 }
 
 func (d *Door) capReached(agentName, gatewayKind string, rule bots.Rule) bool {

@@ -1,6 +1,7 @@
 package host
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"log/slog"
@@ -8,12 +9,15 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/agent/bots"
+	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/launch"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/usagefeed"
 	"github.com/Herrscherd/herrscher/core/usage"
@@ -200,5 +204,72 @@ func TestDailyCapSilencesOnceSpent(t *testing.T) {
 	spend(0.5)
 	if err := h.Send(asChat(linkedChatIdentity), botSession, botInbound()); !errors.Is(err, gateway.ErrStaySilent) {
 		t.Fatalf("at the cap: err = %v; want silence", err)
+	}
+}
+
+func guestCreateHub(t *testing.T, vendor string, rule bots.Rule) (*hub, *[]command.Input) {
+	t.Helper()
+	gateRegistry(t)
+	store := agent.NewStore(t.TempDir())
+	if _, err := store.Create(agent.CreateSpec{Name: botAgent}); err != nil {
+		t.Fatalf("create agent: %v", err)
+	}
+	setBotRule(t, store, rule)
+	var created []command.Input
+	leaf := command.Leaf(mustName(t, verbCreate), contracts.EffectWrite, func(_ context.Context, input command.Input) (contracts.Result, error) {
+		created = append(created, input)
+		return contracts.DataResult("ok"), nil
+	}).Help(clitext.CmdParamHealthDeep).ValueParam(paramName, clitext.CmdParamSessionName, true).Access(authz.SessionResource)
+	reg := cli.NewRegistry(clitext.NewMessages())
+	if err := mountSessionFamily(reg, leaf); err != nil {
+		t.Fatal(err)
+	}
+	h := testHub(t, hubNeeds{
+		store: authzState(t, nil, nil), reg: reg, agents: store, partDir: t.TempDir(),
+		voices: agent.NewDirectory(store, []string{botToken}, nil, nil),
+		foresee: func(_ context.Context, wish launch.Wish) (launch.Runtime, error) {
+			return launch.Runtime{Agent: cmp.Or(wish.Agent, botAgent), Vendor: vendor}, nil
+		},
+	})
+	return h, &created
+}
+
+func TestAGuestOpensOnlyASessionThatReads(t *testing.T) {
+	reading := bots.Rule{Active: true, Unknown: bots.UnknownRead}
+	cases := []struct {
+		name   string
+		rule   bots.Rule
+		vendor string
+		agent  string
+		opened bool
+	}{
+		{"a reading bot", reading, "banyan", botAgent, true},
+		{"a reading bot of the default agent", reading, "banyan", "", true},
+		{"an ignoring bot", bots.Rule{Active: true}, "banyan", botAgent, false},
+		{"an ignoring bot of the default agent", bots.Rule{Active: true}, "banyan", "", false},
+		{"a reading bot on a backend without a gate", reading, "cypress", botAgent, false},
+	}
+	for _, tested := range cases {
+		t.Run(tested.name, func(t *testing.T) {
+			h, created := guestCreateHub(t, tested.vendor, tested.rule)
+			_, err := h.Create(asChat(guestChat), gateway.CreateSession{Name: "visite", Agent: tested.agent})
+			if tested.opened {
+				mustOpenReading(t, err, *created)
+				return
+			}
+			if !errors.Is(err, gateway.ErrStaySilent) || len(*created) != 0 {
+				t.Fatalf("creation gave %v and ran %d times, want silence and nothing created", err, len(*created))
+			}
+		})
+	}
+}
+
+func mustOpenReading(t *testing.T, err error, created []command.Input) {
+	t.Helper()
+	if err != nil || len(created) != 1 {
+		t.Fatalf("creation gave %v and ran %d times, want one session", err, len(created))
+	}
+	if mode := created[0].Get(paramApprovals); mode != string(approval.ModePlan) {
+		t.Fatalf("the session holds mode %q, want %q", mode, approval.ModePlan)
 	}
 }

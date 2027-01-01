@@ -320,8 +320,8 @@ func TestASendThroughTheGatewayPathIsRoutedToTheChild(t *testing.T) {
 func wireRoutedTable(t *testing.T, h *hub) (*live.Session, *live.Session) {
 	t.Helper()
 	table := h.sessions
-	lead := testDriver(driverNeeds{name: "lead", relay: table.relayFrom("lead", h.mentions.route)})
-	worker := testDriver(driverNeeds{name: "worker", relay: table.relayFrom("worker", h.mentions.route)})
+	lead := testDriver(driverNeeds{name: "lead", relay: table.relayFrom("lead", h.mentions.route, letIn)})
+	worker := testDriver(driverNeeds{name: "worker", relay: table.relayFrom("worker", h.mentions.route, letIn)})
 	table.register(lead)
 	table.register(worker)
 	return lead, worker

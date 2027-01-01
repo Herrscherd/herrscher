@@ -17247,6 +17247,11 @@
     "other": "{{.Choices}}; on shows the title of the session running for the agent after the activity text, and that title is then visible to everyone who sees the bot; off shows the activity text alone"
   },
   {
+    "id": "cli.help.param.bot.set.unknown",
+    "description": "Help of the --unknown param of the command bot set",
+    "other": "{{.Choices}}; ignore answers no unknown person (the default); read answers an unknown person only in a session in plan mode with an approval gate, where the agent reads and writes nothing"
+  },
+  {
     "id": "cli.host.bot.image_not_followed",
     "description": "Reply line, a gateway whose bot picture did not follow the agent picture",
     "other": "picture of the bot not updated on {{.Gateway}}"

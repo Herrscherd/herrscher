@@ -28,7 +28,7 @@ const (
 func addChoices(reg *cli.Registry) {
 	setChoices(reg, clitext.ParamChoices, language.Settings(), clitext.CommandHelpKey([]string{familySession, "lang"}), clitext.CmdParamSessionLangLang, clitext.CmdParamSetLangLang)
 	setChoices(reg, clitext.ParamChoices, agent.ReplyRuleNames(), clitext.CommandHelpKey([]string{familyAgent, "set-reply"}), clitext.CmdParamAgentSetReplyRule)
-	setChoices(reg, clitext.ParamChoices, bots.SwitchNames(), clitext.CommandHelpKey([]string{familyBot, "set"}), clitext.CmdParamBotActive, clitext.CmdParamBotInheritImage, clitext.CmdParamBotShowSession)
+	setChoices(reg, clitext.ParamChoices, bots.SwitchNames(), clitext.CommandHelpKey([]string{familyBot, "set"}), clitext.CmdParamBotActive, clitext.CmdParamBotInheritImage, clitext.CmdParamBotShowSession, clitext.CmdParamBotUnknown)
 	setChoices(reg, clitext.ParamChoices, bots.TriggerNames(), clitext.CommandHelpKey([]string{familyBot, "set"}), clitext.CmdParamBotAnswersTo)
 	setChoices(reg, clitext.ParamChoices, connectors.AccessNames(), clitext.ConnectorHelpKey(connectorcmd.VerbGrant), clitext.CmdParamConnectorAccess, clitext.CmdParamConnectorAgents)
 	setChoices(reg, clitext.ParamChoices, checkpointcmd.ScopeNames(), clitext.CmdParamSessionRewindWhat)

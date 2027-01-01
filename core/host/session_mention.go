@@ -90,15 +90,23 @@ func (a mentionAccess) Refused(ctx context.Context, child string, cause error) e
 	return a.door.accessRefused(ctx, child, cause)
 }
 
-func (t *sessionTable) relayFrom(parent string, routed mention.Resolver) mentionRelay {
+type botPermit func(ctx context.Context, session, gatewayKind string) error
+
+func (t *sessionTable) relayFrom(parent string, routed mention.Resolver, permit botPermit) mentionRelay {
 	return func(ctx context.Context, inbound gateway.Inbound) (string, bool, error) {
 		kind := inbound.Conversation.Gateway
 		if routed == nil || kind == "" || inbound.AuthorID == "" {
 			return "", false, nil
 		}
 		ctx = authz.WithPrincipal(ctx, authz.Principal{ID: kind + ":" + inbound.AuthorID})
+		if err := permit(ctx, parent, kind); err != nil {
+			return "", false, err
+		}
 		route, mentioned, err := routed(ctx, parent, inbound.Text, len(inbound.Attachments) > 0)
 		if err != nil || !mentioned {
+			return "", false, err
+		}
+		if err = permit(ctx, route.Child, kind); err != nil {
 			return "", false, err
 		}
 		inbound.Text = route.Text

@@ -1,6 +1,8 @@
 package host
 
 import (
+	"context"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -45,8 +47,8 @@ func newConfiguredRelayFixture(t *testing.T, st *state.State, configure func(lea
 	h := mentionHub(t, st, &fx.sent)
 	fx.table = newSessionTable(tableNeeds{messages: clitext.NewMessages(), language: fixedLanguageSource(i18n.English)})
 	fx.routed = h.mentions.route
-	lead := driverNeeds{name: "lead", publish: func(event contracts.Event) { fx.events = append(fx.events, event) }, relay: fx.table.relayFrom("lead", fx.routed), cursors: st}
-	worker := driverNeeds{name: "worker", relay: fx.table.relayFrom("worker", fx.routed)}
+	lead := driverNeeds{name: "lead", publish: func(event contracts.Event) { fx.events = append(fx.events, event) }, relay: fx.table.relayFrom("lead", fx.routed, letIn), cursors: st}
+	worker := driverNeeds{name: "worker", relay: fx.table.relayFrom("worker", fx.routed, letIn)}
 	configure(&lead, &worker)
 	fx.lead, fx.worker = testDriver(lead), testDriver(worker)
 	fx.table.register(fx.lead)
@@ -56,7 +58,7 @@ func newConfiguredRelayFixture(t *testing.T, st *state.State, configure func(lea
 
 func (fx *relayFixture) fromLead(t *testing.T, inbound gateway.Inbound) (string, bool, error) {
 	t.Helper()
-	return fx.table.relayFrom("lead", fx.routed)(t.Context(), inbound)
+	return fx.table.relayFrom("lead", fx.routed, letIn)(t.Context(), inbound)
 }
 
 func (fx *relayFixture) editQueued(t *testing.T, id, text string) error {
@@ -227,4 +229,35 @@ func (s *sinkRecorder) toldAbout(word string) bool {
 	return slices.ContainsFunc(s.emitted, func(event contracts.Event) bool {
 		return event.Body.Type() == contracts.EventStatus && strings.Contains(eventview.Of(event).Text, word)
 	})
+}
+
+func letIn(context.Context, string, string) error { return nil }
+
+func TestABotThatStaysSilentOnTheParentRelaysNothing(t *testing.T) {
+	fx := newRelayFixture(t)
+	silent := fx.table.relayFrom("lead", fx.routed, func(context.Context, string, string) error { return gateway.ErrStaySilent })
+	child, relayed, err := silent(t.Context(), polledMessage("chat", "1", "@reviewer relis"))
+	if !errors.Is(err, gateway.ErrStaySilent) || relayed || child != "" {
+		t.Fatalf("the message went to %q (relayed %t, err %v), want silence", child, relayed, err)
+	}
+	if len(queuedTexts(fx.worker)) != 0 || len(fx.sent) != 0 {
+		t.Fatalf("a silenced message reached a session: worker=%v sent=%v", queuedTexts(fx.worker), fx.sent)
+	}
+}
+
+func TestABotThatStaysSilentOnTheRoutedChildRelaysNothingToIt(t *testing.T) {
+	fx := newRelayFixture(t)
+	silentOnWorker := fx.table.relayFrom("lead", fx.routed, func(_ context.Context, session, _ string) error {
+		if session == "worker" {
+			return gateway.ErrStaySilent
+		}
+		return nil
+	})
+	_, relayed, err := silentOnWorker(t.Context(), polledMessage("chat", "1", "@reviewer relis"))
+	if !errors.Is(err, gateway.ErrStaySilent) || relayed {
+		t.Fatalf("relayed %t, err %v, want silence toward worker", relayed, err)
+	}
+	if len(queuedTexts(fx.worker)) != 0 {
+		t.Fatalf("a silenced child took the message: %v", queuedTexts(fx.worker))
+	}
 }

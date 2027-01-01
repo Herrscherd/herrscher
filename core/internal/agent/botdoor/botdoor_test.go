@@ -17,6 +17,7 @@ const (
 	botGateway = "chat"
 	botSession = "review"
 	writer     = "chat:9"
+	unnamed    = "9"
 )
 
 var errUnread = errors.New("the file cannot be read")
@@ -34,6 +35,8 @@ type street struct {
 	isOperator bool
 	spent      float64
 	spentErr   error
+	readOnly   bool
+	holdsErr   error
 }
 
 func (s *street) BotRule(string, string) (bots.Rule, error) { return s.rule, s.ruleErr }
@@ -68,16 +71,27 @@ func (s *street) door(t *testing.T) *Door {
 		AgentOf:    s.agentOf,
 		IsOperator: func(string) bool { return s.isOperator },
 		SpentToday: func(string, string) (float64, error) { return s.spent, s.spentErr },
+		ReadsOnly:  func(string) bool { return s.readOnly },
+		Holds:      func(string, string, string) error { return s.holdsErr },
 	})
 }
 
-func fromWriter(t *testing.T) context.Context {
+func fromAuthor(t *testing.T, identity string) context.Context {
 	t.Helper()
-	return authz.WithPrincipal(t.Context(), authz.Principal{ID: writer})
+	return authz.WithPrincipal(t.Context(), authz.Principal{ID: identity})
+}
+
+func (s *street) requireCount(t *testing.T, want int) {
+	t.Helper()
+	count, err := s.ledger.Count()
+	if err != nil || count != want {
+		t.Fatalf("the ledger counts %d messages, %v, want %d", count, err, want)
+	}
 }
 
 func TestTheDoorCountsOnlyTheMessagesABotAnswers(t *testing.T) {
 	open := bots.Rule{Active: true}
+	reading := bots.Rule{Active: true, Unknown: bots.UnknownRead}
 	cases := []struct {
 		name    string
 		street  street
@@ -90,18 +104,22 @@ func TestTheDoorCountsOnlyTheMessagesABotAnswers(t *testing.T) {
 		{"a session without an agent", street{agentless: true}, false, 0},
 		{"an agent without a bot of its own", street{voiceless: true}, false, 0},
 		{"a rule that cannot be read", street{rule: open, ruleErr: errUnread}, true, 0},
-		{"a guest kept out of the session", street{rule: open, guest: true}, true, 0},
-		{"a guest invited in the session", street{rule: open, guest: true, invited: true}, false, 1},
+		{"a linked person", street{rule: open}, false, 1},
+		{"the operator past the daily cap", street{rule: bots.Rule{Active: true, Daily: 1}, spent: 1, isOperator: true}, false, 1},
+		{"a guest kept out by the default ignore", street{rule: open, guest: true, invited: true, readOnly: true}, true, 0},
+		{"a guest in a read-only session", street{rule: reading, guest: true, invited: true, readOnly: true}, false, 1},
+		{"a guest in a session that writes", street{rule: reading, guest: true, invited: true}, true, 0},
+		{"a guest kept out of the session", street{rule: reading, guest: true, readOnly: true}, true, 0},
+		{"a guest with a read rule and no gated backend", street{rule: reading, guest: true, invited: true}, true, 0},
 		{"a daily cap reached", street{rule: bots.Rule{Active: true, Daily: 1}, spent: 1}, true, 0},
 		{"a daily cap not reached", street{rule: bots.Rule{Active: true, Daily: 1}, spent: 0.5}, false, 1},
 		{"a daily cost that cannot be read", street{rule: bots.Rule{Active: true, Daily: 1}, spent: 1, spentErr: errUnread}, false, 1},
-		{"the operator past the daily cap", street{rule: bots.Rule{Active: true, Daily: 1}, spent: 1, isOperator: true}, false, 1},
 	}
 	for index := range cases {
 		tested := &cases[index]
 		t.Run(tested.name, func(t *testing.T) {
 			door := tested.street.door(t)
-			_, err := door.Admit(fromWriter(t), botSession, botGateway)
+			_, err := door.Admit(fromAuthor(t, writer), botSession, botGateway)
 			if silent := errors.Is(err, gateway.ErrStaySilent); silent != tested.silent || (err != nil && !silent) {
 				t.Fatalf("admission gave %v, want silence %v", err, tested.silent)
 			}
@@ -110,35 +128,82 @@ func TestTheDoorCountsOnlyTheMessagesABotAnswers(t *testing.T) {
 	}
 }
 
-func (s *street) requireCount(t *testing.T, want int) {
-	t.Helper()
-	count, err := s.ledger.Count()
-	if err != nil || count != want {
-		t.Fatalf("the ledger counts %d messages, %v, want %d", count, err, want)
+func TestPermitsSilencesWhatAdmissionSilences(t *testing.T) {
+	reading := bots.Rule{Active: true, Unknown: bots.UnknownRead}
+	cases := []struct {
+		name   string
+		street street
+		silent bool
+	}{
+		{"a linked person", street{rule: reading}, false},
+		{"a guest in a read-only session", street{rule: reading, guest: true, invited: true, readOnly: true}, false},
+		{"a guest in a session that writes", street{rule: reading, guest: true, invited: true}, true},
+		{"a guest under ignore", street{rule: bots.Rule{Active: true}, guest: true, invited: true, readOnly: true}, true},
+	}
+	for index := range cases {
+		tested := &cases[index]
+		t.Run(tested.name, func(t *testing.T) {
+			err := tested.street.door(t).Permits(fromAuthor(t, writer), botSession, botGateway)
+			if silent := errors.Is(err, gateway.ErrStaySilent); silent != tested.silent || (err != nil && !silent) {
+				t.Fatalf("permission gave %v, want silence %v", err, tested.silent)
+			}
+			tested.street.requireCount(t, 0)
+		})
+	}
+}
+
+func TestAGuestOpensASessionOnlyThroughAReadingBot(t *testing.T) {
+	reading := bots.Rule{Active: true, Unknown: bots.UnknownRead}
+	cases := []struct {
+		name   string
+		street street
+		author string
+		mode   string
+		silent bool
+	}{
+		{"a read bot holds the plan mode", street{rule: reading, guest: true}, writer, "plan", false},
+		{"an ignoring bot opens nothing", street{rule: bots.Rule{Active: true}, guest: true}, writer, "", true},
+		{"a paused read bot opens nothing", street{guest: true}, writer, "", true},
+		{"a read bot whose engine cannot hold plan opens nothing", street{rule: reading, guest: true, holdsErr: errUnread}, writer, "", true},
+		{"a guest from an unnamed identity opens nothing", street{rule: reading, guest: true}, unnamed, "", true},
+		{"a linked person is not a guest", street{rule: bots.Rule{Active: true}}, writer, "", false},
+		{"an agent without its own bot is unchanged", street{rule: reading, guest: true, voiceless: true}, writer, "", false},
+	}
+	for index := range cases {
+		tested := &cases[index]
+		t.Run(tested.name, func(t *testing.T) {
+			mode, err := tested.street.door(t).Creation(fromAuthor(t, tested.author), botSession, botAgent)
+			if silent := errors.Is(err, gateway.ErrStaySilent); silent != tested.silent || (err != nil && !silent) {
+				t.Fatalf("creation gave %v, want silence %v", err, tested.silent)
+			}
+			if mode != tested.mode {
+				t.Fatalf("creation gave mode %q, want %q", mode, tested.mode)
+			}
+		})
 	}
 }
 
 func TestAnUnknownGuestStatusIsToldInsteadOfSilence(t *testing.T) {
 	place := street{rule: bots.Rule{Active: true}, guestErr: errUnread}
-	if _, err := place.door(t).Admit(fromWriter(t), botSession, botGateway); !errors.Is(err, errUnread) {
+	if _, err := place.door(t).Admit(fromAuthor(t, writer), botSession, botGateway); !errors.Is(err, errUnread) {
 		t.Fatalf("admission gave %v, want the read failure", err)
 	}
 }
 
 func TestAMessageWithoutAGatewayOrWithoutADoorIsLetIn(t *testing.T) {
 	place := street{}
-	if _, err := place.door(t).Admit(fromWriter(t), botSession, ""); err != nil {
+	if _, err := place.door(t).Admit(fromAuthor(t, writer), botSession, ""); err != nil {
 		t.Fatalf("a message without a gateway gave %v", err)
 	}
 	var none *Door
-	if _, err := none.Admit(fromWriter(t), botSession, botGateway); err != nil {
+	if _, err := none.Admit(fromAuthor(t, writer), botSession, botGateway); err != nil {
 		t.Fatalf("a message without a door gave %v", err)
 	}
 }
 
 func TestGivingAMessageBackUncountsItAndKeepsTheCause(t *testing.T) {
 	place := street{rule: bots.Rule{Active: true}}
-	reservation, err := place.door(t).Admit(fromWriter(t), botSession, botGateway)
+	reservation, err := place.door(t).Admit(fromAuthor(t, writer), botSession, botGateway)
 	if err != nil {
 		t.Fatal(err)
 	}

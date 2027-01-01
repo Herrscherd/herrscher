@@ -73,6 +73,7 @@ type Rule struct {
 	Activity     string   `json:"activity"`
 	ActivityText string   `json:"activityText"`
 	ShowSession  bool     `json:"showSession"`
+	Unknown      Unknown  `json:"unknown"`
 }
 
 // Unlimited is the rule without its limits, the one that applies to the operator.

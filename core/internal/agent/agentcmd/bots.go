@@ -28,6 +28,7 @@ const (
 	paramPerMin      = "per-minute"
 	paramDaily       = "daily"
 	paramShowSession = "show-session"
+	paramUnknown     = "unknown"
 )
 
 var (
@@ -51,6 +52,7 @@ type botView struct {
 	Daily     *float64 `json:"daily"`
 	Persona   string   `json:"persona"`
 	Pending   int      `json:"pending"`
+	ReadOnly  bool     `json:"readOnly,omitempty"`
 }
 
 type botList struct {
@@ -80,7 +82,8 @@ func (c commands) botFamily() (command.FamilyNode, error) {
 			Param(paramStatus, clitext.CmdParamBotStatus, false).
 			Param(paramActivity, clitext.CmdParamBotActivity, false).
 			Param(paramActivityText, clitext.CmdParamBotActivityText, false).
-			Param(paramShowSession, clitext.CmdParamBotShowSession, false),
+			Param(paramShowSession, clitext.CmdParamBotShowSession, false).
+			Param(paramUnknown, clitext.CmdParamBotUnknown, false),
 	)
 	return node, errors.Join(failures...)
 }
@@ -133,6 +136,7 @@ func (c commands) botViewOf(listed *agent.Listed, gateway string) (botView, erro
 		Daily:     amountOrNil(rule.Daily),
 		Persona:   listed.Soul,
 		Pending:   c.pendingOf(current.Name, gateway),
+		ReadOnly:  rule.Unknown.Reads(),
 	}, nil
 }
 
@@ -288,6 +292,13 @@ func botChanges(input command.Input) ([]botRuleChange, error) {
 			return nil, err
 		}
 		changes = append(changes, func(rule *bots.Rule) { rule.Active = active })
+	}
+	if text, given := input.Lookup(paramUnknown); given {
+		unknown, err := bots.ParseUnknown(paramUnknown, text)
+		if err != nil {
+			return nil, err
+		}
+		changes = append(changes, func(rule *bots.Rule) { rule.Unknown = unknown })
 	}
 	if text, given := input.Lookup(paramAnswers); given {
 		triggers, err := bots.ParseTriggers(paramAnswers, text)

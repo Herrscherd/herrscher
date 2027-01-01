@@ -8,6 +8,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/agent/botdoor"
+	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -19,6 +20,7 @@ func newBotDoor(door *frontDoor, needs hubNeeds) *botdoor.Door {
 		return nil
 	}
 	store := needs.store
+	gates := approval.Gates(ungatedBackend)
 	return botdoor.New(botdoor.Needs{
 		Rules:    needs.agents,
 		Voices:   needs.voices,
@@ -27,6 +29,21 @@ func newBotDoor(door *frontDoor, needs hubNeeds) *botdoor.Door {
 		AgentOf: func(name string) string {
 			session, _ := store.FindSession(name)
 			return session.Agent
+		},
+		ReadsOnly: func(name string) bool {
+			session, found := store.FindSession(name)
+			if !found {
+				return false
+			}
+			mode, known := approval.ParseMode(session.Approvals)
+			return known && mode == approval.ModePlan && gates.Gated(session.Vendor)
+		},
+		Holds: func(session, agentName, mode string) error {
+			var vendor string
+			if listed, found := needs.agents.Get(agentName); found {
+				vendor = listed.Backend
+			}
+			return gates.CheckSession(session, vendor, mode)
 		},
 		IsOperator: func(identity string) bool {
 			person, linked := store.PersonOf(identity)

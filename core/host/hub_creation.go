@@ -164,7 +164,7 @@ func newHub(needs hubNeeds) *hub {
 		seeds:         &seedRuntimes{hostVoice: voice, records: records, backend: needs.seedBackend, models: needs.models, asked: needs.asked, sessions: needs.sessions},
 		devices:       newDeviceJournal(needs),
 	}
-	created.rooms = newSessionRooms(voice, needs, records, created.mentions.route, created.sessionServer)
+	created.rooms = newSessionRooms(voice, needs, records, created.mentions.route, created.bots.Permits, created.sessionServer)
 	created.presence = newPresence(voice, needs, sink, records.turnPushes, created.rooms.open)
 	if needs.store != nil {
 		needs.store.OnSessionRenamed(created.presence.Renamed)

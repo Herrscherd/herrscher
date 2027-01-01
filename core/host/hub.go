@@ -110,7 +110,14 @@ func (h *hub) create(ctx context.Context, spec gateway.CreateSession, vendor, mo
 	if guest {
 		spec, vendor, model = guestSpec(spec), "", ""
 	}
+	mode, err := h.bots.Creation(ctx, spec.Name, spec.Agent)
+	if err != nil {
+		return contracts.Result{}, err
+	}
 	args := createArgs(spec, vendor, model)
+	if mode != "" {
+		args["approvals"] = mode
+	}
 	createPath := []string{nsSession, verbCreate}
 	res, err := h.reconciling(ctx, h.reg.DeclaredBound(createPath), func(runCtx context.Context) (contracts.Result, error) {
 		return h.reg.Run(runCtx, createPath, command.Input{Args: args})
@@ -246,6 +253,9 @@ func (h *hub) deliver(ctx context.Context, name string, inbound gateway.Inbound)
 		return err
 	}
 	if routed {
+		if err = h.bots.Permits(ctx, route.Child, inbound.Conversation.Gateway); err != nil {
+			return err
+		}
 		inbound.Text = route.Text
 		return h.sessions.SubmitRouted(ctx, name, route.Child, inbound)
 	}

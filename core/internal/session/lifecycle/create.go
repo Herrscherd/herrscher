@@ -68,6 +68,9 @@ func (d *Desk) Create(ctx context.Context, wanted Wanted) (Created, error) {
 		return Created{}, err
 	}
 	planned.session.Owner = owner
+	if err := d.Agents.Require(owner.Person, planned.session.Runtime.Agent); err != nil {
+		return Created{}, err
+	}
 	room, err := d.Rooms.Take(ctx, planned.session.Host, wanted.Name, wanted.Project)
 	if err != nil {
 		return Created{}, err
@@ -114,8 +117,15 @@ func (d *Desk) CheckPayment(ctx context.Context, wanted Wanted) error {
 
 // Foresee returns the runtime that Create would settle on for wish, its provider named, without creating anything.
 func (d *Desk) Foresee(ctx context.Context, wish launch.Wish) (launch.Runtime, error) {
+	owner, err := d.Projects.Caller(ctx)
+	if err != nil {
+		return launch.Runtime{}, err
+	}
 	runtime, err := d.Launches.Choose(ctx, wish)
 	if err != nil {
+		return launch.Runtime{}, err
+	}
+	if err := d.Agents.Require(owner.Person, runtime.Agent); err != nil {
 		return launch.Runtime{}, err
 	}
 	runtime = profiled(runtime, d.profileOf(runtime.Agent))

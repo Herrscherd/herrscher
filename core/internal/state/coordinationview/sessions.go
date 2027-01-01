@@ -46,6 +46,7 @@ func (s Sessions) All() []coordination.Session {
 		sessions[idx] = coordination.Session{
 			Name:        recorded[idx].Name,
 			Incarnation: recorded[idx].Incarnation,
+			Person:      personOf(recorded[idx]),
 			Parent:      recorded[idx].Parent,
 			Project:     recorded[idx].Project,
 			Vendor:      recorded[idx].Vendor,
@@ -56,6 +57,13 @@ func (s Sessions) All() []coordination.Session {
 		}
 	}
 	return sessions
+}
+
+func personOf(sess state.Session) string {
+	if sess.Guest {
+		return ""
+	}
+	return sess.Person
 }
 
 // Create opens the session of a worker, as the local operator when nobody is named by the call.

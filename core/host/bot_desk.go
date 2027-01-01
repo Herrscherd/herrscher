@@ -44,6 +44,9 @@ func newBotDoor(door *frontDoor, needs hubNeeds) *botdoor.Door {
 			runtime, err := needs.foresee(ctx, launch.Wish{Agent: agentName})
 			return botdoor.Opening{Agent: runtime.Agent, HoldsReading: gates.Gated(runtime.Vendor)}, err
 		},
+		Visible: func(agentName string, principal authz.Principal) bool {
+			return visibleTo(store, needs.agents, agentName, principal)
+		},
 		IsOperator: func(identity string) bool {
 			person, linked := store.PersonOf(identity)
 			return linked && person == authz.LocalPersonID
@@ -52,6 +55,18 @@ func newBotDoor(door *frontDoor, needs hubNeeds) *botdoor.Door {
 			return usagefeed.SpentToday(needs.partDir, func(session string) bool { return botOwnsSession(store, session, agentName, kind) })
 		},
 	})
+}
+
+func visibleTo(store *state.State, agents *agent.Store, agentName string, principal authz.Principal) bool {
+	current, found := agents.Get(agentName)
+	if !found {
+		return true
+	}
+	actor, err := store.ActorOfPrincipal(principal.ID)
+	if err != nil {
+		actor = authz.Actor{}
+	}
+	return agent.MayUse(actor.Person, current, memberOf(store)) == nil
 }
 
 func botOwnsSession(store *state.State, sessionName, agentName, kind string) bool {

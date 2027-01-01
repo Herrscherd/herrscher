@@ -13,7 +13,8 @@ type Roster interface {
 
 // Agents reads the agents a task can be given to.
 type Agents struct {
-	Roster Roster
+	Roster  Roster
+	Belongs agent.InOrganisation
 }
 
 // Get returns the agent called name.
@@ -23,6 +24,15 @@ func (a Agents) Get(name string) (coordination.Agent, bool) {
 		return coordination.Agent{}, false
 	}
 	return coordinated(&found), true
+}
+
+// Require refuses the agent called name to a person its visibility excludes.
+func (a Agents) Require(person, name string) error {
+	current, found := a.Roster.Get(name)
+	if !found {
+		return nil
+	}
+	return agent.MayUse(person, current, a.Belongs)
 }
 
 // List returns every agent.

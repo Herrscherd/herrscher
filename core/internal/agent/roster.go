@@ -21,6 +21,8 @@ type RosterNeeds struct {
 	SoulSessionsOf      func(ctx context.Context, agent, fingerprint string) []SoulSession
 	PullRequestAgentsOf func() []string
 	MCPServers          func(ctx context.Context, name string) MCPSource
+	Belongs             InOrganisation
+	OrgKnown            func(org string) bool
 	Log                 *slog.Logger
 }
 
@@ -83,6 +85,21 @@ func (r *Roster) List() ([]Listed, error) {
 		})
 	}
 	return listed, nil
+}
+
+// Require refuses person the use of the agent called name when the agent's visibility excludes them. An agent that does not exist is left to the caller to refuse, and an empty name needs no agent.
+func (r *Roster) Require(person, name string) error {
+	if name == "" {
+		return nil
+	}
+	current, found := r.needs.Store.Get(name)
+	if !found {
+		return nil
+	}
+	if current.VisibilityErr != nil && r.needs.Log != nil {
+		r.needs.Log.Warn("agent visibility unreadable, the agent is closed to everyone but the local person", "agent", name, "err", current.VisibilityErr)
+	}
+	return MayUse(person, current, r.needs.Belongs)
 }
 
 // Profile returns the profile of the agent called name.

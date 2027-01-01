@@ -12894,6 +12894,11 @@
     "other": "définir le compte par défaut d'un agent ; une valeur vide l'efface"
   },
   {
+    "id": "cli.help.cmd.agent.set_visibility",
+    "description": "Aide de la commande agent.set-visibility",
+    "other": "définir qui peut faire travailler un agent : everyone (par défaut), owner (la seule personne locale) ou org:<nom> (les membres de cette organisation) ; une valeur vide rétablit everyone"
+  },
+  {
     "id": "cli.help.cmd.agent.set_fallback",
     "description": "Aide de la commande agent.set-fallback",
     "other": "régler le repli d'un agent : on ou off active ou coupe le passage à un autre compte, un nom de modèle en fait le modèle vers lequel une session bascule quand son fournisseur n'a plus de quota, inherit retire les deux"
@@ -13027,6 +13032,16 @@
     "id": "cli.host.err.agent_value",
     "description": "Reply of a host command, agent profile value refused, Field names the field and Value the value given",
     "other": "valeur invalide pour {{.Field}} : {{.Value}}"
+  },
+  {
+    "id": "cli.host.err.agent_visibility",
+    "description": "Réponse d'une commande de l'hôte ou d'une session, l'agent nommé ne peut pas être utilisé par la personne qui demande parce que sa visibilité l'exclut",
+    "other": "cette personne ne peut pas utiliser l'agent {{.Agent}} : sa visibilité ne la couvre pas"
+  },
+  {
+    "id": "cli.host.err.visibility_org",
+    "description": "Réponse de agent set-visibility, l'organisation nommée n'est pas connue du démon",
+    "other": "aucune organisation {{.Name}}, choisissez-en une que le démon connaît"
   },
   {
     "id": "cli.host.err.missing_avatar_file",

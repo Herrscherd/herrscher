@@ -30,6 +30,7 @@ const (
 	defaultAgentFile    = "default-agent"
 	defaultReviewerFile = "default-reviewer"
 	duoFile             = "duo"
+	visibilityFile      = "visibility"
 )
 
 var colorPattern = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
@@ -175,6 +176,15 @@ func (s *Store) setWordFile(name, file, value string) error {
 		return &ProfileValueError{Field: file, Value: value}
 	}
 	return s.setProfileFile(name, file, trimmed)
+}
+
+// SetVisibility writes who may make an existing agent work. Everyone is the default and leaves no file behind.
+func (s *Store) SetVisibility(name string, visibility Visibility) error {
+	text := ""
+	if visibility != VisibilityEveryone {
+		text = visibility.String()
+	}
+	return s.setProfileFile(name, visibilityFile, text)
 }
 
 // SetAccountFallback writes the account fallback switch of an existing agent.

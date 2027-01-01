@@ -220,6 +220,14 @@ A person can belong to organisations, with the admin or member role there. The
 organisation is not a daemon role, and the roles of the daemon do not grant
 anything inside it. See [Organisations](organisations.md).
 
+## Agent visibility
+
+An agent can be limited with `agent set-visibility`: to everyone (the default),
+to the local person alone, or to the members of one organisation. A person the
+visibility excludes cannot create or foresee a session of the agent, cannot
+delegate, hand off, fan out or route a task to it, and the bot of the agent
+stays silent for them. See [Sessions](sessions.md).
+
 ## Not in this page
 
 Connecting an account to a person is described in [Connections](connections.md).

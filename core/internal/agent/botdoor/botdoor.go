@@ -45,6 +45,7 @@ type Needs struct {
 	SpentToday func(agentName, gatewayKind string) (float64, error)
 	ReadsOnly  func(session string) bool
 	Opens      func(ctx context.Context, agentName string) (Opening, error)
+	Visible    func(agentName string, principal authz.Principal) bool
 }
 
 // Door holds back the messages the bot of an agent must not answer.
@@ -90,6 +91,10 @@ func (d *Door) Creation(ctx context.Context, agentName string) (bool, error) {
 	}
 	people := d.needs.People()
 	principal := people.Identified(authz.PrincipalFrom(ctx))
+	opening, openErr := d.needs.Opens(ctx, agentName)
+	if openErr == nil && !d.needs.Visible(opening.Agent, principal) {
+		return false, gateway.ErrStaySilent
+	}
 	guest, err := people.Guest(principal)
 	if err != nil || !guest {
 		return false, err
@@ -98,9 +103,8 @@ func (d *Door) Creation(ctx context.Context, agentName string) (bool, error) {
 	if !named {
 		return false, gateway.ErrStaySilent
 	}
-	opening, err := d.needs.Opens(ctx, agentName)
-	if err != nil {
-		slog.WarnContext(ctx, "runtime of a new session not known: the bot stays silent", "agent", agentName, "gateway", gatewayKind, "err", err)
+	if openErr != nil {
+		slog.WarnContext(ctx, "runtime of a new session not known: the bot stays silent", "agent", agentName, "gateway", gatewayKind, "err", openErr)
 		return false, gateway.ErrStaySilent
 	}
 	if opening.Agent == "" || !d.needs.Voices.HasToken(gatewayKind, opening.Agent) {
@@ -129,6 +133,9 @@ func (d *Door) judge(ctx context.Context, session, gatewayKind string) (judgment
 	principal := people.Identified(authz.PrincipalFrom(ctx))
 	if principal.ID == "" {
 		return judgment{}, false, nil
+	}
+	if !d.needs.Visible(agentName, principal) {
+		return judgment{}, true, gateway.ErrStaySilent
 	}
 	rule, err := d.needs.Rules.BotRule(agentName, gatewayKind)
 	if err != nil {

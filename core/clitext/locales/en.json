@@ -12894,6 +12894,11 @@
     "other": "set the default account of an agent; an empty value clears it"
   },
   {
+    "id": "cli.help.cmd.agent.set_visibility",
+    "description": "Help of the command agent set-visibility",
+    "other": "set who may make an agent work: everyone (the default), owner (the local person alone) or org:<name> (the members of that organisation); an empty value restores everyone"
+  },
+  {
     "id": "cli.help.cmd.agent.set_fallback",
     "description": "Help of the command agent set-fallback",
     "other": "set the fallback of an agent: on or off switches the move to another account, a model name makes it the model a session switches to when its provider is out of quota, inherit clears both"
@@ -13027,6 +13032,16 @@
     "id": "cli.host.err.agent_value",
     "description": "Reply of a host command, agent profile value refused, Field names the field and Value the value given",
     "other": "invalid {{.Field}}: {{.Value}}"
+  },
+  {
+    "id": "cli.host.err.agent_visibility",
+    "description": "Reply of a host command or a session, the agent named cannot be used by the person asking because its visibility excludes them",
+    "other": "this person cannot use agent {{.Agent}}: its visibility does not cover them"
+  },
+  {
+    "id": "cli.host.err.visibility_org",
+    "description": "Reply of agent set-visibility, the organisation named is not known to the daemon",
+    "other": "no organisation {{.Name}}, choose one the daemon knows"
   },
   {
     "id": "cli.host.err.missing_avatar_file",

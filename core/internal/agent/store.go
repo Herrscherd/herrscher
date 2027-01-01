@@ -277,7 +277,23 @@ func readAgent(name, home string) Agent {
 	value := readTrimmed(home, ContextDeltaFile)
 	stable := readTrimmed(home, StablePrefixFile)
 	workerModels, workerModelsErr := readWorkerModels(home)
-	return Agent{Name: name, Home: home, Tags: readTags(home), Backend: readBackend(home), Cmd: readCmd(home), Model: readModel(home), WorkerModels: workerModels, WorkerModelsErr: workerModelsErr, Host: readHost(home), Account: readAccount(home), RTK: readRTK(home), ContextDelta: ParseSwitch(value), ContextDeltaValue: value, StablePrefix: ParseSwitch(stable), StablePrefixValue: stable, Description: readTrimmed(home, descriptionFile), Color: readTrimmed(home, colorFile), Avatar: readTrimmed(home, avatarFile), AvatarFrame: readAvatarFrame(home), Language: readTrimmed(home, languageFile), CreatedAt: readCreatedAt(home), AccountFallback: ParseSwitch(readTrimmed(home, accountFallbackFile)), FallbackVendor: readTrimmed(home, fallbackVendorFile), FallbackModel: readTrimmed(home, fallbackModelFile), SessionCostBudget: readCostBudget(home)}
+	visibility, visibilityErr := readVisibility(home)
+	return Agent{Visibility: visibility, VisibilityErr: visibilityErr, Name: name, Home: home, Tags: readTags(home), Backend: readBackend(home), Cmd: readCmd(home), Model: readModel(home), WorkerModels: workerModels, WorkerModelsErr: workerModelsErr, Host: readHost(home), Account: readAccount(home), RTK: readRTK(home), ContextDelta: ParseSwitch(value), ContextDeltaValue: value, StablePrefix: ParseSwitch(stable), StablePrefixValue: stable, Description: readTrimmed(home, descriptionFile), Color: readTrimmed(home, colorFile), Avatar: readTrimmed(home, avatarFile), AvatarFrame: readAvatarFrame(home), Language: readTrimmed(home, languageFile), CreatedAt: readCreatedAt(home), AccountFallback: ParseSwitch(readTrimmed(home, accountFallbackFile)), FallbackVendor: readTrimmed(home, fallbackVendorFile), FallbackModel: readTrimmed(home, fallbackModelFile), SessionCostBudget: readCostBudget(home)}
+}
+
+func readVisibility(home string) (Visibility, error) {
+	buf, err := os.ReadFile(filepath.Join(home, visibilityFile))
+	if errors.Is(err, fs.ErrNotExist) {
+		return VisibilityEveryone, nil
+	}
+	if err != nil {
+		return VisibilityOwner, fmt.Errorf("read %s: %w", visibilityFile, err)
+	}
+	visibility, err := ParseVisibility(string(buf))
+	if err != nil {
+		return VisibilityOwner, err
+	}
+	return visibility, nil
 }
 
 func readCostBudget(home string) float64 {

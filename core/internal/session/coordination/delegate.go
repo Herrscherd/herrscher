@@ -19,6 +19,9 @@ func (c *Coordinator) Handoff(ctx context.Context, req gateway.HandoffRequest) (
 	if !found {
 		return "", c.failure(&missingSessionError{Role: roleSession, Name: req.FromSession}, clitext.HandoffWrap)
 	}
+	if err := c.requireVisible(from, req.ToAgent, clitext.HandoffWrap); err != nil {
+		return "", err
+	}
 	return c.spawn(ctx, assignment{from: from, agent: req.ToAgent, task: req.Task, runtime: inheritedRuntime(from, target)})
 }
 
@@ -54,6 +57,9 @@ func (c *Coordinator) delegate(ctx context.Context, req gateway.DelegateRequest,
 	if !found {
 		return "", c.failure(&missingSessionError{Role: roleLead, Name: req.FromSession}, clitext.DelegateWrap)
 	}
+	if err := c.requireVisible(lead, agent, clitext.DelegateWrap); err != nil {
+		return "", err
+	}
 	work.from, work.parent, work.agent, work.task = lead, lead.Name, agent, req.Task
 	if role == "" {
 		work.runtime = inheritedRuntime(lead, target)
@@ -87,6 +93,9 @@ func (c *Coordinator) FanOut(ctx context.Context, req gateway.FanOutRequest) ([]
 	lead, found := named(sessions, req.FromSession)
 	if !found {
 		return nil, c.failure(&missingSessionError{Role: roleLead, Name: req.FromSession}, clitext.FanoutWrap)
+	}
+	if err := c.requireVisible(lead, agent, clitext.FanoutWrap); err != nil {
+		return nil, err
 	}
 	if len(req.Tasks) == 0 {
 		return nil, errFanoutNoTasks
@@ -139,6 +148,9 @@ func (c *Coordinator) Route(ctx context.Context, req gateway.RouteRequest) (stri
 	if !matched {
 		return "", "", errRouteNoAgent
 	}
+	if err := c.requireVisible(lead, chosen.Name, clitext.RouteWrap); err != nil {
+		return "", "", err
+	}
 	worker, err := c.spawn(ctx, assignment{
 		from: lead, parent: lead.Name, agent: chosen.Name, task: req.Task, runtime: inheritedRuntime(lead, chosen),
 	})
@@ -153,6 +165,9 @@ func (c *Coordinator) routeAsRole(ctx context.Context, lead Session, roster []Ag
 	if !matched {
 		return "", "", c.failure(&noRoleAgentError{Role: req.Role}, clitext.RouteWrap)
 	}
+	if err := c.requireVisible(lead, chosen.Name, clitext.RouteWrap); err != nil {
+		return "", "", err
+	}
 	runtime, err := roleRuntime(lead, chosen, roleRequest{agent: chosen.Name, role: req.Role})
 	if err != nil {
 		return "", "", c.failure(err, clitext.RouteWrap)
@@ -162,4 +177,11 @@ func (c *Coordinator) routeAsRole(ctx context.Context, lead Session, roster []Ag
 		return "", "", c.failure(err, clitext.RouteWrap)
 	}
 	return chosen.Name, worker, nil
+}
+
+func (c *Coordinator) requireVisible(lead Session, agent string, key clitext.Key) error {
+	if err := c.Agents.Require(lead.Person, agent); err != nil {
+		return c.failure(err, key)
+	}
+	return nil
 }

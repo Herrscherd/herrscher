@@ -39,6 +39,7 @@ type street struct {
 	readOnly   bool
 	ungated    bool
 	opensErr   error
+	hidden     bool
 }
 
 func (s *street) BotRule(string, string) (bots.Rule, error) { return s.rule, s.ruleErr }
@@ -82,6 +83,7 @@ func (s *street) door(t *testing.T) *Door {
 		SpentToday: func(string, string) (float64, error) { return s.spent, s.spentErr },
 		ReadsOnly:  func(string) bool { return s.readOnly },
 		Opens:      s.opens,
+		Visible:    func(string, authz.Principal) bool { return !s.hidden },
 	})
 }
 
@@ -148,6 +150,7 @@ func TestPermitsSilencesWhatAdmissionSilences(t *testing.T) {
 		{"a guest in a read-only session", street{rule: reading, guest: true, invited: true, readOnly: true}, false},
 		{"a guest in a session that writes", street{rule: reading, guest: true, invited: true}, true},
 		{"a guest under ignore", street{rule: bots.Rule{Active: true}, guest: true, invited: true, readOnly: true}, true},
+		{"a person the agent is hidden from", street{rule: reading, hidden: true}, true},
 	}
 	for index := range cases {
 		tested := &cases[index]
@@ -225,4 +228,12 @@ func TestGivingAMessageBackUncountsItAndKeepsTheCause(t *testing.T) {
 		t.Fatalf("giving back gave %v, want the cause", cause)
 	}
 	place.requireCount(t, 0)
+}
+
+func TestACreationOfAHiddenAgentStaysSilent(t *testing.T) {
+	s := &street{rule: bots.Rule{Active: true, Unknown: bots.UnknownRead}, hidden: true}
+	_, err := s.door(t).Creation(fromAuthor(t, writer), botAgent)
+	if !errors.Is(err, gateway.ErrStaySilent) {
+		t.Fatalf("creation gave %v, want silence", err)
+	}
 }

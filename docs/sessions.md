@@ -1600,6 +1600,18 @@ takes `--json`.
   on an outage. `off` clears the fallback model, so an agent set to `off` never
   falls back on quota or on an outage. `inherit` (the default) follows the
   daemon setting and clears the model and its vendor.
+- `agent set-visibility --name <name> --value <value>` sets who may make the
+  agent work: `everyone` (the default, which writes no file), `owner` (the local
+  person alone), or `org:<name>` (the members of that organisation). An empty
+  value restores `everyone`. An organisation the daemon does not know is
+  refused, and a refused command writes nothing. `agent show --json` and
+  `agent list --json` carry it as `visibility`. A visibility file that cannot
+  be read closes the agent to the local person alone, with a warning in the
+  log. The rule is checked when a session is created or foreseen, when a lead
+  delegates, hands off, fans out or routes a task, and by the bot of the agent,
+  which stays silent for a person the visibility excludes. Tightening the
+  visibility does not close the sessions already open: their chat messages from
+  an excluded person go silent, and the others keep working.
 - `agent set-budget <name>` takes only `--session-cost <dollars>`, the default
   cost cap of the agent's new sessions, reusing the session cost cap; `0`
   clears it. A session created with its own `--cost-cap` keeps that value, and

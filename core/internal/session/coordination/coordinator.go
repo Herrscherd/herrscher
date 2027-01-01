@@ -16,6 +16,7 @@ import (
 type Session struct {
 	Name        string
 	Incarnation string
+	Person      string
 	Parent      string
 	Project     string
 	Vendor      string
@@ -61,6 +62,7 @@ type Sessions interface {
 type Agents interface {
 	Get(name string) (Agent, bool)
 	List() ([]Agent, error)
+	Require(person, name string) error
 }
 
 // MergeOutcome says how the merge of a branch ended.

@@ -17,10 +17,17 @@ func (s *State) RenameAgent(name, newName string) error {
 	s.Schedules = renamedSchedules(s.Schedules, name, newName)
 	s.MCPAgentUse = renamedAgentKey(s.MCPAgentUse, name, newName)
 	s.SkillAgentUse = renamedAgentKey(s.SkillAgentUse, name, newName)
-	return s.saveOrRevertLocked(func() {
+	err := s.saveOrRevertLocked(func() {
 		s.Sessions, s.Schedules = previousSessions, previousSchedules
 		s.MCPAgentUse, s.SkillAgentUse = previousMCP, previousSkills
 	})
+	if err != nil {
+		return err
+	}
+	for _, observe := range s.agentRenamed {
+		observe(name, newName)
+	}
+	return nil
 }
 
 func renamedSessions(sessions []Session, name, newName string) []Session {

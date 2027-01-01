@@ -113,3 +113,16 @@ func TestRenameAgentRestoresEverythingWhenTheWriteFails(t *testing.T) {
 		},
 	})
 }
+
+func TestRenameAgentNotifiesTheObserversOnceSaved(t *testing.T) {
+	s := NewState(filepath.Join(t.TempDir(), "state.json"))
+	must(t, seedAgentNames(s))
+	var names []string
+	s.OnAgentRenamed(func(oldName, newName string) {
+		names = append(names, oldName+">"+newName)
+	})
+	must(t, s.RenameAgent("old", "new"))
+	if want := []string{"old>new"}; !reflect.DeepEqual(names, want) {
+		t.Fatalf("observers saw %v, want %v", names, want)
+	}
+}

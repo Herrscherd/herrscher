@@ -120,7 +120,18 @@ func newSessionTable(needs tableNeeds) *sessionTable {
 	table := &sessionTable{tableNeeds: needs, persists: newPersistWrites(), clock: time.Now, journal: started, events: events, notices: noticefeed.New(events, sessionOwners(needs.store)), arrivals: signinwait.NewArrivals(), turnWaits: &signinwait.Failures{}}
 	table.reviews = newReviewLoop(needs.messages, needs.language, needs.reviewed(), table.Seed)
 	table.relief = dayrelief.New(table.dayReliefNeeds())
+	if needs.store != nil {
+		needs.store.OnAgentRenamed(table.renameAgent)
+	}
 	return table
+}
+
+func (t *sessionTable) renameAgent(from, to string) {
+	for _, name := range t.Names() {
+		if driver := t.Lookup(name); driver != nil {
+			driver.RenameAgent(from, to)
+		}
+	}
 }
 
 func (t *sessionTable) dayReliefNeeds() dayrelief.Needs {

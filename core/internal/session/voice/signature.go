@@ -22,6 +22,15 @@ func NewSignature(incarnation, agent string) *Signature {
 	return &Signature{incarnation: incarnation, agent: agent}
 }
 
+// RenameAgent makes what follows carry the name to instead of from when the signature names from.
+func (s *Signature) RenameAgent(from, to string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.agent == from {
+		s.agent = to
+	}
+}
+
 // Open signs what follows as the turn of the agent named turnID.
 func (s *Signature) Open(turnID string) {
 	s.mu.Lock()
@@ -43,17 +52,17 @@ func (s *Signature) Clear() {
 
 // TurnID names the turn or the choice being answered. It is empty outside of both.
 func (s *Signature) TurnID() string {
-	turnID, _ := s.current()
+	turnID, _, _ := s.current()
 	return turnID
 }
 
 // Sign returns event with the marks of the session in place of its own.
 func (s *Signature) Sign(event contracts.Event) contracts.Event {
-	turnID, byAgent := s.current()
+	turnID, byAgent, agent := s.current()
 	event.TurnID = turnID
 	event.Agent = ""
 	if byAgent {
-		event.Agent = s.agent
+		event.Agent = agent
 	}
 	return s.Own(event)
 }
@@ -73,11 +82,11 @@ func (s *Signature) Stamp(event contracts.Event) contracts.Event {
 	return s.Sign(event)
 }
 
-func (s *Signature) current() (string, bool) {
+func (s *Signature) current() (string, bool, string) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	if s.active != "" {
-		return s.active, true
+		return s.active, true, s.agent
 	}
-	return s.pick, false
+	return s.pick, false, s.agent
 }

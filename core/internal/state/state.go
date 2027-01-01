@@ -227,6 +227,7 @@ type State struct {
 	hostTokens      map[string]uint64                                      `json:"-"`
 	hostTokenSeq    uint64                                                 `json:"-"`
 	sessionRenamed  []func(oldName, newName string)                        `json:"-"`
+	agentRenamed    []func(oldName, newName string)                        `json:"-"`
 	sessionLive     func(name string) bool                                 `json:"-"`
 	Home            home.Ref                                               `json:"home"`
 	Workspace       string                                                 `json:"workspace,omitempty"`
@@ -650,6 +651,13 @@ func (s *State) OnSessionRenamed(observe func(oldName, newName string)) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.sessionRenamed = append(s.sessionRenamed, observe)
+}
+
+// OnAgentRenamed registers observe, called under the state lock with the old and the new name once RenameAgent has saved.
+func (s *State) OnAgentRenamed(observe func(oldName, newName string)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.agentRenamed = append(s.agentRenamed, observe)
 }
 
 // WhileSessionPresent runs critical under the state lock when the session with

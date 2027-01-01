@@ -23,7 +23,7 @@ func (s Session) PullRequestRecord() forge.PullRequestRecord {
 }
 
 func (s Session) reviewOfPullRequest() *forge.AgentReview {
-	if s.AgentReview == nil || s.AgentReview.PullRequest != s.PullRequest {
+	if s.AgentReview == nil || s.PullRequest == 0 || s.AgentReview.PullRequest != s.PullRequest {
 		return nil
 	}
 	return s.AgentReview

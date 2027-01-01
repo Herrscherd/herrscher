@@ -103,8 +103,11 @@ func deskPhrases() []phrase {
 		{matches: is(sessionforge.ErrNoCoordinator), key: clitext.HostFaultCoordinationNoCoordinator},
 		{matches: is(sessionforge.ErrNotReviewer), key: clitext.SessionPRVerdictNotReviewer, params: name},
 		{matches: is(sessionforge.ErrNoReview), key: clitext.SessionPRVerdictNoReview, params: name},
+		{matches: beforePullRequest(sessionforge.ErrReviewFailed), key: clitext.SessionPRVerdictFailedBeforePR},
+		{matches: beforePullRequest(sessionforge.ErrReviewDecided), key: clitext.SessionPRVerdictDecidedBeforePR},
 		{matches: is(sessionforge.ErrReviewFailed), key: clitext.SessionPRVerdictFailed, params: number},
 		{matches: is(sessionforge.ErrReviewDecided), key: clitext.SessionPRVerdictDecided, params: number},
+		{matches: is(sessionforge.ErrReviewAwaited), key: clitext.SessionPRAwaitingReview, params: nameAndSession},
 		{matches: is(sessionforge.ErrReviewHead), key: clitext.SessionPRVerdictHeadMismatch, params: reviewedHead},
 		{matches: is(sessionforge.ErrVerdictUnknown), key: clitext.SessionPRVerdictUnknown, params: value},
 		{matches: is(forge.ErrAxisUnknown), key: clitext.SessionPRAxisUnknown, params: value},
@@ -166,6 +169,10 @@ func forgePhrases() []phrase {
 
 func is(target error) func(refusal) bool {
 	return func(refused refusal) bool { return errors.Is(refused.err, target) }
+}
+
+func beforePullRequest(target error) func(refusal) bool {
+	return func(refused refusal) bool { return is(target)(refused) && refused.facts.Number == 0 }
 }
 
 func as[kind error]() func(refusal) bool {

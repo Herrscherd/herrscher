@@ -146,7 +146,7 @@ func newHostEngines(ctx context.Context, assembled registryAssembly) *hostEngine
 		Windows:    windowsOfSessions(models),
 		Log:        hostState.Log(),
 	})
-	desk := newForgeDesk(sessions, options, hostState)
+	desk := newForgeDesk(sessions, options, hostState, agents)
 	announced := newHomeNotices(sessions)
 	hosts := newHostDesk(messages, options, hostState)
 	return &hostEngines{

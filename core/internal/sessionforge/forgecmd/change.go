@@ -32,7 +32,7 @@ func (c commands) open(name naming) command.LeafNode {
 			Body:  asked.Get(paramBody),
 			Base:  asked.Get(paramBase),
 			Draft: asked.Bool(paramDraft),
-		})
+		}, c.Delegate)
 		if err != nil {
 			return contracts.Result{}, err
 		}
@@ -42,6 +42,7 @@ func (c commands) open(name naming) command.LeafNode {
 			clitext.ParamURL:    opened.URL,
 		}))
 	}).
+		Bound(c.Limit+c.SpawnLimit).
 		ValueParam(paramTitle, clitext.CmdParamSessionPRTitle, true).
 		ValueParam(paramBody, clitext.CmdParamSessionPRBody, false).
 		ValueParam(paramBase, clitext.CmdParamSessionPRBase, false).

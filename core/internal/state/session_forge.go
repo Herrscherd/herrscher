@@ -43,5 +43,7 @@ func (s *State) forgeSessionOf(sess Session) sessionforge.Session {
 		PullRequest: sess.PullRequestRecord(),
 		Reviewers:   sess.PullRequestReviewers,
 		AgentReview: sess.AgentReview,
+		Agent:       sess.Agent,
+		Delegated:   sess.Parent != "",
 	}
 }

@@ -1491,6 +1491,22 @@ of calling the conversation missing. The bot's presence is refreshed once the
 conversation is written; when the refresh fails the conversation is kept and the
 answer says the presence was not updated.
 
+`herrscher bot duo pr` sets when the default reviewer reads the work of a session. The
+moment is `request`, the default and the setting when no file exists, which leaves the
+reviewer to be asked for; or `pr`, which has the default reviewer read the session's
+work before the session opens its pull request. Any other word is refused with the two
+words allowed. `herrscher bot list` states the moment and the default reviewer, or says
+that none is set, and `herrscher bot list --json` carries it as `duo.when`. With `pr`,
+`session pr open` from the session itself starts the default reviewer on the HEAD commit
+and refuses with the name of that reviewer: reopen once its verdict is in. The reviewer
+gives its verdict with `session pr verdict`, which works without a pull request, and the
+verdict is not shown as the review of any pull request until one is opened. A refused
+open releases its reservation. When the verdict is approve or changes, or the review has
+failed, the open goes on whatever the head. The open goes on without a review when the
+open comes from a person, when no default reviewer is set, when the reviewer runs the
+agent of the session, when the session was delegated, or when the reviewer cannot start:
+the failure is logged and the open goes on.
+
 ## Agent profile
 
 Every field of an agent's profile can be read and changed from the command

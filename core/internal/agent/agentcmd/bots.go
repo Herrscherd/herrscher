@@ -65,6 +65,7 @@ type botView struct {
 
 type botList struct {
 	Bots []botView `json:"bots"`
+	Duo  botDuo    `json:"duo"`
 }
 
 func (c commands) botFamily() (command.FamilyNode, error) {
@@ -92,6 +93,8 @@ func (c commands) botFamily() (command.FamilyNode, error) {
 			Param(paramActivityText, clitext.CmdParamBotActivityText, false).
 			Param(paramShowSession, clitext.CmdParamBotShowSession, false).
 			Param(paramUnknown, clitext.CmdParamBotUnknown, false),
+		command.Leaf(cli.TreeName(verbDuo, &failures), contracts.EffectWrite, c.explained(c.setDuo)).Access(agentResource).
+			Param(paramWhen, clitext.CmdParamBotDuoWhen, true).Operand(),
 		command.Leaf(cli.TreeName(verbPlace, &failures), contracts.EffectWrite, c.explained(c.placeBot)).Access(agentResource).
 			Param(paramName, clitext.CmdParamBotName, true).Operand().
 			Param(paramGateway, clitext.CmdParamBotGateway, true).Operand().
@@ -156,7 +159,8 @@ func (c commands) listBots(_ context.Context, _ command.Input) (contracts.Result
 			views = append(views, view)
 		}
 	}
-	return cli.JSONText(botList{Bots: cli.Rows(views)}), nil
+	duo := c.Agents.Duo()
+	return duoListing(botList{Bots: cli.Rows(views), Duo: duoOf(duo)}, duo), nil
 }
 
 func (c commands) botViewOf(listed *agent.Listed, gateway string) (botView, error) {

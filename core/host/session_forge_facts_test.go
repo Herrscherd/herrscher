@@ -2,6 +2,7 @@ package host
 
 import (
 	"testing"
+	"time"
 
 	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/cli"
@@ -20,7 +21,6 @@ func TestForgeLeavesMountWithTheirDeclaredFacts(t *testing.T) {
 		{"session", "pr", "comment-line"},
 		{"session", "pr", "comments"},
 		{"session", "pr", "merge"},
-		{"session", "pr", "open"},
 		{"session", "pr", "ready"},
 		{"session", "pr", "reply"},
 		{"session", "pr", "request-changes"},
@@ -32,11 +32,12 @@ func TestForgeLeavesMountWithTheirDeclaredFacts(t *testing.T) {
 		{"session", "issue", "open"},
 		{"session", "issue", "show"},
 	} {
-		assertForgeLeafFacts(t, reg, texts, words)
+		assertForgeLeafFacts(t, reg, texts, words, forgeLimit)
 	}
+	assertForgeLeafFacts(t, reg, texts, []string{"session", "pr", "open"}, forgeLimit+sessionSpawnLimit)
 }
 
-func assertForgeLeafFacts(t *testing.T, reg *cli.Registry, texts clitext.HostTexts, words []string) {
+func assertForgeLeafFacts(t *testing.T, reg *cli.Registry, texts clitext.HostTexts, words []string, bound time.Duration) {
 	t.Helper()
 	facts, ok := reg.Index().Mounted(words)
 	if !ok {
@@ -45,8 +46,8 @@ func assertForgeLeafFacts(t *testing.T, reg *cli.Registry, texts clitext.HostTex
 	if facts.Daemon != command.DaemonIfRunning {
 		t.Fatalf("%v runs with daemon %v, want the daemon if it runs", words, facts.Daemon)
 	}
-	if facts.Bound != forgeLimit {
-		t.Fatalf("%v is bounded by %v, want %v", words, facts.Bound, forgeLimit)
+	if facts.Bound != bound {
+		t.Fatalf("%v is bounded by %v, want %v", words, facts.Bound, bound)
 	}
 	if !facts.Announced {
 		t.Fatalf("%v is not announced, want announced by default", words)

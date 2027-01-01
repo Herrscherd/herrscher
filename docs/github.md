@@ -167,6 +167,9 @@ the same token and only for github.com:
   too, and a second open while the first is still running is refused. If GitHub
   opens the pull request but the number cannot be recorded, the command reports
   the URL and the number so the pull request is not lost.
+  With `herrscher bot duo pr` set, the session's own open first has the default
+  reviewer read the work, and is refused until its verdict is in; see
+  [sessions](sessions.md).
 - `herrscher session pr status --name <session>` shows the title, URL, state, draft
   flag, mergeability and head commit of the pull request. When the watcher stored a
   read of that same pull request 30 seconds ago or less, the status shows that read
@@ -303,6 +306,8 @@ Each command bounds its forge work to one minute: `session pr open`, `status`,
 `checks` and `comments` each stop after that, and a forge that does not answer in
 time fails with a message saying so. After a timed-out `open`, the pull request
 may still have been created: `session pr status` tells whether it exists.
+Starting the default reviewer before an `open` has its own, longer limit, the one
+of a new session.
 Human output and errors are printed in the language of the session, English or
 French. A missing connection names `herrscher connect github`
 as the remedy, a rate limit gives the time of the reset, and a session without a

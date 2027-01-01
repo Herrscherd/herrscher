@@ -2,6 +2,7 @@ package turn
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"strconv"
 	"sync"
@@ -84,17 +85,18 @@ func (c *tally) TurnAbandoned() { c.abandoned++ }
 type fixture struct {
 	*Engine
 
-	spoken   *voice.Voice
-	backlog  *backlog.Backlog
-	link     *bridgelink.Link
-	heard    chan contracts.Event
-	says     chan contracts.Event
-	screen   *screen
-	counts   *tally
-	lines    []record.Line
-	traces   []record.Trace
-	projects []string
-	resolved []gateway.Message
+	spoken    *voice.Voice
+	backlog   *backlog.Backlog
+	link      *bridgelink.Link
+	heard     chan contracts.Event
+	says      chan contracts.Event
+	screen    *screen
+	counts    *tally
+	lines     []record.Line
+	traces    []record.Trace
+	completed []string
+	projects  []string
+	resolved  []gateway.Message
 
 	allowance Allowance
 	left      bool
@@ -160,6 +162,7 @@ func newFixture() *fixture {
 		Book: record.New(record.Needs{
 			Write: func(line record.Line) error { fx.lines = append(fx.lines, line); return nil },
 			Trace: func(_ context.Context, trace record.Trace) { fx.traces = append(fx.traces, trace) },
+			Marks: completionMarks{fx: fx},
 			Now:   time.Now, Log: log,
 		}),
 		Files:       files,
@@ -299,3 +302,19 @@ func message(text string) backlog.Item {
 func reply(text string) contracts.Event {
 	return contracts.Event{Body: contracts.ReplyEvent{Text: text}}
 }
+
+type completionMarks struct{ fx *fixture }
+
+func (completionMarks) Opened(context.Context, string, string) {}
+
+func (completionMarks) Finished(string, string) {}
+
+func (m completionMarks) Completed(turnID string, fromSession bool) {
+	m.fx.completed = append(m.fx.completed, fmt.Sprintf("%s %t", turnID, fromSession))
+}
+
+func (completionMarks) Failed(string) {}
+
+func (completionMarks) Interrupted(string, string) {}
+
+func (completionMarks) Settled(string) {}

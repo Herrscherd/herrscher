@@ -23,6 +23,7 @@ const (
 	HostBotDuoNoReviewer       = "cli.host.bot.duo_no_reviewer"
 	HostBotDuoRequest          = "cli.host.bot.duo_request"
 	HostBotDuoPullRequest      = "cli.host.bot.duo_pull_request"
+	HostBotDuoTurn             = "cli.host.bot.duo_turn"
 	HostErrBotValue            = "cli.host.err.bot_value"
 	HostErrBotWhole            = "cli.host.err.bot_whole"
 	HostErrBotLine             = "cli.host.err.bot_line"
@@ -91,6 +92,7 @@ func botKeys() map[Key][]string {
 		HostBotDuoNoReviewer:       nil,
 		HostBotDuoRequest:          nil,
 		HostBotDuoPullRequest:      nil,
+		HostBotDuoTurn:             nil,
 		CmdParamBotDuoWhen:         nil,
 		HostErrBotValue:            {ParamField, ParamValue, ParamChoices},
 		HostErrBotWhole:            {ParamField, ParamValue},

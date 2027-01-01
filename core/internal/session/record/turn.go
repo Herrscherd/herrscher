@@ -12,14 +12,15 @@ import (
 
 // Turn is the record of one turn. The goroutine that runs the turn is the only one that uses it.
 type Turn struct {
-	book     *Book
-	id       string
-	prompted bool
-	began    time.Time
-	traced   Model
-	model    Model
-	calls    timeline.Recorder
-	prompt   int
+	book        *Book
+	id          string
+	prompted    bool
+	fromSession bool
+	began       time.Time
+	traced      Model
+	model       Model
+	calls       timeline.Recorder
+	prompt      int
 }
 
 // Begin notes that the turn is handed to the agent.
@@ -54,6 +55,9 @@ func (t *Turn) End(ctx context.Context, reply contracts.ReplyEvent) contracts.Re
 	}
 	if reply.Outcome == contracts.TurnFailed {
 		t.book.needs.Marks.Failed(t.id)
+	}
+	if reply.Outcome != contracts.TurnFailed && reply.Outcome != contracts.TurnInterrupted {
+		t.book.needs.Marks.Completed(t.id, t.fromSession)
 	}
 	t.follow(contracts.Event{Body: reply})
 	return reply

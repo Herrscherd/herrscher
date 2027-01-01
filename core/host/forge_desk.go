@@ -102,7 +102,7 @@ func newForgeDesk(sessions *sessionTable, options Options, store *state.State, a
 func duoOf(agents *agent.Store, options Options) func() sessionforge.Duo {
 	return func() sessionforge.Duo {
 		duo := agent.ReadDuo(agents, operatorLogger(options.Warnings))
-		return sessionforge.Duo{BeforePullRequest: duo.Moment == agent.DuoPullRequest, Reviewer: duo.Reviewer}
+		return sessionforge.Duo{BeforePullRequest: duo.Moment == agent.DuoPullRequest, AfterTurn: duo.Moment == agent.DuoTurn, Reviewer: duo.Reviewer}
 	}
 }
 

@@ -2,6 +2,7 @@ package record
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"slices"
 	"testing"
@@ -20,14 +21,15 @@ const (
 type fixture struct {
 	*Book
 
-	now    time.Time
-	steps  []string
-	lines  []Line
-	spent  []Spent
-	traces []Trace
-	people []string
-	refuse func(Line) error
-	logs   *warntest.Buffer
+	now       time.Time
+	steps     []string
+	completed []string
+	lines     []Line
+	spent     []Spent
+	traces    []Trace
+	people    []string
+	refuse    func(Line) error
+	logs      *warntest.Buffer
 }
 
 func newFixture() *fixture {
@@ -88,6 +90,10 @@ func (fx *fixture) Failed(turnID string) {
 
 func (fx *fixture) Interrupted(turnID, token string) {
 	fx.step("interrupted " + turnID + " " + token)
+}
+
+func (fx *fixture) Completed(turnID string, fromSession bool) {
+	fx.completed = append(fx.completed, fmt.Sprintf("%s %t", turnID, fromSession))
 }
 
 func (fx *fixture) Settled(string) {

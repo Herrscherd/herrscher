@@ -20,6 +20,8 @@ const (
 	DuoRequest DuoMoment = iota
 	// DuoPullRequest has the default reviewer read the work of a session before the session opens its pull request.
 	DuoPullRequest
+	// DuoTurn has the default reviewer read the head of a session at the end of each turn the session completes.
+	DuoTurn
 )
 
 // ErrDuoMoment is returned when a word is not one of DuoMomentWords.
@@ -28,11 +30,12 @@ var ErrDuoMoment = errors.New("unknown duo moment")
 const (
 	duoWordRequest     = "request"
 	duoWordPullRequest = "pr"
+	duoWordTurn        = "turn"
 )
 
 // DuoMomentWords returns the words a duo moment is written and read with, in the order they are listed to an operator.
 func DuoMomentWords() []string {
-	return []string{duoWordRequest, duoWordPullRequest}
+	return []string{duoWordTurn, duoWordPullRequest, duoWordRequest}
 }
 
 // Duo is the duo setting of the host: its moment and the default reviewer it runs with, which is empty when none is set.
@@ -43,6 +46,9 @@ type Duo struct {
 
 // String returns the word of the moment.
 func (m DuoMoment) String() string {
+	if m == DuoTurn {
+		return duoWordTurn
+	}
 	if m == DuoPullRequest {
 		return duoWordPullRequest
 	}
@@ -57,6 +63,9 @@ func ParseDuoMoment(text string) (DuoMoment, error) {
 	}
 	if word == duoWordPullRequest {
 		return DuoPullRequest, nil
+	}
+	if word == duoWordTurn {
+		return DuoTurn, nil
 	}
 	return 0, fmt.Errorf("%w: %q", ErrDuoMoment, text)
 }

@@ -37,9 +37,17 @@ func TestBotDuoSetsAndReadsPullRequest(t *testing.T) {
 	}
 }
 
+func TestBotDuoSetsAndReadsTurn(t *testing.T) {
+	opened := deskWithRin(t, runningGateway)
+	opened.must(t, "bot", "duo", "turn")
+	if when := duoWhen(t, opened); when != "turn" {
+		t.Fatalf("duo when = %q, want turn", when)
+	}
+}
+
 func TestBotDuoRefusesAnUnknownMomentWithTheAllowedOnes(t *testing.T) {
 	opened := deskWithRin(t, runningGateway)
-	requireKey(t, opened.refused(t, "bot", "duo", "turn"), clitext.HostErrBotValue)
+	requireKey(t, opened.refused(t, "bot", "duo", "never"), clitext.HostErrBotValue)
 	if when := duoWhen(t, opened); when != "request" {
 		t.Fatalf("refused duo wrote %q", when)
 	}

@@ -39,6 +39,9 @@ func (m Marks) Interrupted(_, token string) {
 	m.keep(token)
 }
 
+// Completed records nothing: a one-shot turn starts no review.
+func (Marks) Completed(string, bool) {}
+
 // Settled records nothing: a one-shot turn leaves no mark behind.
 func (Marks) Settled(string) {}
 

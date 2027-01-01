@@ -38,6 +38,7 @@ func (s *State) forgeSessionOf(sess Session) sessionforge.Session {
 		Name:        sess.Name,
 		Host:        host,
 		Remote:      sess.Host != "",
+		Isolated:    sess.Worktree != "" && dir == sess.Worktree,
 		Archived:    sess.Archived,
 		Dir:         dir,
 		PullRequest: sess.PullRequestRecord(),

@@ -18,6 +18,7 @@ import (
 type Marks interface {
 	Opened(ctx context.Context, turnID, text string)
 	Finished(turnID, token string)
+	Completed(turnID string, fromSession bool)
 	Failed(turnID string)
 	Interrupted(turnID, token string)
 	Settled(turnID string)
@@ -112,10 +113,11 @@ func (b *Book) Heard(personID string) {
 
 // Prompt is the message that opens a turn.
 type Prompt struct {
-	TurnID   string
-	Origin   string
-	Exchange exchange.Exchange
-	Text     string
+	TurnID      string
+	Origin      string
+	Exchange    exchange.Exchange
+	Text        string
+	FromSession bool
 }
 
 // Open marks the turn a message opens and writes the message in the transcript.
@@ -123,6 +125,7 @@ func (b *Book) Open(ctx context.Context, prompt Prompt) *Turn {
 	b.needs.Marks.Opened(ctx, prompt.TurnID, prompt.Text)
 	turn := b.Pick(prompt.TurnID)
 	turn.prompted = true
+	turn.fromSession = prompt.FromSession
 	err := turn.keep(Line{Speaker: Person, Origin: prompt.Origin, Exchange: prompt.Exchange, Text: prompt.Text}, prompt.Text)
 	obs.LogCleanupTo(b.needs.Log, err)
 	return turn
@@ -139,4 +142,5 @@ func (noMarks) Opened(context.Context, string, string) {}
 func (noMarks) Finished(string, string)                {}
 func (noMarks) Failed(string)                          {}
 func (noMarks) Interrupted(string, string)             {}
+func (noMarks) Completed(string, bool)                 {}
 func (noMarks) Settled(string)                         {}

@@ -26,7 +26,7 @@ The vault holds every secret the daemon keeps. Each entry has a type that says w
 |------|------------|---------------|------------|
 | `api_key` (or any type you choose) | the name you give, such as `anthropic-main` | a provider key, read by the key proxy | `herrscher vault set` |
 | `forge` | `forge.` and a digest of the forge host | the token of one forge host, with its refresh token and expiry, as JSON | `herrscher connect` |
-| `env` | `env.` and the variable name, such as `env.DISCORD_BOT_TOKEN` | a secret variable of the daemon, put in its environment at start | `herrscher env set` |
+| `env` | `env.` and the variable name, such as `env.DISCORD_BOT_TOKEN` | a secret variable of the daemon, put in its environment at start | `herrscher env set`; a bot token of an agent: `herrscher bot token <agent> <gateway>` from a terminal |
 
 `config.json` keeps only names: a key source names the vault entry that holds the key, with `"vault": "<name>"`. Store the key with `herrscher vault set` and name it.
 

@@ -41,10 +41,14 @@ The variables below are the ones the host and the bundled plugins read.
 Each agent can have its own bot on a gateway. Its token is the variable
 `<KIND>_BOT_TOKEN_<NAME>`, the gateway kind and the agent name in capitals with
 dashes turned into underscores (`DISCORD_BOT_TOKEN_RIN`,
-`TELEGRAM_BOT_TOKEN_MY_AGENT`). Set it with `herrscher env set`, which keeps it
-secret because its name contains `TOKEN`, and the vault holds it (`env.<NAME>`).
-The daemon reads these at startup, so a new token takes effect after a restart. Agents whose names clash on one key
-(`my-agent` and `my_agent`) get none. The token never goes in the agent's folder.
+`TELEGRAM_BOT_TOKEN_MY_AGENT`). Keep it with `herrscher bot token <agent> <gateway>`
+from a terminal: the token is typed with echo off and never given as an argument.
+The vault holds it (`env.<NAME>`), as `herrscher env set` would store it, and the
+daemon reads it at startup, so a new token takes effect after a restart. A variable
+of the same name in the process environment takes precedence over the vault.
+Agents whose names clash on one key (`my-agent` and `my_agent`) get no token from the
+daemon, and the command refuses them and names both. The token never goes in the
+agent's folder.
 
 ## Backends
 

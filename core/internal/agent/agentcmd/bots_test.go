@@ -61,3 +61,8 @@ func TestBotSetRefusedValueWritesNothing(t *testing.T) {
 		t.Fatalf("a refused set changed the bot:\nbefore %v\nafter  %v", before, after)
 	}
 }
+
+func TestBotTokenIsRefusedByTheDaemonWhateverTheCaller(t *testing.T) {
+	opened := deskWithRin(t, runningGateway)
+	requireKey(t, opened.refused(t, "bot", "token", "--name", rin, "--gateway", runningGateway), clitext.HostErrBotTokenTerminal)
+}

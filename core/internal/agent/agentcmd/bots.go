@@ -13,11 +13,15 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/agent/bots"
+	"github.com/Herrscherd/herrscher/core/internal/slug"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 // BotFamily is the word every bot command starts with.
 const BotFamily = "bot"
+
+// VerbBotToken is the word of the command that keeps the bot token of an agent, typed at a terminal.
+const VerbBotToken = "token"
 
 const (
 	verbBotSet       = "set"
@@ -34,6 +38,8 @@ const (
 var (
 	errNothingToSet         = localized.NewSentinel(clitext.HostErrBotNothing, "nothing to set")
 	errSessionNeedsActivity = localized.NewSentinel(clitext.HostErrBotSessionActivity, "a session shown on the bot needs an activity")
+	errBotTokenTerminal     = localized.NewSentinel(clitext.HostErrBotTokenTerminal, "the bot token is kept from a terminal only")
+	errBotTokenOperands     = localized.NewSentinel(clitext.HostErrBotTokenOperands, "the bot token takes an agent name and a gateway, never the token itself")
 )
 
 type botRuleChange func(rule *bots.Rule)
@@ -84,8 +90,43 @@ func (c commands) botFamily() (command.FamilyNode, error) {
 			Param(paramActivityText, clitext.CmdParamBotActivityText, false).
 			Param(paramShowSession, clitext.CmdParamBotShowSession, false).
 			Param(paramUnknown, clitext.CmdParamBotUnknown, false),
+		botTokenParams(command.Leaf(cli.TreeName(VerbBotToken, &failures), contracts.EffectAdmin, c.explained(c.tokenRefused)).Access(agentResource).Sessions(command.SessionNever).Stewards(command.SessionNever)),
 	)
 	return node, errors.Join(failures...)
+}
+
+func botTokenParams(leaf command.LeafNode) command.LeafNode {
+	return leaf.Param(paramName, clitext.CmdParamBotName, true).Operand().
+		Param(paramGateway, clitext.CmdParamBotGateway, true).Operand()
+}
+
+// TerminalToken is the agent and gateway a bot token is kept for, as the terminal reads them.
+type TerminalToken struct {
+	Name    string
+	Gateway string
+}
+
+// ParseTerminalToken reads the agent and gateway of bot token typed at a terminal, refusing any other operand unechoed.
+func ParseTerminalToken(messages *clitext.Messages, args []string) (TerminalToken, error) {
+	name, err := command.ParseName(VerbBotToken)
+	if err != nil {
+		return TerminalToken{}, err
+	}
+	leaf := botTokenParams(command.Leaf(name, contracts.EffectAdmin, cli.ParseOnly).Role(contracts.RoleOperator))
+	_, input, err := cli.ParseNode(messages, leaf, append([]string{VerbBotToken}, args...))
+	if err != nil {
+		return TerminalToken{}, errBotTokenOperands
+	}
+	nameText, given := input.Lookup(paramName)
+	gatewayText, gatewayGiven := input.Lookup(paramGateway)
+	if !given || !gatewayGiven || strings.TrimSpace(nameText) == "" || strings.TrimSpace(gatewayText) == "" {
+		return TerminalToken{}, errBotTokenOperands
+	}
+	return TerminalToken{Name: slug.Of(nameText), Gateway: strings.TrimSpace(gatewayText)}, nil
+}
+
+func (c commands) tokenRefused(_ context.Context, _ command.Input) (contracts.Result, error) {
+	return contracts.Result{}, c.failure(errBotTokenTerminal, clitext.HostErrBotTokenTerminal, nil)
 }
 
 func (c commands) listBots(_ context.Context, _ command.Input) (contracts.Result, error) {

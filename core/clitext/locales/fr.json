@@ -17159,7 +17159,7 @@
   {
     "id": "cli.usage.bot.verbs",
     "description": "Ligne d'aide : les verbes de bot",
-    "other": "règles de réponse des agents par passerelle (list, set, show)"
+    "other": "règles de réponse des agents par passerelle (list, set, show, token)"
   },
   {
     "id": "cli.help.cmd.bot.list",
@@ -17300,6 +17300,46 @@
     "id": "cli.host.bot.set",
     "description": "Réponse d'une commande de l'hôte, règle de bot fixée",
     "other": "bot de {{.Name}} sur {{.Gateway}} mis à jour."
+  },
+  {
+    "id": "cli.host.bot.token_prompt",
+    "description": "Réponse d'une commande de l'hôte, invite du jeton de bot",
+    "other": "jeton du bot de {{.Name}} sur {{.Gateway}} (saisi, non affiché) : "
+  },
+  {
+    "id": "cli.host.bot.token_kept",
+    "description": "Réponse d'une commande de l'hôte, jeton de bot gardé",
+    "other": "jeton du bot de {{.Name}} sur {{.Gateway}} gardé dans le coffre sous {{.Key}} ; le démon le prend à son prochain démarrage."
+  },
+  {
+    "id": "cli.host.err.bot_token_shared",
+    "description": "Réponse d'une commande de l'hôte, jeton de bot partagé",
+    "other": "{{.Key}} est partagé par plusieurs agents ({{.Choices}}) : renomme l'un d'eux pour que chaque agent ait sa propre clé de jeton."
+  },
+  {
+    "id": "cli.host.err.bot_token_no_terminal",
+    "description": "Réponse d'une commande de l'hôte, jeton de bot hors terminal",
+    "other": "le jeton de bot se saisit dans un terminal : lance cette commande depuis un shell interactif."
+  },
+  {
+    "id": "cli.host.err.bot_token_invalid",
+    "description": "Réponse d'une commande de l'hôte, jeton de bot invalide",
+    "other": "le jeton de bot est vide ou contient un espace ou un caractère de contrôle : rien n'a été gardé."
+  },
+  {
+    "id": "cli.host.err.bot_token_operands",
+    "description": "Réponse d'une commande de l'hôte, opérandes du jeton de bot",
+    "other": "le jeton de bot prend exactement deux opérandes : un nom d'agent et une passerelle ; le jeton n'est jamais un argument."
+  },
+  {
+    "id": "cli.host.err.bot_token_terminal",
+    "description": "Réponse d'une commande de l'hôte, jeton de bot hors terminal",
+    "other": "le jeton de bot ne se garde que depuis un terminal : lance herrscher bot token <agent> <passerelle> dans un shell."
+  },
+  {
+    "id": "cli.help.cmd.bot.token",
+    "description": "Aide de la commande bot token",
+    "other": "garde le jeton de bot d'un agent sur une passerelle, saisi dans un terminal ; le jeton n'est jamais un argument"
   },
   {
     "id": "cli.help.cmd.bot.show",

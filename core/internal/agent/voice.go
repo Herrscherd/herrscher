@@ -57,6 +57,19 @@ func envSegment(text string) string {
 	return strings.ToUpper(strings.ReplaceAll(text, "-", "_"))
 }
 
+// BotTokenSharers lists, sorted, the names that share the bot token key of agentName on a gateway kind.
+func BotTokenSharers(kind, agentName string, names []string) []string {
+	key := BotTokenKey(kind, agentName)
+	var sharers []string
+	for _, name := range names {
+		if BotTokenKey(kind, name) == key {
+			sharers = append(sharers, name)
+		}
+	}
+	slices.Sort(sharers)
+	return sharers
+}
+
 // ReplyRuleNames lists the reply rules an operator writes, in the order of their values.
 func ReplyRuleNames() []string {
 	rules := gateway.ReplyRules()

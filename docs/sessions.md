@@ -1469,10 +1469,12 @@ refused. No agent can be named `USER.md`.
 The bot token of an agent on a gateway is a daemon secret, not a file of the
 agent's folder. Its name is the gateway kind and the agent name in capitals, with
 dashes turned into underscores, followed by `_BOT_TOKEN_`: `DISCORD_BOT_TOKEN_RIN`,
-`TELEGRAM_BOT_TOKEN_MY_AGENT`. Store it with `herrscher env set`, which keeps it
-secret because its name contains `TOKEN`. Two agents whose names map to the same
-key (`my-agent` and `my_agent`) get no token at all, and the daemon says so once.
-The daemon reads these tokens when it starts, so restart it after setting one.
+`TELEGRAM_BOT_TOKEN_MY_AGENT`. Keep it with `herrscher bot token rin discord` from a
+terminal, which asks for the token with echo off. The token is never an argument, and
+the daemon refuses the command, from the app or a session, with the line to run in a
+terminal. Two agents whose names map to the same key (`my-agent` and `my_agent`) get
+no token at all: the command refuses and names both, and the daemon says so once. The daemon reads these tokens when it starts,
+so restart it after setting one.
 
 
 ## Agent profile

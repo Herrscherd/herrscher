@@ -43,13 +43,13 @@ func messageBodies() []contracts.EventBody {
 		contracts.StatusToolEvent{},
 		contracts.StatusTextEvent{Text: "etat"},
 		contracts.HumanEvent{Text: "copie"},
-		contracts.ReplyEvent{Text: "reponse"},
+		contracts.ReplyEvent{Text: "answer"},
 	}
 }
 
 func TestEveryKindOfMessageStaysOutOfACutSalonWithoutItsOrigin(t *testing.T) {
 	for _, body := range messageBodies() {
-		chatGateway := namedEmitter("chat")
+		chatGateway := chatEmitter()
 		origin := noticeroute.Origin{}
 		driver := placedDelivery(messagesCutOnChat(), &quietHours{}, chatGateway, &origin)
 
@@ -63,7 +63,7 @@ func TestEveryKindOfMessageStaysOutOfACutSalonWithoutItsOrigin(t *testing.T) {
 
 func TestEveryKindOfMessageReachesTheCutSalonOfItsOwnOrigin(t *testing.T) {
 	for _, body := range messageBodies() {
-		chatGateway := namedEmitter("chat")
+		chatGateway := chatEmitter()
 		origin := noticeroute.Origin{Surface: "chat", Known: true}
 		driver := placedDelivery(messagesCutOnChat(), &quietHours{}, chatGateway, &origin)
 
@@ -76,11 +76,11 @@ func TestEveryKindOfMessageReachesTheCutSalonOfItsOwnOrigin(t *testing.T) {
 }
 
 func TestAMessageOfAnotherGatewayStaysOutOfTheCutSalon(t *testing.T) {
-	chatGateway := namedEmitter("chat")
+	chatGateway := chatEmitter()
 	origin := noticeroute.Origin{Surface: "pager", Known: true}
 	driver := placedDelivery(messagesCutOnChat(), &quietHours{}, chatGateway, &origin)
 
-	driver.Emit(t.Context(), roomAt(0, chatGateway), contracts.Event{Body: contracts.ReplyEvent{Text: "reponse"}})
+	driver.Emit(t.Context(), roomAt(0, chatGateway), contracts.Event{Body: contracts.ReplyEvent{Text: "answer"}})
 
 	if len(chatGateway.events) != 0 {
 		t.Fatal("a reply to a message from another gateway reached the cut salon")
@@ -88,7 +88,7 @@ func TestAMessageOfAnotherGatewayStaysOutOfTheCutSalon(t *testing.T) {
 }
 
 func TestAMessageRefusedAtItsEntryIsNotCountedAsLost(t *testing.T) {
-	chatGateway := namedEmitter("chat")
+	chatGateway := chatEmitter()
 	origin := noticeroute.Origin{}
 	driver := placedDelivery(messagesCutOnChat(), &quietHours{}, chatGateway, &origin)
 
@@ -102,12 +102,12 @@ func TestAMessageRefusedAtItsEntryIsNotCountedAsLost(t *testing.T) {
 }
 
 func TestAHeldReplyIsReleasedAfterAnotherTurnStarts(t *testing.T) {
-	chatGateway := namedEmitter("chat")
+	chatGateway := chatEmitter()
 	hours := &quietHours{running: true}
 	origin := noticeroute.Origin{Surface: "chat", Known: true}
 	driver := placedDelivery(messagesCutOnChat(), hours, chatGateway, &origin)
 
-	driver.Hold(t.Context(), roomAt(0, chatGateway), contracts.Event{Body: contracts.ReplyEvent{Text: "reponse"}})
+	driver.Hold(t.Context(), roomAt(0, chatGateway), contracts.Event{Body: contracts.ReplyEvent{Text: "answer"}})
 	origin = noticeroute.Origin{}
 	go hours.end()
 
@@ -119,7 +119,7 @@ func TestAHeldReplyIsReleasedAfterAnotherTurnStarts(t *testing.T) {
 	}
 
 	for _, event := range chatGateway.events {
-		if eventview.Of(event).Text == "reponse" {
+		if eventview.Of(event).Text == "answer" {
 			return
 		}
 	}
@@ -127,7 +127,7 @@ func TestAHeldReplyIsReleasedAfterAnotherTurnStarts(t *testing.T) {
 }
 
 func TestACutMessageIsNotHeldByTheQuietHours(t *testing.T) {
-	chatGateway := namedEmitter("chat")
+	chatGateway := chatEmitter()
 	origin := noticeroute.Origin{}
 	driver := placedDelivery(messagesCutOnChat(), &quietHours{running: true}, chatGateway, &origin)
 

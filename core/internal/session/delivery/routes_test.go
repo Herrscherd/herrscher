@@ -33,14 +33,14 @@ func cutOnChat() noticeroute.Policy {
 	return noticeroute.Policy{}.With(noticeroute.Turn, "chat", false)
 }
 
-func namedEmitter(kind string) *emittingNoticeGateway {
+func chatEmitter() *emittingNoticeGateway {
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
-	gateway.kind = kind
+	gateway.kind = "chat"
 	return gateway
 }
 
 func TestACutNoticeIsNotShownOnItsGateway(t *testing.T) {
-	chatGateway := namedEmitter("chat")
+	chatGateway := chatEmitter()
 	driver := routedDelivery(cutOnChat(), &quietHours{}, chatGateway)
 
 	driver.Emit(t.Context(), roomAt(0, chatGateway), turnCeiling())
@@ -51,7 +51,7 @@ func TestACutNoticeIsNotShownOnItsGateway(t *testing.T) {
 }
 
 func TestAnotherNoticeIsShownOnTheGatewayThatCutTheTurn(t *testing.T) {
-	chatGateway := namedEmitter("chat")
+	chatGateway := chatEmitter()
 	driver := routedDelivery(cutOnChat(), &quietHours{}, chatGateway)
 
 	driver.Emit(t.Context(), roomAt(0, chatGateway), contracts.Event{Body: contracts.StatusNoticeEvent{Notice: accountNotice()}})
@@ -63,7 +63,7 @@ func TestAnotherNoticeIsShownOnTheGatewayThatCutTheTurn(t *testing.T) {
 }
 
 func TestACutNoticeIsNotHeldByTheQuietHours(t *testing.T) {
-	chatGateway := namedEmitter("chat")
+	chatGateway := chatEmitter()
 	hours := &quietHours{running: true}
 	driver := routedDelivery(cutOnChat(), hours, chatGateway)
 

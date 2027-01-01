@@ -148,7 +148,7 @@ func voiceIn(t *testing.T, setting setting) *fixture {
 			PlaceOf: func(surface string) noticeroute.Place {
 				return noticeroute.Place{Surface: surface, Project: testProject}
 			},
-			Origin: func() noticeroute.Origin { return made.Voice.Origin() },
+			Origin: func() noticeroute.Origin { return made.Origin() },
 		}),
 		Quiet:     hours,
 		Signature: signature,

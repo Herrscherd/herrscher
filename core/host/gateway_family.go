@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"maps"
 	"slices"
 	"strings"
@@ -124,7 +125,7 @@ func (f gatewayFamily) defaultsRun(ctx context.Context, input command.Input) (co
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	if err := f.store.ChangeDefaultGateways(func(current state.GatewayDefaults) state.GatewayDefaults {
+	err = f.store.ChangeDefaultGateways(func(current state.GatewayDefaults) state.GatewayDefaults {
 		if rawSurfaces != "" {
 			current.Surfaces, current.Chosen = surfaces, true
 		}
@@ -132,7 +133,8 @@ func (f gatewayFamily) defaultsRun(ctx context.Context, input command.Input) (co
 			current.Ask = ask
 		}
 		return current
-	}); err != nil {
+	})
+	if err != nil {
 		return contracts.Result{}, err
 	}
 	listing, err := f.listing(ctx)
@@ -159,9 +161,10 @@ func (f gatewayFamily) placeRun(ctx context.Context, input command.Input) (contr
 	if !f.linked(place) {
 		return contracts.Result{}, f.refuse(clitext.HostFaultPlaceUnlinked, clitext.Params{clitext.ParamGateway: surface, clitext.ParamProject: place.Project})
 	}
-	if err := f.store.ChangePlaceRoutes(func(current noticeroute.Policy) noticeroute.Policy {
+	err = f.store.ChangePlaceRoutes(func(current noticeroute.Policy) noticeroute.Policy {
 		return current.WithPlace(place, streams)
-	}); err != nil {
+	})
+	if err != nil {
 		return contracts.Result{}, err
 	}
 	listing, err := f.listing(ctx)
@@ -172,7 +175,7 @@ func (f gatewayFamily) placeRun(ctx context.Context, input command.Input) (contr
 }
 
 func (f gatewayFamily) placeSettings(input command.Input) ([]noticeroute.PlaceSetting, error) {
-	var settings []noticeroute.PlaceSetting
+	var chosen []noticeroute.PlaceSetting
 	for _, stream := range noticeroute.Streams() {
 		value, given := input.Lookup(string(stream))
 		if !given {
@@ -181,9 +184,9 @@ func (f gatewayFamily) placeSettings(input command.Input) ([]noticeroute.PlaceSe
 		if value != placeOn && value != placeOff {
 			return nil, f.refuse(clitext.HostFaultPlaceValue, clitext.Params{clitext.ParamValue: value, clitext.ParamAllowed: placeOn + surfaceSeparator + placeOff})
 		}
-		settings = append(settings, noticeroute.PlaceSetting{Stream: stream, Receives: value == placeOn})
+		chosen = append(chosen, noticeroute.PlaceSetting{Stream: stream, Receives: value == placeOn})
 	}
-	return settings, nil
+	return chosen, nil
 }
 
 func (f gatewayFamily) linked(place noticeroute.Place) bool {
@@ -253,11 +256,7 @@ func (f gatewayFamily) listing(ctx context.Context) (gatewayListing, error) {
 		manifest := dep.Gateway.Manifest()
 		row := gatewayRow{Name: manifest.Kind, DisplayName: manifest.DisplayName, Enabled: true, Places: f.placesOf(manifest.Kind, policy, operator, person)}
 		if operator {
-			token, err := f.tokenOf(ctx, manifest.Kind)
-			if err != nil {
-				return gatewayListing{}, err
-			}
-			row.Token = token
+			row.Token = f.tokenOf(ctx, manifest.Kind)
 		}
 		listing.Gateways = append(listing.Gateways, row)
 	}
@@ -266,7 +265,9 @@ func (f gatewayFamily) listing(ctx context.Context) (gatewayListing, error) {
 
 func (f gatewayFamily) placesOf(surface string, policy noticeroute.Policy, operator bool, person string) []gatewayPlace {
 	projects := make(map[string]bool)
-	for _, session := range f.store.SnapshotSessions() {
+	sessions := f.store.SnapshotSessions()
+	for index := range sessions {
+		session := &sessions[index]
 		if session.Project != "" && session.ReachesSurface(surface) {
 			projects[session.Project] = true
 		}
@@ -292,12 +293,16 @@ func (f gatewayFamily) placesOf(surface string, policy noticeroute.Policy, opera
 	return places
 }
 
-func (f gatewayFamily) tokenOf(ctx context.Context, kind string) (*gatewayToken, error) {
+func (f gatewayFamily) tokenOf(ctx context.Context, kind string) *gatewayToken {
 	token, set, err := f.plugins.Token(ctx, kind)
-	if err != nil || !set {
-		return nil, err
+	if err != nil {
+		slog.Warn("gateway token not read, the list leaves it out", "gateway", kind, "err", err)
+		return nil
 	}
-	return &gatewayToken{Hint: tokenHint(token), Store: connection.KeyStoreVault}, nil
+	if !set {
+		return nil
+	}
+	return &gatewayToken{Hint: tokenHint(token), Store: connection.KeyStoreVault}
 }
 
 func tokenHint(token string) string {

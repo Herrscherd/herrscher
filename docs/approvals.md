@@ -310,7 +310,7 @@ At least one stream is required, and a refused value writes nothing. A place is 
 the gateway is not plugged or when no session of that project reaches that salon, opened or
 adopted from an existing channel. A cut on a place does not touch the other places of the
 gateway. The `messages` stream covers every text a session says in the salon (replies, chunks,
-thinking, status, tool and todo updates, subagent events) and the files that go with a reply:
+thinking, status, pause, compaction, tool and todo updates, subagent events) and the files that go with a reply:
 a cut salon gets neither. A message written from a cut salon still reaches that salon for the
 whole turn it starts, and the event routes of `notice route` still apply on top of the cuts.
 The cuts are stored with the quiet hours and read at each send.

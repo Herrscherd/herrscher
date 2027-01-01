@@ -3,6 +3,8 @@ package host
 import (
 	"context"
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -18,6 +20,7 @@ import (
 
 type placeGateway struct {
 	fakeGateway
+
 	kind string
 }
 
@@ -44,7 +47,7 @@ func outsiderContext() context.Context {
 	return authz.WithPrincipal(context.Background(), authz.Principal{ID: "outsider"})
 }
 
-func listingOf(t *testing.T, ctx context.Context, family gatewayFamily) gatewayListing {
+func listingOf(ctx context.Context, t *testing.T, family gatewayFamily) gatewayListing {
 	t.Helper()
 	listing, err := family.listing(ctx)
 	if err != nil {
@@ -80,7 +83,7 @@ func TestTheListShowsEachProjectWithItsCutStreams(t *testing.T) {
 		return current.WithPlace(noticeroute.Place{Surface: "chat", Project: "alpha"}, []noticeroute.PlaceSetting{{Stream: noticeroute.StreamMessages, Receives: false}})
 	}))
 
-	row := rowNamed(t, listingOf(t, operatorContext(), family), "chat")
+	row := rowNamed(t, listingOf(operatorContext(), t, family), "chat")
 
 	want := []gatewayPlace{{Project: "alpha", Messages: false, Approvals: true, Turns: true}}
 	if len(row.Places) != 1 || row.Places[0] != want[0] {
@@ -94,7 +97,7 @@ func TestAProjectOutsiderCannotSeeAPrivateProjectsPlaces(t *testing.T) {
 	must(t, family.store.AddProjectMember("secret", authz.LocalPersonID, projects.RoleAdmin, authz.Actor{Person: authz.LocalPersonID}, time.Now()))
 	must(t, family.store.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "s1", Project: "secret", Salons: map[string]string{"chat": "C1"}}, nil))
 
-	row := rowNamed(t, listingOf(t, outsiderContext(), family), "chat")
+	row := rowNamed(t, listingOf(outsiderContext(), t, family), "chat")
 
 	if len(row.Places) != 0 {
 		t.Fatalf("an outsider sees the places of a private project: %+v", row.Places)
@@ -114,7 +117,7 @@ func TestTheListJSONCarriesPlacesAndNoTokenForAViewer(t *testing.T) {
 	family := placedFamily(t, "chat")
 	must(t, family.store.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "s1", Project: "alpha", Salons: map[string]string{"chat": "C1"}}, nil))
 
-	data, err := json.Marshal(listingOf(t, outsiderContext(), family))
+	data, err := json.Marshal(listingOf(outsiderContext(), t, family))
 	must(t, err)
 
 	if !strings.Contains(string(data), `"places":[{"project":"alpha","messages":true,"approvals":true,"turns":true}]`) {
@@ -122,5 +125,20 @@ func TestTheListJSONCarriesPlacesAndNoTokenForAViewer(t *testing.T) {
 	}
 	if strings.Contains(string(data), `"token"`) {
 		t.Fatalf("list JSON %s shows a token to a viewer", data)
+	}
+}
+
+func TestAnUnreadableVaultLeavesTheTokenOutOfTheList(t *testing.T) {
+	family := placedFamily(t, "chat")
+	blocked := filepath.Join(t.TempDir(), "vault")
+	must(t, os.WriteFile(blocked, []byte("not a directory"), 0o600))
+	installed := []plugin.Plugin{{Manifest: contracts.Manifest{Kind: "chat", Config: []contracts.Setting{{Key: "token", Env: "CHAT_TOKEN", Kind: contracts.SettingSecret}}}}}
+	family.plugins = settings.NewPlugins(func() []plugin.Plugin { return installed }, settings.NewVariables(settings.Places{Vault: func() string { return blocked }}))
+	if _, _, err := family.plugins.Token(t.Context(), "chat"); err == nil {
+		t.Fatal("the vault was read, the test proves nothing")
+	}
+
+	if row := rowNamed(t, listingOf(operatorContext(), t, family), "chat"); row.Token != nil {
+		t.Fatalf("token = %+v, want none when the vault cannot be read", row.Token)
 	}
 }

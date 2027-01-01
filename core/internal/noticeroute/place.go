@@ -41,7 +41,8 @@ func StreamOf(body contracts.EventBody) (Stream, bool) {
 		return noticeStream(typed.Notice)
 	case contracts.ChunkEvent, contracts.ThinkingEvent, contracts.ReplyEvent, contracts.AbandonedEvent,
 		contracts.HumanEvent, contracts.InputEvent, contracts.StatusTextEvent, contracts.StatusToolEvent,
-		contracts.StatusCoordinationEvent, contracts.ToolDoneEvent, contracts.TodosEvent, contracts.SubagentEvent:
+		contracts.StatusCoordinationEvent, contracts.ToolDoneEvent, contracts.TodosEvent, contracts.SubagentEvent,
+		contracts.PausedEvent, contracts.CompactionStartedEvent, contracts.CompactionDoneEvent, contracts.CompactionFailedEvent:
 		return StreamMessages, true
 	}
 	return "", false
@@ -57,6 +58,8 @@ func noticeStream(notice contracts.Notice) (Stream, bool) {
 		return StreamApprovals, true
 	case Turn:
 		return StreamTurns, true
+	case Failure, PullRequest, Host, Quota, Skill:
+		return "", false
 	}
 	return "", false
 }

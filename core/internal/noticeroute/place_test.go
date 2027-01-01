@@ -57,6 +57,10 @@ func TestEveryMessageKindIsCutWithTheMessagesStream(t *testing.T) {
 		contracts.HumanEvent{Text: "a"},
 		contracts.InputEvent{Text: "a"},
 		contracts.AbandonedEvent{Text: "a"},
+		contracts.PausedEvent{},
+		contracts.CompactionStartedEvent{},
+		contracts.CompactionDoneEvent{},
+		contracts.CompactionFailedEvent{},
 	} {
 		if policy.AdmitsBody(body, place, Origin{}) {
 			t.Fatalf("%T reached a salon that cut messages", body)

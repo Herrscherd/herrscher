@@ -3,9 +3,11 @@ package botdoor
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 
 	"github.com/Herrscherd/herrscher-contracts/gateway"
+	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/agent/bots"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
@@ -92,6 +94,9 @@ func (d *Door) Creation(ctx context.Context, agentName string) (bool, error) {
 	people := d.needs.People()
 	principal := people.Identified(authz.PrincipalFrom(ctx))
 	opening, openErr := d.needs.Opens(ctx, agentName)
+	if _, refused := errors.AsType[*agent.VisibilityRefusedError](openErr); refused {
+		return false, gateway.ErrStaySilent
+	}
 	if openErr == nil && !d.needs.Visible(opening.Agent, principal) {
 		return false, gateway.ErrStaySilent
 	}

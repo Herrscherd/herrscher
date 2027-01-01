@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher-contracts/gateway"
+	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/agent/bots"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
@@ -235,5 +236,13 @@ func TestACreationOfAHiddenAgentStaysSilent(t *testing.T) {
 	_, err := s.door(t).Creation(fromAuthor(t, writer), botAgent)
 	if !errors.Is(err, gateway.ErrStaySilent) {
 		t.Fatalf("creation gave %v, want silence", err)
+	}
+}
+
+func TestACreationRefusedByVisibilityStaysSilentForAKnownPerson(t *testing.T) {
+	s := &street{rule: bots.Rule{Active: true, Unknown: bots.UnknownRead}, opensErr: &agent.VisibilityRefusedError{Agent: botAgent}}
+	_, err := s.door(t).Creation(fromAuthor(t, writer), botAgent)
+	if !errors.Is(err, gateway.ErrStaySilent) {
+		t.Fatalf("creation refused by visibility gave %v, want silence", err)
 	}
 }

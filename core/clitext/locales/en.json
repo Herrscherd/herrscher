@@ -17312,33 +17312,28 @@
     "other": "bot token of {{.Name}} on {{.Gateway}} kept in the vault as {{.Key}}; the daemon takes it at its next start."
   },
   {
-    "id": "cli.host.bot.token_shadowed",
-    "description": "Reply of a host command, bot token shadowed",
-    "other": "{{.Key}} is set in this shell's environment: the daemon takes that value over the vault, unset it to use the token kept here."
-  },
-  {
     "id": "cli.host.err.bot_token_shared",
-    "description": "Reply of a host command, err bot token shared",
+    "description": "Reply of a host command, bot token key shared by two agents",
     "other": "{{.Key}} is shared by several agents ({{.Choices}}): rename one so each agent has its own token key."
   },
   {
     "id": "cli.host.err.bot_token_no_terminal",
-    "description": "Reply of a host command, err bot token no terminal",
+    "description": "Reply of a host command, bot token asked for off a terminal",
     "other": "the bot token is typed in a terminal: run this command from an interactive shell."
   },
   {
     "id": "cli.host.err.bot_token_invalid",
-    "description": "Reply of a host command, err bot token invalid",
+    "description": "Reply of a host command, bot token empty or malformed",
     "other": "the bot token is empty or contains a space or a control character: nothing was kept."
   },
   {
     "id": "cli.host.err.bot_token_operands",
-    "description": "Reply of a host command, err bot token operands",
+    "description": "Reply of a host command, bot token called with the wrong operands",
     "other": "the bot token takes exactly two operands: an agent name and a gateway; the token is never an argument."
   },
   {
     "id": "cli.host.err.bot_token_terminal",
-    "description": "Reply of a host command, err bot token terminal",
+    "description": "Reply of a host command, bot token asked of the daemon",
     "other": "the bot token is kept from a terminal only: run herrscher bot token <agent> <gateway> in a shell."
   },
   {

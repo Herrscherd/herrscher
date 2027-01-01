@@ -17312,11 +17312,6 @@
     "other": "jeton du bot de {{.Name}} sur {{.Gateway}} gardé dans le coffre sous {{.Key}} ; le démon le prend à son prochain démarrage."
   },
   {
-    "id": "cli.host.bot.token_shadowed",
-    "description": "Réponse d'une commande de l'hôte, jeton de bot masqué",
-    "other": "{{.Key}} est défini dans l'environnement de ce shell : le démon prend cette valeur avant le coffre, retire-la pour utiliser le jeton gardé ici."
-  },
-  {
     "id": "cli.host.err.bot_token_shared",
     "description": "Réponse d'une commande de l'hôte, jeton de bot partagé",
     "other": "{{.Key}} est partagé par plusieurs agents ({{.Choices}}) : renomme l'un d'eux pour que chaque agent ait sa propre clé de jeton."

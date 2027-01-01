@@ -45,10 +45,10 @@ dashes turned into underscores (`DISCORD_BOT_TOKEN_RIN`,
 from a terminal: the token is typed with echo off and never given as an argument.
 The vault holds it (`env.<NAME>`), as `herrscher env set` would store it, and the
 daemon reads it at startup, so a new token takes effect after a restart. A variable
-of the same name in the process environment takes precedence over the vault, and the
-command says so when it finds one. Agents whose names clash on one key
-(`my-agent` and `my_agent`) are refused, and the command names both. The token never
-goes in the agent's folder.
+of the same name in the process environment takes precedence over the vault.
+Agents whose names clash on one key (`my-agent` and `my_agent`) get no token from the
+daemon, and the command refuses them and names both. The token never goes in the
+agent's folder.
 
 ## Backends
 

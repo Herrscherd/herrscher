@@ -114,7 +114,7 @@ func ParseTerminalToken(messages *clitext.Messages, args []string) (TerminalToke
 	}
 	leaf := botTokenParams(command.Leaf(name, contracts.EffectAdmin, cli.ParseOnly).Role(contracts.RoleOperator))
 	_, input, err := cli.ParseNode(messages, leaf, append([]string{VerbBotToken}, args...))
-	if err != nil || len(input.Rest) > 0 {
+	if err != nil {
 		return TerminalToken{}, errBotTokenOperands
 	}
 	nameText, given := input.Lookup(paramName)

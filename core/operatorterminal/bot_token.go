@@ -9,10 +9,12 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"golang.org/x/term"
 
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
+
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/agent/agentcmd"
@@ -32,7 +34,6 @@ type BotTokenKeeper struct {
 	Agents    BotTokenAgents
 	Variables *settings.Variables
 	Read      func(prompt string) (string, bool, error)
-	Lookup    func(key string) (string, bool)
 }
 
 // BotTokenAgents reads the agents a bot token can belong to.
@@ -54,7 +55,6 @@ func BotToken(ctx context.Context, messages *clitext.Messages, lang i18n.Languag
 		Agents:    agent.NewStore(statedir.DefaultAgents()),
 		Variables: settings.NewVariables(settings.Places{File: func() string { return "" }, Vault: vault.DefaultDir}),
 		Read:      ReadHidden,
-		Lookup:    os.LookupEnv,
 	}
 	return keeper.Keep(ctx, request)
 }
@@ -62,7 +62,7 @@ func BotToken(ctx context.Context, messages *clitext.Messages, lang i18n.Languag
 // Keep checks the agent, gateway and key, then types and stores the token, and returns the reply.
 func (k BotTokenKeeper) Keep(ctx context.Context, request agentcmd.TerminalToken) (string, error) {
 	if _, found := k.Agents.Get(request.Name); !found {
-		return "", &agent.NotFoundError{Name: request.Name}
+		return "", cli.Localize(k.Messages, &agent.NotFoundError{Name: request.Name}, k.Language)
 	}
 	if !slices.Contains(k.Gateways, request.Gateway) {
 		return "", k.fail(&agent.UnknownBotGatewayError{Gateway: request.Gateway, Gateways: k.Gateways}, clitext.HostErrBotGateway, clitext.Params{
@@ -71,7 +71,7 @@ func (k BotTokenKeeper) Keep(ctx context.Context, request agentcmd.TerminalToken
 		})
 	}
 	key := agent.BotTokenKey(request.Gateway, request.Name)
-	sharers, err := k.sharers(request, key)
+	sharers, err := k.sharers(request)
 	if err != nil {
 		return "", err
 	}
@@ -89,32 +89,21 @@ func (k BotTokenKeeper) Keep(ctx context.Context, request agentcmd.TerminalToken
 	if err != nil {
 		return "", err
 	}
-	reply, err := vaultcmd.Keeper{Messages: k.Messages, Language: k.Language}.Reply(clitext.HostBotTokenKept, clitext.Params{
+	return vaultcmd.Keeper{Messages: k.Messages, Language: k.Language}.Reply(clitext.HostBotTokenKept, clitext.Params{
 		clitext.ParamName:    request.Name,
 		clitext.ParamGateway: request.Gateway,
 		clitext.ParamKey:     key,
 	}, kept.Home)
-	if err != nil {
-		return "", err
-	}
-	if _, shadowed := k.Lookup(key); !shadowed {
-		return reply, nil
-	}
-	warning, err := k.Messages.Text(k.Language, clitext.HostBotTokenShadowed, clitext.Params{clitext.ParamKey: key})
-	if err != nil {
-		return "", err
-	}
-	return reply + "\n" + warning, nil
 }
 
-func (k BotTokenKeeper) sharers(request agentcmd.TerminalToken, key string) ([]string, error) {
+func (k BotTokenKeeper) sharers(request agentcmd.TerminalToken) ([]string, error) {
 	agents, err := k.Agents.List()
 	if err != nil {
 		return nil, err
 	}
 	names := make([]string, 0, len(agents))
-	for _, listed := range agents {
-		names = append(names, listed.Name)
+	for index := range agents {
+		names = append(names, agents[index].Name)
 	}
 	return agent.BotTokenSharers(request.Gateway, request.Name, names), nil
 }
@@ -153,8 +142,8 @@ func (k BotTokenKeeper) fail(cause error, key clitext.Key, params clitext.Params
 func gatewayKinds() []string {
 	plugins := plugin.Default.Gateways()
 	kinds := make([]string, 0, len(plugins))
-	for _, gateway := range plugins {
-		kinds = append(kinds, gateway.Manifest.Kind)
+	for index := range plugins {
+		kinds = append(kinds, plugins[index].Manifest.Kind)
 	}
 	slices.Sort(kinds)
 	return kinds

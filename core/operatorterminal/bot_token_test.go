@@ -2,6 +2,7 @@ package operatorterminal
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 
@@ -26,8 +27,8 @@ func (f fakeAgents) Get(name string) (agent.Agent, bool) {
 
 func (f fakeAgents) List() ([]agent.Agent, error) {
 	var listed []agent.Agent
-	for _, one := range f {
-		listed = append(listed, one)
+	for name := range f {
+		listed = append(listed, f[name])
 	}
 	return listed, nil
 }
@@ -43,7 +44,7 @@ func (r *tokenReader) read(string) (string, bool, error) {
 	return r.value, r.typed, nil
 }
 
-func tokenKeeper(t *testing.T, agents fakeAgents, reader *tokenReader, shadowed bool) BotTokenKeeper {
+func tokenKeeper(t *testing.T, agents fakeAgents, reader *tokenReader) BotTokenKeeper {
 	t.Helper()
 	keyring.MockInit()
 	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
@@ -55,12 +56,24 @@ func tokenKeeper(t *testing.T, agents fakeAgents, reader *tokenReader, shadowed 
 		Agents:    agents,
 		Variables: settings.NewVariables(settings.Places{File: func() string { return "" }, Vault: func() string { return dir }}),
 		Read:      reader.read,
-		Lookup:    func(string) (string, bool) { return "", shadowed },
 	}
 }
 
 func arborAgents() fakeAgents {
 	return fakeAgents{"arbor": {Name: "arbor"}}
+}
+
+func storedToken(t *testing.T, key string) string {
+	t.Helper()
+	opened, err := vault.Open(context.Background(), vault.DefaultDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored, err := opened.Value(vault.EnvName(key))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return stored
 }
 
 func storedTokens(t *testing.T) []string {
@@ -74,7 +87,7 @@ func storedTokens(t *testing.T) []string {
 
 func TestBotTokenKeepsTheTokenUnderItsEnvName(t *testing.T) {
 	reader := &tokenReader{value: " " + fakeToken + " ", typed: true}
-	keeper := tokenKeeper(t, arborAgents(), reader, false)
+	keeper := tokenKeeper(t, arborAgents(), reader)
 	reply, err := keeper.Keep(context.Background(), agentcmd.TerminalToken{Name: "arbor", Gateway: "discord"})
 	if err != nil {
 		t.Fatal(err)
@@ -82,24 +95,22 @@ func TestBotTokenKeepsTheTokenUnderItsEnvName(t *testing.T) {
 	if strings.Contains(reply, fakeToken) {
 		t.Fatalf("the reply shows the token: %q", reply)
 	}
-	opened, err := vault.Open(context.Background(), vault.DefaultDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	stored, err := opened.Value(vault.EnvName("DISCORD_BOT_TOKEN_ARBOR"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if stored != fakeToken {
+	if stored := storedToken(t, "DISCORD_BOT_TOKEN_ARBOR"); stored != fakeToken {
 		t.Fatalf("stored %q, want the trimmed token", stored)
 	}
 }
 
 func TestBotTokenRefusesBeforeAskingWhenTheAgentIsUnknown(t *testing.T) {
 	reader := &tokenReader{value: fakeToken, typed: true}
-	keeper := tokenKeeper(t, arborAgents(), reader, false)
-	if _, err := keeper.Keep(context.Background(), agentcmd.TerminalToken{Name: "ghost", Gateway: "discord"}); err == nil {
-		t.Fatal("an unknown agent was accepted")
+	keeper := tokenKeeper(t, arborAgents(), reader)
+	keeper.Language = i18n.French
+	unknown := &agent.NotFoundError{Name: "ghost"}
+	_, err := keeper.Keep(context.Background(), agentcmd.TerminalToken{Name: "ghost", Gateway: "discord"})
+	if !errors.As(err, &unknown) {
+		t.Fatalf("err = %v, want an unknown agent", err)
+	}
+	if want := clitext.RenderNotice(i18n.French, unknown.Notice()); err.Error() != want {
+		t.Fatalf("the refusal reads %q, want %q", err, want)
 	}
 	if reader.asked {
 		t.Fatal("the token was asked for an unknown agent")
@@ -108,7 +119,7 @@ func TestBotTokenRefusesBeforeAskingWhenTheAgentIsUnknown(t *testing.T) {
 
 func TestBotTokenRefusesBeforeAskingWhenTheGatewayIsUnknown(t *testing.T) {
 	reader := &tokenReader{value: fakeToken, typed: true}
-	keeper := tokenKeeper(t, arborAgents(), reader, false)
+	keeper := tokenKeeper(t, arborAgents(), reader)
 	if _, err := keeper.Keep(context.Background(), agentcmd.TerminalToken{Name: "arbor", Gateway: "telegram"}); err == nil {
 		t.Fatal("an unknown gateway was accepted")
 	}
@@ -120,7 +131,7 @@ func TestBotTokenRefusesBeforeAskingWhenTheGatewayIsUnknown(t *testing.T) {
 func TestBotTokenRefusesASharedKeyBeforeAsking(t *testing.T) {
 	agents := fakeAgents{"my-agent": {Name: "my-agent"}, "my_agent": {Name: "my_agent"}}
 	reader := &tokenReader{value: fakeToken, typed: true}
-	keeper := tokenKeeper(t, agents, reader, false)
+	keeper := tokenKeeper(t, agents, reader)
 	_, err := keeper.Keep(context.Background(), agentcmd.TerminalToken{Name: "my-agent", Gateway: "discord"})
 	if err == nil {
 		t.Fatal("a shared token key was accepted")
@@ -136,7 +147,7 @@ func TestBotTokenRefusesASharedKeyBeforeAsking(t *testing.T) {
 func TestBotTokenRefusesUnsafeTokensWithoutWriting(t *testing.T) {
 	for _, raw := range []string{"", "   ", "tok en", "tok\x07en"} {
 		reader := &tokenReader{value: raw, typed: true}
-		keeper := tokenKeeper(t, arborAgents(), reader, false)
+		keeper := tokenKeeper(t, arborAgents(), reader)
 		_, err := keeper.Keep(context.Background(), agentcmd.TerminalToken{Name: "arbor", Gateway: "discord"})
 		if err == nil {
 			t.Fatalf("the token %q was accepted", raw)
@@ -152,7 +163,7 @@ func TestBotTokenRefusesUnsafeTokensWithoutWriting(t *testing.T) {
 
 func TestBotTokenRefusesWhenNoTerminalTypesIt(t *testing.T) {
 	reader := &tokenReader{value: "", typed: false}
-	keeper := tokenKeeper(t, arborAgents(), reader, false)
+	keeper := tokenKeeper(t, arborAgents(), reader)
 	if _, err := keeper.Keep(context.Background(), agentcmd.TerminalToken{Name: "arbor", Gateway: "discord"}); err == nil {
 		t.Fatal("a token not typed at a terminal was accepted")
 	}
@@ -161,15 +172,19 @@ func TestBotTokenRefusesWhenNoTerminalTypesIt(t *testing.T) {
 	}
 }
 
-func TestBotTokenNamesAShadowingEnvironmentVariable(t *testing.T) {
-	reader := &tokenReader{value: fakeToken, typed: true}
-	keeper := tokenKeeper(t, arborAgents(), reader, true)
-	reply, err := keeper.Keep(context.Background(), agentcmd.TerminalToken{Name: "arbor", Gateway: "discord"})
-	if err != nil {
+func TestBotTokenReplacesATokenAlreadyKept(t *testing.T) {
+	reader := &tokenReader{value: "tok-before", typed: true}
+	keeper := tokenKeeper(t, arborAgents(), reader)
+	request := agentcmd.TerminalToken{Name: "arbor", Gateway: "discord"}
+	if _, err := keeper.Keep(context.Background(), request); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(reply, "DISCORD_BOT_TOKEN_ARBOR") || !strings.Contains(reply, "environment") {
-		t.Fatalf("the shadowing environment variable is not named: %q", reply)
+	reader.value = fakeToken
+	if _, err := keeper.Keep(context.Background(), request); err != nil {
+		t.Fatal(err)
+	}
+	if stored := storedToken(t, "DISCORD_BOT_TOKEN_ARBOR"); stored != fakeToken {
+		t.Fatalf("stored %q, want the token typed last", stored)
 	}
 }
 

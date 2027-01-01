@@ -1454,10 +1454,10 @@ The bot token of an agent on a gateway is a daemon secret, not a file of the
 agent's folder. Its name is the gateway kind and the agent name in capitals, with
 dashes turned into underscores, followed by `_BOT_TOKEN_`: `DISCORD_BOT_TOKEN_RIN`,
 `TELEGRAM_BOT_TOKEN_MY_AGENT`. Keep it with `herrscher bot token rin discord` from a
-terminal, which asks for the token with echo off; the token is never an argument, and
-a session cannot run the command, the daemon refuses it with the terminal command to
-run. Two agents whose names map to the same key (`my-agent` and `my_agent`) are
-refused, and the command names both. The daemon reads these tokens when it starts,
+terminal, which asks for the token with echo off. The token is never an argument, and
+the daemon refuses the command, from the app or a session, with the line to run in a
+terminal. Two agents whose names map to the same key (`my-agent` and `my_agent`) get
+no token at all: the command refuses and names both, and the daemon says so once. The daemon reads these tokens when it starts,
 so restart it after setting one.
 
 

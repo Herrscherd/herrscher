@@ -27,7 +27,6 @@ const (
 	HostErrBotSessionActivity  = "cli.host.err.bot_session_activity"
 	HostBotTokenPrompt         = "cli.host.bot.token_prompt"
 	HostBotTokenKept           = "cli.host.bot.token_kept"
-	HostBotTokenShadowed       = "cli.host.bot.token_shadowed"
 	HostErrBotTokenShared      = "cli.host.err.bot_token_shared"
 	HostErrBotTokenNoTerminal  = "cli.host.err.bot_token_no_terminal"
 	HostErrBotTokenInvalid     = "cli.host.err.bot_token_invalid"
@@ -76,7 +75,6 @@ func botKeys() map[Key][]string {
 		HostErrBotSessionActivity:  nil,
 		HostBotTokenPrompt:         {ParamName, ParamGateway},
 		HostBotTokenKept:           {ParamName, ParamGateway, ParamKey},
-		HostBotTokenShadowed:       {ParamKey},
 		HostErrBotTokenShared:      {ParamKey, ParamChoices},
 		HostErrBotTokenNoTerminal:  nil,
 		HostErrBotTokenInvalid:     nil,

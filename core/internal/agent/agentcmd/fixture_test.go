@@ -8,8 +8,10 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -29,6 +31,8 @@ const (
 
 	pendingApprovals = 2
 	knownHost        = "vps-1"
+
+	testBotWait = 50 * time.Millisecond
 )
 
 var (
@@ -46,6 +50,8 @@ type desk struct {
 	drafter  *fakeDrafter
 	lang     i18n.Language
 	plugin   func(ctx context.Context, args []string) (contracts.Result, error)
+	platform gateway.BotDesk
+	held     *agentcmd.BotCredential
 }
 
 type fakeDrafter struct {
@@ -80,6 +86,16 @@ func newDesk(t *testing.T, tokenHolders ...string) *desk {
 		Plugin:     opened.invoke,
 		BotPending: func(string, string) int { return pendingApprovals },
 		Soul:       opened.drafter,
+		BotWait:    testBotWait,
+		BotDesk: func(string) (gateway.BotDesk, bool) {
+			return opened.platform, opened.platform != nil
+		},
+		BotCredential: func(context.Context, string, string) (agentcmd.BotCredential, bool) {
+			if opened.held == nil {
+				return agentcmd.BotCredential{}, false
+			}
+			return *opened.held, true
+		},
 		Memories: func(_ context.Context, name string) (int, bool) {
 			count, known := opened.memories[name]
 			return count, known

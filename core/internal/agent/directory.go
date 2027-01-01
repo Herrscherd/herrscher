@@ -121,6 +121,16 @@ func (d *Directory) HasToken(gatewayKind, agent string) bool {
 	return d.tokenLocked(gatewayKind, agent, d.currentLocked()).Valid()
 }
 
+// TokenOf returns the bot token an agent holds on a gateway kind, or an invalid token when it holds none or shares its key with another agent.
+func (d *Directory) TokenOf(gatewayKind, agent string) gateway.BotToken {
+	if d == nil {
+		return gateway.BotToken{}
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.tokenLocked(gatewayKind, agent, d.currentLocked())
+}
+
 // HeldGateways lists the sorted gateway kinds holding a stored bot token for an agent.
 func (d *Directory) HeldGateways(agent string) []string {
 	if d == nil {

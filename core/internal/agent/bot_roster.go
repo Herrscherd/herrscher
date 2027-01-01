@@ -31,11 +31,19 @@ func (r *Roster) SetBotRule(name, gateway string, rule bots.Rule) error {
 	if _, found := r.needs.Store.Get(name); !found {
 		return &NotFoundError{Name: name}
 	}
+	if err := r.KnownBotGateway(gateway); err != nil {
+		return err
+	}
+	return r.needs.Store.SetBotRule(name, gateway, rule)
+}
+
+// KnownBotGateway returns an UnknownBotGatewayError when no running gateway has that kind.
+func (r *Roster) KnownBotGateway(gateway string) error {
 	gateways := r.needs.Gateways()
 	if !slices.Contains(gateways, gateway) {
 		return &UnknownBotGatewayError{Gateway: gateway, Gateways: gateways}
 	}
-	return r.needs.Store.SetBotRule(name, gateway, rule)
+	return nil
 }
 
 // BotGateways lists, sorted, the gateways on which an agent has its own bot or a rule file.

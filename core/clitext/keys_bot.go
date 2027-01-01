@@ -5,6 +5,10 @@ const (
 	ParamGateway = "Gateway"
 
 	HostBotSet           = "cli.host.bot.set"
+	HostBotShow          = "cli.host.bot.show"
+	HostBotShowPartial   = "cli.host.bot.show_partial"
+	HostBotStateActive   = "cli.host.bot.state_active"
+	HostBotStatePaused   = "cli.host.bot.state_paused"
 	HostErrBotValue      = "cli.host.err.bot_value"
 	HostErrBotWhole      = "cli.host.err.bot_whole"
 	HostErrBotAmount     = "cli.host.err.bot_amount"
@@ -22,6 +26,10 @@ const (
 func botKeys() map[Key][]string {
 	return map[Key][]string{
 		HostBotSet:           {ParamName, ParamGateway},
+		HostBotShow:          {ParamName, ParamGateway, ParamState},
+		HostBotShowPartial:   {ParamName, ParamGateway, ParamState},
+		HostBotStateActive:   nil,
+		HostBotStatePaused:   nil,
 		HostErrBotValue:      {ParamField, ParamValue, ParamChoices},
 		HostErrBotWhole:      {ParamField, ParamValue},
 		HostErrBotAmount:     {ParamField, ParamValue},

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	contractsmemory "github.com/Herrscherd/herrscher-contracts/memory"
 	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/cli"
@@ -24,9 +25,14 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state/accessview"
 	"github.com/Herrscherd/herrscher/core/memorylink"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
+	"github.com/Herrscherd/herrscher/core/vault"
 )
 
-const memoryCountWait = 2 * time.Second
+const (
+	memoryCountWait = 2 * time.Second
+	botStandingWait = 5 * time.Second
+	maskDots        = "••••••"
+)
 
 type agentHost struct {
 	messages   *clitext.Messages
@@ -37,6 +43,7 @@ type agentHost struct {
 	voices     *agent.Directory
 	models     *modelcatalog.Discovery
 	gateways   []string
+	deps       []Deps
 	memory     memorylink.Source
 	partDir    string
 	approvals  *approvaldesk.Desk
@@ -46,11 +53,14 @@ type agentHost struct {
 
 func mountAgents(ctx context.Context, reg *cli.Registry, host agentHost) error {
 	return agentcmd.Mount(reg, agentcmd.Needs{
-		Messages:   host.messages,
-		Language:   host.lang,
-		Memories:   host.memoriesOf,
-		BotPending: host.botPending,
-		Plugin:     reg.Dispatch,
+		Messages:      host.messages,
+		Language:      host.lang,
+		Memories:      host.memoriesOf,
+		BotPending:    host.botPending,
+		BotDesk:       func(kind string) (gateway.BotDesk, bool) { return botDeskOf(host.deps, kind) },
+		BotCredential: host.botCredential,
+		BotWait:       botStandingWait,
+		Plugin:        reg.Dispatch,
 		Soul: soulDrafter{
 			turns:   singleturn.New(singleturn.Needs{Backends: plugin.Default.Backends, Getenv: os.Getenv}),
 			store:   host.store,
@@ -111,8 +121,27 @@ func (h agentHost) sessionsOf(agentName string) []string {
 	return names
 }
 
-func (h agentHost) botPending(name, gateway string) int {
-	return botPending(h.store, h.approvals, name, gateway)
+func (h agentHost) botPending(name, kind string) int {
+	return botPending(h.store, h.approvals, name, kind)
+}
+
+func (h agentHost) botCredential(ctx context.Context, name, kind string) (agentcmd.BotCredential, bool) {
+	token := h.voices.TokenOf(kind, name)
+	if !token.Valid() {
+		return agentcmd.BotCredential{}, false
+	}
+	held := agentcmd.BotCredential{Masked: maskedToken(token.Secret(), maskDots)}
+	held.Vault = h.vaultHolds(ctx, agent.BotTokenKey(kind, name), token.Secret())
+	return held, true
+}
+
+func (h agentHost) vaultHolds(ctx context.Context, key, secret string) bool {
+	stored, err := vault.EnvVars(ctx, vault.DefaultDir())
+	if err != nil {
+		operatorLogger(h.warnings).Warn("vault not read for a bot token", "key", key, "err", err)
+		return false
+	}
+	return stored[key] == secret
 }
 
 func (h agentHost) memoriesOf(ctx context.Context, name string) (int, bool) {

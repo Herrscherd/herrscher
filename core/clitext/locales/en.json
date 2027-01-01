@@ -17159,7 +17159,7 @@
   {
     "id": "cli.usage.bot.verbs",
     "description": "Usage line: the bot verbs",
-    "other": "bot rules of agents per gateway (list, set)"
+    "other": "bot rules of agents per gateway (list, set, show)"
   },
   {
     "id": "cli.help.cmd.bot.list",
@@ -17210,6 +17210,31 @@
     "id": "cli.host.bot.set",
     "description": "Reply of a host command, bot rule set",
     "other": "bot of {{.Name}} on {{.Gateway}} updated."
+  },
+  {
+    "id": "cli.help.cmd.bot.show",
+    "description": "Help of the command bot show",
+    "other": "shows the bot of an agent on a gateway, as the platform and the daemon know it; read only"
+  },
+  {
+    "id": "cli.host.bot.show",
+    "description": "Reply of bot show, the bot read in full",
+    "other": "bot of {{.Name}} on {{.Gateway}}: {{.State}}"
+  },
+  {
+    "id": "cli.host.bot.show_partial",
+    "description": "Reply of bot show when the platform was not read in full",
+    "other": "bot of {{.Name}} on {{.Gateway}}: {{.State}}, the platform was not read in full"
+  },
+  {
+    "id": "cli.host.bot.state_active",
+    "description": "Word of bot show: the bot answers",
+    "other": "active"
+  },
+  {
+    "id": "cli.host.bot.state_paused",
+    "description": "Word of bot show: the bot does not answer",
+    "other": "paused"
   },
   {
     "id": "cli.host.err.bot_value",

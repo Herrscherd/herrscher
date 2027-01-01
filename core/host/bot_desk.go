@@ -3,6 +3,7 @@ package host
 import (
 	"slices"
 
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/agent/botdoor"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
@@ -29,27 +30,36 @@ func newBotDoor(door *frontDoor, needs hubNeeds) *botdoor.Door {
 			person, linked := store.PersonOf(identity)
 			return linked && person == authz.LocalPersonID
 		},
-		SpentToday: func(agentName, gateway string) (float64, error) {
-			return usagefeed.SpentToday(needs.partDir, func(session string) bool { return botOwnsSession(store, session, agentName, gateway) })
+		SpentToday: func(agentName, kind string) (float64, error) {
+			return usagefeed.SpentToday(needs.partDir, func(session string) bool { return botOwnsSession(store, session, agentName, kind) })
 		},
 	})
 }
 
-func botOwnsSession(store *state.State, sessionName, agentName, gateway string) bool {
+func botOwnsSession(store *state.State, sessionName, agentName, kind string) bool {
 	session, found := store.FindSession(sessionName)
-	return found && session.Agent == agentName && slices.Contains(session.Gateways, gateway)
+	return found && session.Agent == agentName && slices.Contains(session.Gateways, kind)
 }
 
-func botPending(store *state.State, approvals *approvaldesk.Desk, agentName, gateway string) int {
+func botPending(store *state.State, approvals *approvaldesk.Desk, agentName, kind string) int {
 	if approvals == nil {
 		return 0
 	}
 	pending := 0
 	waiting := approvals.Waiting()
 	for index := range waiting {
-		if botOwnsSession(store, waiting[index].Session, agentName, gateway) {
+		if botOwnsSession(store, waiting[index].Session, agentName, kind) {
 			pending++
 		}
 	}
 	return pending
+}
+
+func botDeskOf(deps []Deps, kind string) (gateway.BotDesk, bool) {
+	for index := range deps {
+		if deps[index].Gateway != nil && deps[index].Gateway.Manifest().Kind == kind {
+			return gateway.BotDeskOf(deps[index].Gateway)
+		}
+	}
+	return nil, false
 }

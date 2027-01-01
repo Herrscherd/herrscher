@@ -461,14 +461,14 @@ func (f gatewayFamily) tokenOf(ctx context.Context, kind string) *gatewayToken {
 	if !set {
 		return nil
 	}
-	return &gatewayToken{Hint: tokenHint(token), Store: connection.KeyStoreVault}
+	return &gatewayToken{Hint: maskedToken(token, tokenHintMask), Store: connection.KeyStoreVault}
 }
 
-func tokenHint(token string) string {
+func maskedToken(token, mask string) string {
 	if len(token) < tokenHintMinimum {
-		return tokenHintMask
+		return mask
 	}
-	return token[:tokenHintPrefix] + tokenHintMask
+	return token[:tokenHintPrefix] + mask
 }
 
 func (f gatewayFamily) defaults() gatewayDefaults {

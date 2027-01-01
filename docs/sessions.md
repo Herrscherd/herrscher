@@ -1346,6 +1346,19 @@ without a rule answers every trigger, without limits. Two fields are not listed:
 `readOnly`, because no read mode exists for a bot, and the host roles, which belong
 to people and not to bots.
 
+`herrscher bot show rin discord --json` reads the bot of `rin` on `discord`, as the
+platform and the daemon know it, without changing anything. The daemon facts are
+`gateway`, `active` (the rule), `partial`, `application.token` (masked) and
+`application.store` (`vault` when the token comes from the vault), and `access.unknown`
+(always `ignore`: the bot stays silent on what it does not answer). The platform facts
+come from the gateway: `handle`, `server`, `connectedAt`, `latencyMs`, `profile`,
+`presence`, `application.id`, `application.inviteUrl`, `application.intents`, `places`,
+`commands`, `limits.messageLength`, `permissions` and `events`. The platform read is
+bounded to five seconds; a slow or failing platform gives the daemon facts with
+`partial` set to `true`. An agent with no bot of its own on the gateway gets the
+daemon facts only, with no error. A field the daemon does not know is left out, not
+guessed. The roles, the approvers and the sensitive waits are not read yet.
+
 `herrscher bot set rin discord --active off` sets how `rin` answers on `discord`.
 It takes `--active on|off`, `--answers-to mentions,replies,private` (empty answers
 to nothing), `--hourly N`, `--per-minute N` and `--daily DOLLARS` (0 removes the limit). The name and

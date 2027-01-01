@@ -9,6 +9,10 @@ const (
 	HostBotShowPartial         = "cli.host.bot.show_partial"
 	HostBotStateActive         = "cli.host.bot.state_active"
 	HostBotStatePaused         = "cli.host.bot.state_paused"
+	HostBotRolesMember         = "cli.host.bot.roles_member"
+	HostBotRolesViewer         = "cli.host.bot.roles_viewer"
+	HostBotApproverOwner       = "cli.host.bot.approver_owner"
+	HostBotApproverOperator    = "cli.host.bot.approver_operator"
 	HostBotImageNotFollowed    = "cli.host.bot.image_not_followed"
 	HostBotPresenceNotApplied  = "cli.host.bot.presence_not_applied"
 	HostErrBotValue            = "cli.host.err.bot_value"
@@ -50,6 +54,10 @@ func botKeys() map[Key][]string {
 		HostBotShowPartial:         {ParamName, ParamGateway, ParamState},
 		HostBotStateActive:         nil,
 		HostBotStatePaused:         nil,
+		HostBotRolesMember:         nil,
+		HostBotRolesViewer:         nil,
+		HostBotApproverOwner:       nil,
+		HostBotApproverOperator:    nil,
 		HostBotImageNotFollowed:    {ParamGateway},
 		HostBotPresenceNotApplied:  {ParamGateway},
 		HostErrBotValue:            {ParamField, ParamValue, ParamChoices},

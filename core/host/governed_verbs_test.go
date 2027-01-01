@@ -34,6 +34,7 @@ func governedReads() []string {
 		"agent list",
 		"agent show",
 		"bot list",
+		"bot show",
 		"agent soul history",
 		"agent avatar versions",
 		"agent avatar content",

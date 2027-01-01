@@ -17159,7 +17159,7 @@
   {
     "id": "cli.usage.bot.verbs",
     "description": "Ligne d'aide : les verbes de bot",
-    "other": "règles de réponse des agents par passerelle (list, set)"
+    "other": "règles de réponse des agents par passerelle (list, set, show)"
   },
   {
     "id": "cli.help.cmd.bot.list",
@@ -17210,6 +17210,31 @@
     "id": "cli.host.bot.set",
     "description": "Réponse d'une commande de l'hôte, règle de bot fixée",
     "other": "bot de {{.Name}} sur {{.Gateway}} mis à jour."
+  },
+  {
+    "id": "cli.help.cmd.bot.show",
+    "description": "Aide de la commande bot show",
+    "other": "affiche le bot d'un agent sur une passerelle, tel que la plateforme et le démon le connaissent ; lecture seule"
+  },
+  {
+    "id": "cli.host.bot.show",
+    "description": "Réponse de bot show, le bot lu en entier",
+    "other": "bot de {{.Name}} sur {{.Gateway}} : {{.State}}"
+  },
+  {
+    "id": "cli.host.bot.show_partial",
+    "description": "Réponse de bot show quand la plateforme n'a pas été lue en entier",
+    "other": "bot de {{.Name}} sur {{.Gateway}} : {{.State}}, la plateforme n'a pas été lue en entier"
+  },
+  {
+    "id": "cli.host.bot.state_active",
+    "description": "Mot de bot show : le bot répond",
+    "other": "actif"
+  },
+  {
+    "id": "cli.host.bot.state_paused",
+    "description": "Mot de bot show : le bot ne répond pas",
+    "other": "en pause"
   },
   {
     "id": "cli.host.err.bot_value",

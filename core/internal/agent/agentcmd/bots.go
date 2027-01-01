@@ -57,6 +57,9 @@ func (c commands) botFamily() (command.FamilyNode, error) {
 	node := command.Family(
 		cli.TreeName(BotFamily, &failures), contracts.RoleOperator,
 		command.Leaf(cli.TreeName(verbList, &failures), contracts.EffectRead, c.explained(c.listBots)).Role(contracts.RoleViewer).Sessions(command.SessionAll),
+		command.Leaf(cli.TreeName(verbShow, &failures), contracts.EffectRead, c.explained(c.showBot)).
+			Param(paramName, clitext.CmdParamBotName, true).Operand().
+			Param(paramGateway, clitext.CmdParamBotGateway, true).Operand(),
 		command.Leaf(cli.TreeName(verbBotSet, &failures), contracts.EffectWrite, c.explained(c.setBot)).Access(agentResource).
 			Param(paramName, clitext.CmdParamBotName, true).Operand().
 			Param(paramGateway, clitext.CmdParamBotGateway, true).Operand().

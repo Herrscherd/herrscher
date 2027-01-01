@@ -3,6 +3,7 @@ package host
 import (
 	"slices"
 
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/agent/botdoor"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
@@ -52,4 +53,13 @@ func botPending(store *state.State, approvals *approvaldesk.Desk, agentName, gat
 		}
 	}
 	return pending
+}
+
+func botDeskOf(deps []Deps, kind string) (gateway.BotDesk, bool) {
+	for index := range deps {
+		if deps[index].Gateway != nil && deps[index].Gateway.Manifest().Kind == kind {
+			return gateway.BotDeskOf(deps[index].Gateway)
+		}
+	}
+	return nil, false
 }

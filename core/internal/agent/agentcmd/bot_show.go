@@ -1,0 +1,325 @@
+package agentcmd
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"strings"
+	"time"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/agent/bots"
+)
+
+const (
+	botShowWait      = 5 * time.Second
+	botStoreVault    = "vault"
+	botUnknownIgnore = "ignore"
+)
+
+// BotCredential is what the daemon knows of the bot token of an agent on a gateway: its masked form, and whether the vault holds it.
+type BotCredential struct {
+	Masked string
+	Vault  bool
+}
+
+type botShowView struct {
+	Gateway     string              `json:"gateway"`
+	Handle      string              `json:"handle,omitempty"`
+	Server      string              `json:"server,omitempty"`
+	Active      bool                `json:"active"`
+	Partial     bool                `json:"partial"`
+	ConnectedAt string              `json:"connectedAt,omitempty"`
+	LatencyMs   *int64              `json:"latencyMs,omitempty"`
+	Profile     *botShowProfile     `json:"profile,omitempty"`
+	Presence    *botShowPresence    `json:"presence,omitempty"`
+	Application *botShowApplication `json:"application,omitempty"`
+	Access      botShowAccess       `json:"access"`
+	Places      []botShowPlace      `json:"places,omitempty"`
+	Commands    *botShowCommands    `json:"commands,omitempty"`
+	Limits      botShowLimits       `json:"limits"`
+	Permissions []botShowPermission `json:"permissions,omitempty"`
+	Events      []botShowEvent      `json:"events,omitempty"`
+}
+
+type botShowProfile struct {
+	About    string         `json:"about,omitempty"`
+	Nickname string         `json:"nickname,omitempty"`
+	Banner   *botShowBanner `json:"banner,omitempty"`
+}
+
+type botShowBanner struct {
+	Data   []byte `json:"data"`
+	Format string `json:"format"`
+	Width  int    `json:"width"`
+	Height int    `json:"height"`
+}
+
+type botShowPresence struct {
+	Statuses   []botShowStatus `json:"statuses,omitempty"`
+	Activities []botShowOption `json:"activities,omitempty"`
+}
+
+type botShowStatus struct {
+	Value string `json:"value"`
+	Label string `json:"label"`
+	Tone  string `json:"tone"`
+}
+
+type botShowOption struct {
+	Value string `json:"value"`
+	Label string `json:"label"`
+}
+
+type botShowApplication struct {
+	ID        string          `json:"id,omitempty"`
+	Token     string          `json:"token,omitempty"`
+	Store     string          `json:"store,omitempty"`
+	InviteURL string          `json:"inviteUrl,omitempty"`
+	Intents   []botShowIntent `json:"intents,omitempty"`
+}
+
+type botShowIntent struct {
+	Name    string `json:"name"`
+	Granted bool   `json:"granted"`
+}
+
+type botShowAccess struct {
+	Unknown string `json:"unknown"`
+}
+
+type botShowPlace struct {
+	Name    string `json:"name"`
+	Trigger string `json:"trigger"`
+	Who     string `json:"who,omitempty"`
+	Reply   string `json:"reply"`
+	Answers bool   `json:"answers"`
+}
+
+type botShowCommands struct {
+	Registered bool             `json:"registered"`
+	Items      []botShowCommand `json:"items,omitempty"`
+}
+
+type botShowCommand struct {
+	Name        string        `json:"name"`
+	Description []botShowText `json:"description,omitempty"`
+}
+
+type botShowText struct {
+	Text string `json:"text"`
+	Kind string `json:"kind"`
+}
+
+type botShowLimits struct {
+	PerMinute     *int `json:"perMinute,omitempty"`
+	MessageLength int  `json:"messageLength,omitempty"`
+}
+
+type botShowPermission struct {
+	Name        string `json:"name"`
+	Granted     bool   `json:"granted"`
+	Consequence string `json:"consequence"`
+}
+
+type botShowEvent struct {
+	At    string        `json:"at"`
+	Parts []botShowText `json:"parts"`
+}
+
+func (c commands) showBot(ctx context.Context, input command.Input) (contracts.Result, error) {
+	name, err := namedAgent(input)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	kind, _ := input.Lookup(paramGateway)
+	kind = strings.TrimSpace(kind)
+	if gatewayErr := c.Agents.KnownBotGateway(kind); gatewayErr != nil {
+		return contracts.Result{}, c.botRefused(gatewayErr)
+	}
+	rule, err := c.Agents.BotRule(name, kind)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	view := newBotShowView(kind, &rule)
+	c.showCredential(ctx, name, kind, &view)
+	c.readPlatform(ctx, name, kind, &view)
+	return rendered(view, c.botShowText(name, &view)), nil
+}
+
+func newBotShowView(kind string, rule *bots.Rule) botShowView {
+	return botShowView{
+		Gateway: kind,
+		Active:  rule.Active,
+		Access:  botShowAccess{Unknown: botUnknownIgnore},
+		Limits:  botShowLimits{PerMinute: limitOrNil(rule.PerMinute)},
+	}
+}
+
+func (c commands) showCredential(ctx context.Context, name, kind string, view *botShowView) {
+	if c.BotCredential == nil {
+		return
+	}
+	credential, held := c.BotCredential(ctx, name, kind)
+	if !held {
+		return
+	}
+	view.Application = &botShowApplication{Token: credential.Masked}
+	if credential.Vault {
+		view.Application.Store = botStoreVault
+	}
+}
+
+func (c commands) readPlatform(ctx context.Context, name, kind string, view *botShowView) {
+	if c.BotDesk == nil {
+		return
+	}
+	desk, hasDesk := c.BotDesk(kind)
+	if !hasDesk {
+		return
+	}
+	bounded, cancel := context.WithTimeout(ctx, botShowWait)
+	defer cancel()
+	standing, err := desk.BotStanding(bounded, name, c.Language())
+	if errors.Is(err, gateway.ErrNoOwnBot) {
+		return
+	}
+	if err != nil {
+		slog.Warn("bot standing not read", "agent", name, "gateway", kind, "err", err)
+		view.Partial = true
+		return
+	}
+	view.fillPlatform(&standing)
+}
+
+func (v *botShowView) fillPlatform(standing *gateway.BotStanding) {
+	v.Partial = standing.Partial
+	v.Handle = standing.Handle
+	v.Server = standing.Server
+	v.ConnectedAt = formatInstant(standing.ConnectedAt)
+	v.LatencyMs = latencyOrNil(standing.Latency)
+	v.Profile = profileOf(&standing.Profile)
+	v.Presence = presenceOf(standing)
+	v.fillApplication(&standing.Application)
+	v.Places = placesOf(standing.Places)
+	v.Commands = commandsOf(&standing.Commands)
+	v.Limits.MessageLength = standing.Limits.Message
+	v.Permissions = permissionsOf(standing.Permissions)
+	v.Events = eventsOf(standing.Events)
+}
+
+func (v *botShowView) fillApplication(application *gateway.BotApplication) {
+	if v.Application == nil {
+		v.Application = &botShowApplication{}
+	}
+	v.Application.ID = application.ID
+	v.Application.InviteURL = application.InviteURL
+	v.Application.Intents = intentsOf(application.Intents)
+}
+
+func formatInstant(instant time.Time) string {
+	if instant.IsZero() {
+		return ""
+	}
+	return instant.Format(time.RFC3339)
+}
+
+func latencyOrNil(latency time.Duration) *int64 {
+	if latency == 0 {
+		return nil
+	}
+	milliseconds := latency.Milliseconds()
+	return &milliseconds
+}
+
+func profileOf(profile *gateway.BotProfile) *botShowProfile {
+	view := &botShowProfile{About: profile.About, Nickname: profile.Nickname}
+	if len(profile.Banner.Data) > 0 {
+		view.Banner = &botShowBanner{Data: profile.Banner.Data, Format: profile.Banner.Format, Width: profile.Banner.Width, Height: profile.Banner.Height}
+	}
+	return view
+}
+
+func presenceOf(standing *gateway.BotStanding) *botShowPresence {
+	statuses := make([]botShowStatus, 0, len(standing.Statuses))
+	for index := range standing.Statuses {
+		status := &standing.Statuses[index]
+		statuses = append(statuses, botShowStatus{Value: status.Value, Label: status.Label, Tone: string(status.Tone)})
+	}
+	activities := make([]botShowOption, 0, len(standing.Activities))
+	for index := range standing.Activities {
+		activities = append(activities, botShowOption{Value: standing.Activities[index].Value, Label: standing.Activities[index].Label})
+	}
+	return &botShowPresence{Statuses: statuses, Activities: activities}
+}
+
+func intentsOf(intents []gateway.BotIntent) []botShowIntent {
+	views := make([]botShowIntent, 0, len(intents))
+	for index := range intents {
+		views = append(views, botShowIntent{Name: intents[index].Name, Granted: intents[index].Granted})
+	}
+	return views
+}
+
+func placesOf(places []gateway.BotPlace) []botShowPlace {
+	views := make([]botShowPlace, 0, len(places))
+	for index := range places {
+		place := &places[index]
+		views = append(views, botShowPlace{Name: place.Name, Trigger: place.Trigger, Who: place.Who, Reply: place.Reply, Answers: place.Answers})
+	}
+	return views
+}
+
+func commandsOf(listed *gateway.BotCommands) *botShowCommands {
+	items := make([]botShowCommand, 0, len(listed.Items))
+	for index := range listed.Items {
+		item := &listed.Items[index]
+		items = append(items, botShowCommand{Name: item.Name, Description: textsOf(item.Description)})
+	}
+	return &botShowCommands{Registered: listed.Registered, Items: items}
+}
+
+func textsOf(texts []gateway.BotText) []botShowText {
+	views := make([]botShowText, 0, len(texts))
+	for index := range texts {
+		views = append(views, botShowText{Text: texts[index].Text, Kind: texts[index].Kind.String()})
+	}
+	return views
+}
+
+func permissionsOf(permissions []gateway.BotPermission) []botShowPermission {
+	views := make([]botShowPermission, 0, len(permissions))
+	for index := range permissions {
+		permission := &permissions[index]
+		views = append(views, botShowPermission{Name: permission.Name, Granted: permission.Granted, Consequence: permission.Consequence})
+	}
+	return views
+}
+
+func eventsOf(events []gateway.BotEvent) []botShowEvent {
+	views := make([]botShowEvent, 0, len(events))
+	for index := range events {
+		event := &events[index]
+		views = append(views, botShowEvent{At: formatInstant(event.At), Parts: textsOf(event.Text)})
+	}
+	return views
+}
+
+func (c commands) botShowText(name string, view *botShowView) string {
+	var stateKey clitext.Key = clitext.HostBotStatePaused
+	if view.Active {
+		stateKey = clitext.HostBotStateActive
+	}
+	var key clitext.Key = clitext.HostBotShow
+	if view.Partial {
+		key = clitext.HostBotShowPartial
+	}
+	return c.text(key, clitext.Params{
+		clitext.ParamName:    name,
+		clitext.ParamGateway: view.Gateway,
+		clitext.ParamState:   c.text(stateKey, nil),
+	})
+}

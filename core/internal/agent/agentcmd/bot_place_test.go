@@ -28,6 +28,10 @@ type refreshSeesStore struct {
 	seen  []string
 }
 
+func (r *refreshSeesStore) RenameBot(context.Context, string, string) error {
+	return nil
+}
+
 func (r *refreshSeesStore) RefreshBot(context.Context, string) error {
 	channels, err := r.store.Channels(rin)
 	if err != nil {

@@ -255,9 +255,13 @@ func (c commands) follow(ctx context.Context, name string, how profileFollow) []
 }
 
 func (c commands) followedSaid(ctx context.Context, name string, how profileFollow, key clitext.Key, params clitext.Params) contracts.Result {
+	return contracts.DataResult(strings.Join(c.followedLines(ctx, name, how, key, params), "\n"))
+}
+
+func (c commands) followedLines(ctx context.Context, name string, how profileFollow, key clitext.Key, params clitext.Params) []string {
 	lines := []string{c.text(key, params)}
 	for _, kind := range c.follow(ctx, name, how) {
 		lines = append(lines, c.text(how.notFollowed, clitext.Params{clitext.ParamGateway: kind}))
 	}
-	return contracts.DataResult(strings.Join(lines, "\n"))
+	return lines
 }

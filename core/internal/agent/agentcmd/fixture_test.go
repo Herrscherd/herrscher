@@ -45,6 +45,7 @@ type desk struct {
 	root     string
 	store    *agent.Store
 	voices   *agent.Directory
+	tokens   *memoryTokens
 	sessions map[string][]string
 	reviewed []string
 	memories map[string]int
@@ -89,6 +90,11 @@ func newDesk(t *testing.T, tokenHolders ...string) *desk {
 		lang:     i18n.English,
 	}
 	opened.voices = agent.NewDirectory(store, environ, slog.New(slog.DiscardHandler), opened.runningSession)
+	opened.tokens = &memoryTokens{values: make(map[string]string)}
+	for _, entry := range environ {
+		key, value, _ := strings.Cut(entry, "=")
+		opened.tokens.values[key] = value
+	}
 	err := agentcmd.Mount(opened.reg, agentcmd.Needs{
 		Messages:       clitext.NewMessages(),
 		Language:       func() i18n.Language { return opened.lang },
@@ -119,6 +125,7 @@ func newDesk(t *testing.T, tokenHolders ...string) *desk {
 		Agents: agent.NewRoster(agent.RosterNeeds{
 			Store:               store,
 			Voices:              opened.voices,
+			Tokens:              opened.tokens,
 			Gateways:            func() []string { return []string{runningGateway} },
 			KnowsHost:           func(host string) bool { return host == knownHost },
 			FallbackVendor:      vendorOf,

@@ -72,14 +72,20 @@ func TestAgentRenameNeedsANewName(t *testing.T) {
 	}
 }
 
-func TestAnAgentWithABotIsNeitherRenamedNorDeleted(t *testing.T) {
+func TestAnAgentWithABotIsRenamedWithItsTokenButNotDeleted(t *testing.T) {
 	for _, gatewayKind := range []string{runningGateway, stoppedGateway} {
 		t.Run(gatewayKind, func(t *testing.T) {
 			opened := deskWithRin(t, gatewayKind)
-			requireKey(t, opened.refused(t, "agent", "rename", "--name", rin, "--new-name", "ren"), clitext.HostErrAgentHasBot)
-			requireKey(t, opened.refused(t, "agent", "delete", "--name", rin), clitext.HostErrAgentHasBot)
-			if !opened.has(rin) {
-				t.Fatal("rin disappeared after a refusal")
+			opened.must(t, "agent", "rename", "--name", rin, "--new-name", "ren")
+			if got := opened.tokens.values[agent.BotTokenKey(gatewayKind, "ren")]; got != "token" {
+				t.Fatalf("the token under the new name = %q, want the moved token", got)
+			}
+			if _, left := opened.tokens.values[agent.BotTokenKey(gatewayKind, rin)]; left {
+				t.Fatal("the old key must leave the vault")
+			}
+			requireKey(t, opened.refused(t, "agent", "delete", "--name", "ren"), clitext.HostErrAgentHasBot)
+			if !opened.has("ren") {
+				t.Fatal("ren disappeared after a refusal")
 			}
 		})
 	}

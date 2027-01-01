@@ -76,6 +76,8 @@ func mountAgents(ctx context.Context, reg *cli.Registry, host agentHost) error {
 		Agents: agent.NewRoster(agent.RosterNeeds{
 			Store:               host.agents,
 			Voices:              host.voices,
+			Tokens:              vaultTokens{},
+			LiveBots:            host,
 			Gateways:            func() []string { return host.gateways },
 			KnowsHost:           host.knowsHost,
 			FallbackVendor:      func(modelID string) (string, error) { return host.fallbackVendor(ctx, modelID) },

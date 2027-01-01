@@ -59,6 +59,10 @@ func (f *fakeDesk) WriteBotProfile(ctx context.Context, _ string, change gateway
 	return f.writeErr
 }
 
+func (f *fakeDesk) RenameBot(context.Context, string, string) error {
+	return nil
+}
+
 func (f *fakeDesk) RefreshBot(context.Context, string) error {
 	f.refreshes++
 	return f.refreshErr

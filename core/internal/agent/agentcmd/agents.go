@@ -2,6 +2,7 @@ package agentcmd
 
 import (
 	"context"
+	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/command"
@@ -33,11 +34,16 @@ func (c commands) rename(ctx context.Context, input command.Input) (contracts.Re
 		return contracts.Result{}, errMissingNewName
 	}
 	newName := slug.Of(text)
-	if err := c.Agents.Rename(name, newName); err != nil {
+	renamed, err := c.Agents.Rename(ctx, name, newName)
+	if err != nil {
 		return contracts.Result{}, err
 	}
 	params := clitext.Params{clitext.ParamName: name, clitext.ParamNewName: newName}
-	return c.followedSaid(ctx, newName, c.nameFollow(), clitext.HostAgentRenamed, params), nil
+	lines := c.followedLines(ctx, newName, c.nameFollow(), clitext.HostAgentRenamed, params)
+	for _, kind := range renamed.Unsynced {
+		lines = append(lines, c.text(clitext.HostAgentRenamedStale, clitext.Params{clitext.ParamGateway: kind}))
+	}
+	return contracts.DataResult(strings.Join(lines, "\n")), nil
 }
 
 func (c commands) remove(_ context.Context, input command.Input) (contracts.Result, error) {

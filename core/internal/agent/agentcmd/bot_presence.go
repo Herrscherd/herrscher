@@ -1,0 +1,150 @@
+package agentcmd
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"strings"
+
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/agent/bots"
+)
+
+const (
+	paramStatus       = "status"
+	paramActivity     = "activity"
+	paramActivityText = "activity-text"
+)
+
+var errBotListUnread = errors.New("bot presence list not read in full")
+
+type presenceInput struct {
+	Status   *string
+	Activity *string
+	Text     *string
+}
+
+func presenceOf(input command.Input) (presenceInput, error) {
+	var presence presenceInput
+	if text, given := input.Lookup(paramStatus); given {
+		status := strings.TrimSpace(text)
+		presence.Status = &status
+	}
+	if text, given := input.Lookup(paramActivity); given {
+		activity := strings.TrimSpace(text)
+		presence.Activity = &activity
+	}
+	if text, given := input.Lookup(paramActivityText); given {
+		activityText, err := bots.ParseActivityText(paramActivityText, text)
+		if err != nil {
+			return presenceInput{}, err
+		}
+		presence.Text = &activityText
+	}
+	return presence, nil
+}
+
+func (p presenceInput) touched() bool {
+	return p.Status != nil || p.Activity != nil || p.Text != nil
+}
+
+func (p presenceInput) asks() bool {
+	return nonEmpty(p.Status) || nonEmpty(p.Activity) || nonEmpty(p.Text)
+}
+
+func (p presenceInput) listed() bool {
+	return nonEmpty(p.Status) || nonEmpty(p.Activity)
+}
+
+func (p presenceInput) change() botRuleChange {
+	return func(rule *bots.Rule) {
+		rule.Status = textOf(p.Status, rule.Status)
+		rule.Activity = textOf(p.Activity, rule.Activity)
+		rule.ActivityText = textOf(p.Text, rule.ActivityText)
+	}
+}
+
+func nonEmpty(text *string) bool {
+	return text != nil && *text != ""
+}
+
+func textOf(text *string, kept string) string {
+	if text == nil {
+		return kept
+	}
+	return *text
+}
+
+func (c commands) checkPresence(ctx context.Context, name, kind string, presence presenceInput) error {
+	if !presence.asks() {
+		return nil
+	}
+	desk, hasDesk := c.deskOf(kind)
+	if !hasDesk {
+		return c.failure(errNoBotDesk, clitext.HostErrBotNoDesk, clitext.Params{clitext.ParamGateway: kind})
+	}
+	standing, err := c.readStanding(ctx, desk, name)
+	if errors.Is(err, gateway.ErrNoOwnBot) {
+		return c.failure(err, clitext.HostErrBotNoOwnBot, clitext.Params{clitext.ParamName: name, clitext.ParamGateway: kind})
+	}
+	if !presence.listed() {
+		return nil
+	}
+	if err != nil {
+		slog.Warn("bot presence list not read", "agent", name, "gateway", kind, "err", err)
+		return c.failure(err, clitext.HostErrBotPlatform, clitext.Params{clitext.ParamGateway: kind})
+	}
+	if standing.Partial {
+		return c.failure(errBotListUnread, clitext.HostErrBotPlatform, clitext.Params{clitext.ParamGateway: kind})
+	}
+	return c.presenceChoices(presence, &standing)
+}
+
+func (c commands) readStanding(ctx context.Context, desk gateway.BotDesk, name string) (gateway.BotStanding, error) {
+	bounded, cancel := context.WithTimeout(ctx, c.BotWait)
+	defer cancel()
+	return desk.BotStanding(bounded, name, c.Language())
+}
+
+func (c commands) presenceChoices(presence presenceInput, standing *gateway.BotStanding) error {
+	if err := bots.CheckChoice(paramStatus, textOf(presence.Status, ""), statusValues(standing.Statuses)); err != nil {
+		return c.botRefused(err)
+	}
+	if err := bots.CheckChoice(paramActivity, textOf(presence.Activity, ""), optionValues(standing.Activities)); err != nil {
+		return c.botRefused(err)
+	}
+	return nil
+}
+
+func statusValues(statuses []gateway.BotStatus) []string {
+	values := make([]string, 0, len(statuses))
+	for index := range statuses {
+		values = append(values, statuses[index].Value)
+	}
+	return values
+}
+
+func optionValues(options []gateway.BotOption) []string {
+	values := make([]string, 0, len(options))
+	for index := range options {
+		values = append(values, options[index].Value)
+	}
+	return values
+}
+
+func (c commands) refreshBot(ctx context.Context, name, kind string) bool {
+	desk, hasDesk := c.deskOf(kind)
+	if !hasDesk {
+		return true
+	}
+	bounded, cancel := context.WithTimeout(ctx, c.BotWait)
+	defer cancel()
+	err := desk.RefreshBot(bounded, name)
+	if err == nil || errors.Is(err, gateway.ErrNoOwnBot) {
+		return true
+	}
+	slog.Warn("bot not refreshed", "agent", name, "gateway", kind, "err", err)
+	return false
+}

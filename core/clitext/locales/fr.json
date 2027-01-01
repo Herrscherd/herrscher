@@ -17227,9 +17227,29 @@
     "other": "{{.Choices}} ; on écrit l'image de l'agent comme image du bot et la suit à chaque changement ; off laisse l'image du bot telle quelle"
   },
   {
+    "id": "cli.help.param.bot.set.status",
+    "description": "Aide du paramètre --status de la commande bot set",
+    "other": "présence affichée par le bot, l'une des valeurs que sa plateforme offre (bot show les liste) ; un texte vide garde le défaut de la plateforme"
+  },
+  {
+    "id": "cli.help.param.bot.set.activity",
+    "description": "Aide du paramètre --activity de la commande bot set",
+    "other": "activité affichée par le bot, l'une des valeurs que sa plateforme offre (bot show les liste) ; un texte vide garde le défaut de la plateforme"
+  },
+  {
+    "id": "cli.help.param.bot.set.activity_text",
+    "description": "Aide du paramètre --activity-text de la commande bot set",
+    "other": "texte affiché après l'activité, une ligne courte ; une activité seule ou un texte seul n'affiche rien"
+  },
+  {
     "id": "cli.host.bot.image_not_followed",
     "description": "Ligne de réponse, passerelle dont l'image du bot n'a pas suivi",
     "other": "image du bot non mise à jour sur {{.Gateway}}"
+  },
+  {
+    "id": "cli.host.bot.presence_not_applied",
+    "description": "Ligne de réponse, passerelle dont la présence du bot n'a pas été mise à jour tout de suite",
+    "other": "présence du bot non mise à jour sur {{.Gateway}}, la passerelle l'appliquera plus tard"
   },
   {
     "id": "cli.host.err.bot_no_own_bot",
@@ -17310,6 +17330,11 @@
     "id": "cli.host.err.bot_whole",
     "description": "Réponse d'une commande de l'hôte, limite de bot qui n'est pas un entier à partir de 0, Field nomme l'option, Value le texte donné",
     "other": "{{.Field}} accepte un nombre entier à partir de 0, pas {{.Value}}"
+  },
+  {
+    "id": "cli.host.err.bot_line",
+    "description": "Réponse d'une commande de l'hôte, texte de bot qui n'est pas une ligne courte, Field nomme l'option, Max la longueur maximale en caractères",
+    "other": "{{.Field}} accepte une seule ligne de {{.Max}} caractères au plus"
   },
   {
     "id": "cli.host.err.bot_amount",

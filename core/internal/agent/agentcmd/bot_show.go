@@ -59,8 +59,11 @@ type botShowBanner struct {
 }
 
 type botShowPresence struct {
-	Statuses   []botShowStatus `json:"statuses,omitempty"`
-	Activities []botShowOption `json:"activities,omitempty"`
+	Status       string          `json:"status,omitempty"`
+	Activity     string          `json:"activity,omitempty"`
+	ActivityText string          `json:"activityText,omitempty"`
+	Statuses     []botShowStatus `json:"statuses,omitempty"`
+	Activities   []botShowOption `json:"activities,omitempty"`
 }
 
 type botShowStatus struct {
@@ -152,12 +155,20 @@ func (c commands) showBot(ctx context.Context, input command.Input) (contracts.R
 
 func newBotShowView(kind string, rule *bots.Rule) botShowView {
 	return botShowView{
-		Gateway: kind,
-		Active:  rule.Active,
-		Access:  botShowAccess{Unknown: botUnknownIgnore},
-		Profile: &botShowProfile{InheritsImage: rule.InheritImage},
-		Limits:  botShowLimits{PerMinute: limitOrNil(rule.PerMinute)},
+		Gateway:  kind,
+		Active:   rule.Active,
+		Access:   botShowAccess{Unknown: botUnknownIgnore},
+		Profile:  &botShowProfile{InheritsImage: rule.InheritImage},
+		Presence: presenceOfRule(rule),
+		Limits:   botShowLimits{PerMinute: limitOrNil(rule.PerMinute)},
 	}
+}
+
+func presenceOfRule(rule *bots.Rule) *botShowPresence {
+	if rule.Status == "" && rule.Activity == "" && rule.ActivityText == "" {
+		return nil
+	}
+	return &botShowPresence{Status: rule.Status, Activity: rule.Activity, ActivityText: rule.ActivityText}
 }
 
 func (c commands) showCredential(ctx context.Context, name, kind string, view *botShowView) {
@@ -203,7 +214,7 @@ func (v *botShowView) fillPlatform(standing *gateway.BotStanding) {
 	v.ConnectedAt = formatInstant(standing.ConnectedAt)
 	v.LatencyMs = latencyOrNil(standing.Latency)
 	v.Profile = profileOf(&standing.Profile, v.Profile.InheritsImage)
-	v.Presence = presenceOf(standing)
+	v.fillPresence(standing)
 	v.fillApplication(&standing.Application)
 	v.Places = placesOf(standing.Places)
 	v.Commands = commandsOf(&standing.Commands)
@@ -244,17 +255,29 @@ func profileOf(profile *gateway.BotProfile, inheritsImage bool) *botShowProfile 
 	return view
 }
 
-func presenceOf(standing *gateway.BotStanding) *botShowPresence {
-	statuses := make([]botShowStatus, 0, len(standing.Statuses))
-	for index := range standing.Statuses {
-		status := &standing.Statuses[index]
-		statuses = append(statuses, botShowStatus{Value: status.Value, Label: status.Label, Tone: string(status.Tone)})
+func (v *botShowView) fillPresence(standing *gateway.BotStanding) {
+	if v.Presence == nil {
+		v.Presence = &botShowPresence{}
 	}
-	activities := make([]botShowOption, 0, len(standing.Activities))
-	for index := range standing.Activities {
-		activities = append(activities, botShowOption{Value: standing.Activities[index].Value, Label: standing.Activities[index].Label})
+	v.Presence.Statuses = statusesOf(standing.Statuses)
+	v.Presence.Activities = activitiesOf(standing.Activities)
+}
+
+func statusesOf(statuses []gateway.BotStatus) []botShowStatus {
+	views := make([]botShowStatus, 0, len(statuses))
+	for index := range statuses {
+		status := &statuses[index]
+		views = append(views, botShowStatus{Value: status.Value, Label: status.Label, Tone: string(status.Tone)})
 	}
-	return &botShowPresence{Statuses: statuses, Activities: activities}
+	return views
+}
+
+func activitiesOf(options []gateway.BotOption) []botShowOption {
+	views := make([]botShowOption, 0, len(options))
+	for index := range options {
+		views = append(views, botShowOption{Value: options[index].Value, Label: options[index].Label})
+	}
+	return views
 }
 
 func intentsOf(intents []gateway.BotIntent) []botShowIntent {

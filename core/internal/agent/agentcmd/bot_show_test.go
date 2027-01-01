@@ -25,6 +25,8 @@ type fakeDesk struct {
 	writes     []gateway.BotProfileChange
 	writeErr   error
 	blockWrite bool
+	refreshes  int
+	refreshErr error
 }
 
 func (f *fakeDesk) BotStanding(ctx context.Context, _ string, _ i18n.Language) (gateway.BotStanding, error) {
@@ -44,7 +46,10 @@ func (f *fakeDesk) WriteBotProfile(ctx context.Context, _ string, change gateway
 	return f.writeErr
 }
 
-func (f *fakeDesk) RefreshBot(context.Context, string) error { return nil }
+func (f *fakeDesk) RefreshBot(context.Context, string) error {
+	f.refreshes++
+	return f.refreshErr
+}
 
 func fullStanding() gateway.BotStanding {
 	connectedAt := time.Date(2026, 5, 4, 9, 30, 0, 0, time.UTC)

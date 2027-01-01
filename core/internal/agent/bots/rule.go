@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/Herrscherd/herrscher-contracts/gateway"
 )
@@ -21,6 +22,9 @@ const (
 	triggerPrivate = "private"
 )
 
+// MaxActivityTextRunes is the longest activity text a bot shows, in runes.
+const MaxActivityTextRunes = 128
+
 // ErrNegativeLimit reports a limit below zero, where zero already means no limit.
 var ErrNegativeLimit = errors.New("a bot limit is a whole number, zero or more")
 
@@ -32,6 +36,7 @@ const (
 	ExpectsChoice Expectation = iota
 	ExpectsWhole
 	ExpectsAmount
+	ExpectsLine
 )
 
 // ValueError reports a value a bot rule does not accept, with the choices it does accept or the kind of number it must be.
@@ -40,6 +45,7 @@ type ValueError struct {
 	Value    string
 	Admitted []string
 	Expects  Expectation
+	Max      int
 }
 
 func (e *ValueError) Error() string {
@@ -61,12 +67,20 @@ type Rule struct {
 	PerMinute    int      `json:"perMinute"`
 	Daily        float64  `json:"daily"`
 	InheritImage bool     `json:"inheritImage"`
+	Status       string   `json:"status"`
+	Activity     string   `json:"activity"`
+	ActivityText string   `json:"activityText"`
 }
 
 // Unlimited is the rule without its limits, the one that applies to the operator.
 func (r Rule) Unlimited() Rule {
 	r.Hourly, r.PerMinute, r.Daily = 0, 0, 0
 	return r
+}
+
+// Presence is what the bot shows next to its name; an empty field keeps the default of the platform.
+func (r Rule) Presence() gateway.BotPresence {
+	return gateway.BotPresence{Status: r.Status, Activity: r.Activity, Text: r.ActivityText}
 }
 
 // Capped reports whether the rule holds a daily spending cap.
@@ -154,6 +168,23 @@ func (t Triggers) with(name string) Triggers {
 		t.Private = true
 	}
 	return t
+}
+
+// CheckChoice refuses a value that is not one of the admitted choices, where an empty value is always accepted.
+func CheckChoice(field, value string, admitted []string) error {
+	if value == "" || slices.Contains(admitted, value) {
+		return nil
+	}
+	return &ValueError{Field: field, Value: value, Admitted: admitted}
+}
+
+// ParseActivityText reads the text of an activity: the edges are trimmed, and it is one line of at most MaxActivityTextRunes runes.
+func ParseActivityText(field, text string) (string, error) {
+	trimmed := strings.TrimSpace(text)
+	if strings.ContainsAny(trimmed, "\r\n") || utf8.RuneCountInString(trimmed) > MaxActivityTextRunes {
+		return "", &ValueError{Field: field, Value: trimmed, Expects: ExpectsLine, Max: MaxActivityTextRunes}
+	}
+	return trimmed, nil
 }
 
 // ParseLimit reads a limit: a whole number, where zero removes the limit.

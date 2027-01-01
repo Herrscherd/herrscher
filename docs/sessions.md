@@ -1391,6 +1391,19 @@ profile, and `bot show` tells which. When a change of the agent picture cannot r
 gateway, the agent picture still changes and the reply names each gateway that did
 not follow. `bot show` reports the flag as `profile.inheritsImage`.
 
+The presence of the bot next to its name is set by `--status VALUE` and `--activity VALUE`,
+whose values are the ones the gateway offers (`bot show` lists them under
+`presence.statuses` and `presence.activities`), and by `--activity-text TEXT`, one line of
+at most 128 characters, trimmed at its edges. An empty value keeps the default of the
+platform. The activity text shows only together with an activity, and an activity only
+together with its text. These settings need a bot of the agent on that gateway: an agent
+that speaks through the gateway's own bot is refused before anything is written. A value
+the gateway does not offer is refused, and when the gateway does not give the list of
+values the presence is refused too, so nothing is stored. `--active` and the presence settings make
+the platform apply the change at once; when it does not answer, the rule is kept and the
+reply says that the gateway applies it later. `bot show` reports the stored settings as
+`presence.status`, `presence.activity` and `presence.activityText`.
+
 `herrscher agent soul history <name> --json` returns the versions of the persona
 as `[{"soul","createdAt"}]`, the newest first. Each `set-soul` that changes the
 persona keeps the version it replaces, up to 50 versions per agent (the oldest

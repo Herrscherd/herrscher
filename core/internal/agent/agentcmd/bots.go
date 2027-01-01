@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"strconv"
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -71,7 +72,10 @@ func (c commands) botFamily() (command.FamilyNode, error) {
 			Param(paramAbout, clitext.CmdParamBotAbout, false).
 			Param(paramNickname, clitext.CmdParamBotNickname, false).
 			Param(paramBanner, clitext.CmdParamBotBanner, false).
-			Param(paramInheritImage, clitext.CmdParamBotInheritImage, false),
+			Param(paramInheritImage, clitext.CmdParamBotInheritImage, false).
+			Param(paramStatus, clitext.CmdParamBotStatus, false).
+			Param(paramActivity, clitext.CmdParamBotActivity, false).
+			Param(paramActivityText, clitext.CmdParamBotActivityText, false),
 	)
 	return node, errors.Join(failures...)
 }
@@ -155,18 +159,11 @@ func (c commands) setBot(ctx context.Context, input command.Input) (contracts.Re
 	}
 	gateway, _ := input.Lookup(paramGateway)
 	gateway = strings.TrimSpace(gateway)
-	changes, err := botChanges(input)
+	plan, err := planBot(input)
 	if err != nil {
 		return contracts.Result{}, c.botRefused(err)
 	}
-	profile, err := botProfileOf(input)
-	if err != nil {
-		return contracts.Result{}, c.botRefused(err)
-	}
-	if profile.Inherit != nil {
-		changes = append(changes, inheritRule(*profile.Inherit))
-	}
-	if len(changes) == 0 && !profile.touchesPlatform() {
+	if plan.empty() {
 		return contracts.Result{}, errNothingToSet
 	}
 	if err := c.Agents.KnownBotGateway(gateway); err != nil {
@@ -175,15 +172,64 @@ func (c commands) setBot(ctx context.Context, input command.Input) (contracts.Re
 	if _, err := c.Agents.BotRule(name, gateway); err != nil {
 		return contracts.Result{}, err
 	}
-	if err := c.pushBotProfile(ctx, name, gateway, profile); err != nil {
+	if err := c.checkPresence(ctx, name, gateway, plan.presence); err != nil {
 		return contracts.Result{}, err
 	}
-	if len(changes) > 0 {
-		if err := c.applyBotRule(name, gateway, changes); err != nil {
+	if err := c.pushBotProfile(ctx, name, gateway, plan.profile); err != nil {
+		return contracts.Result{}, err
+	}
+	if len(plan.changes) > 0 {
+		if err := c.applyBotRule(name, gateway, plan.changes); err != nil {
 			return contracts.Result{}, err
 		}
 	}
-	return c.said(clitext.HostBotSet, clitext.Params{clitext.ParamName: name, clitext.ParamGateway: gateway}), nil
+	return c.botSaid(ctx, name, gateway, plan.refreshes()), nil
+}
+
+type botPlan struct {
+	changes  []botRuleChange
+	profile  botProfileInput
+	presence presenceInput
+	active   bool
+}
+
+func planBot(input command.Input) (botPlan, error) {
+	changes, err := botChanges(input)
+	if err != nil {
+		return botPlan{}, err
+	}
+	profile, err := botProfileOf(input)
+	if err != nil {
+		return botPlan{}, err
+	}
+	presence, err := presenceOf(input)
+	if err != nil {
+		return botPlan{}, err
+	}
+	if profile.Inherit != nil {
+		changes = append(changes, inheritRule(*profile.Inherit))
+	}
+	if presence.touched() {
+		changes = append(changes, presence.change())
+	}
+	_, active := input.Lookup(paramActive)
+	return botPlan{changes: changes, profile: profile, presence: presence, active: active}, nil
+}
+
+func (p botPlan) empty() bool {
+	return len(p.changes) == 0 && !p.profile.touchesPlatform()
+}
+
+func (p botPlan) refreshes() bool {
+	return p.active || p.presence.touched()
+}
+
+func (c commands) botSaid(ctx context.Context, name, kind string, refresh bool) contracts.Result {
+	lines := []string{c.text(clitext.HostBotSet, clitext.Params{clitext.ParamName: name, clitext.ParamGateway: kind})}
+	if refresh && !c.refreshBot(ctx, name, kind) {
+		lines = append(lines, c.text(clitext.HostBotPresenceNotApplied, clitext.Params{clitext.ParamGateway: kind}))
+	}
+	return contracts.DataResult(strings.Join(lines, "\n"))
 }
 
 func (c commands) applyBotRule(name, gateway string, changes []botRuleChange) error {
@@ -246,6 +292,7 @@ func (c commands) botRefused(err error) error {
 			clitext.ParamField:   value.Field,
 			clitext.ParamValue:   value.Value,
 			clitext.ParamChoices: clitext.Choices(value.Admitted),
+			clitext.ParamMax:     strconv.Itoa(value.Max),
 		})
 	}
 	if gateway, found := errors.AsType[*agent.UnknownBotGatewayError](err); found {
@@ -263,6 +310,8 @@ func botValueKey(expects bots.Expectation) clitext.Key {
 		return clitext.HostErrBotWhole
 	case bots.ExpectsAmount:
 		return clitext.HostErrBotAmount
+	case bots.ExpectsLine:
+		return clitext.HostErrBotLine
 	case bots.ExpectsChoice:
 		return clitext.HostErrBotValue
 	}

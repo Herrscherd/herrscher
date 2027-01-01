@@ -17227,9 +17227,29 @@
     "other": "{{.Choices}}; on writes the picture of the agent as the picture of the bot and follows each change of it; off leaves the picture of the bot alone"
   },
   {
+    "id": "cli.help.param.bot.set.status",
+    "description": "Help of the --status param of the command bot set",
+    "other": "presence the bot shows, one of the values its platform offers (bot show lists them); an empty text keeps the default of the platform"
+  },
+  {
+    "id": "cli.help.param.bot.set.activity",
+    "description": "Help of the --activity param of the command bot set",
+    "other": "activity the bot shows, one of the values its platform offers (bot show lists them); an empty text keeps the default of the platform"
+  },
+  {
+    "id": "cli.help.param.bot.set.activity_text",
+    "description": "Help of the --activity-text param of the command bot set",
+    "other": "text the bot shows after its activity, one short line; an activity alone, or a text alone, shows nothing"
+  },
+  {
     "id": "cli.host.bot.image_not_followed",
     "description": "Reply line, a gateway whose bot picture did not follow the agent picture",
     "other": "picture of the bot not updated on {{.Gateway}}"
+  },
+  {
+    "id": "cli.host.bot.presence_not_applied",
+    "description": "Reply line, a gateway whose bot presence was not updated at once",
+    "other": "presence of the bot not updated on {{.Gateway}}, the gateway will apply it later"
   },
   {
     "id": "cli.host.err.bot_no_own_bot",
@@ -17310,6 +17330,16 @@
     "id": "cli.host.err.bot_whole",
     "description": "Reply of a host command, a bot limit that is not a whole number from 0, Field names the flag, Value the text given",
     "other": "{{.Field}} takes a whole number from 0, not {{.Value}}"
+  },
+  {
+    "id": "cli.host.err.bot_no_presence_values",
+    "description": "Reply of a host command, a gateway that gives no presence value to choose from",
+    "other": "{{.Gateway}} does not give the presence values of its bot, nothing was changed"
+  },
+  {
+    "id": "cli.host.err.bot_line",
+    "description": "Reply of a host command, a bot text that is not one short line, Field names the flag, Max the longest length in characters",
+    "other": "{{.Field}} takes one line of {{.Max}} characters at most"
   },
   {
     "id": "cli.host.err.bot_amount",

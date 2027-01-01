@@ -93,6 +93,7 @@ func (d *Directory) AgentVoices(gatewayKind string) []gateway.AgentVoice {
 			Channels: channelsOn(gatewayKind, rule.channels),
 			Paused:   !bot.Active,
 			Ignores:  bot.Ignores(),
+			Presence: bot.Presence(),
 		})
 	}
 	slices.SortFunc(voices, func(a, b gateway.AgentVoice) int { return strings.Compare(a.Agent, b.Agent) })

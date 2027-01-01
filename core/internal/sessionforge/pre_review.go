@@ -15,9 +15,11 @@ import (
 var ErrReviewAwaited = errors.New("the default reviewer reads the work before its pull request")
 
 // Duo is when the default reviewer of the host reads the work of a session. BeforePullRequest has it read the work
-// before the pull request opens, and Reviewer is the agent that reads it, empty when none is set.
+// before the pull request opens, AfterTurn has it read the head at the end of each turn, and Reviewer is the agent
+// that reads it, empty when none is set.
 type Duo struct {
 	BeforePullRequest bool
+	AfterTurn         bool
 	Reviewer          string
 }
 
@@ -38,10 +40,14 @@ func (d *Desk) awaitPreReview(ctx context.Context, sess Session, tree workTree, 
 }
 
 func (d *Desk) reviewsBeforeOpen(ctx context.Context, sess Session, duo Duo) bool {
-	if !duo.BeforePullRequest || duo.Reviewer == "" || duo.Reviewer == sess.Agent || sess.Delegated {
+	if !duo.BeforePullRequest || !reviewerFits(sess, duo) {
 		return false
 	}
 	return authz.PrincipalFrom(ctx).Session == sess.Name
+}
+
+func reviewerFits(sess Session, duo Duo) bool {
+	return duo.Reviewer != "" && duo.Reviewer != sess.Agent && !sess.Delegated
 }
 
 func (d *Desk) startPreReview(ctx context.Context, sess Session, tree workTree, asked, agent string, delegate Delegate) error {

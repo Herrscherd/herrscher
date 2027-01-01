@@ -25,6 +25,7 @@ type Session struct {
 	Name        string
 	Host        string
 	Remote      bool
+	Isolated    bool
 	Archived    bool
 	Dir         string
 	PullRequest forge.PullRequestRecord

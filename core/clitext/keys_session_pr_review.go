@@ -28,6 +28,7 @@ const (
 	SessionPRReviewStale             = "cli.session.pr.review_stale"
 	SessionPRReviewBrief             = "cli.session.pr.review_brief"
 	SessionPRPreReviewBrief          = "cli.session.pr.pre_review_brief"
+	SessionTurnReviewBrief           = "cli.session.pr.turn_review_brief"
 	SessionPRAwaitingReview          = "cli.session.pr.awaiting_review"
 	SessionPRVerdictRecordedBeforePR = "cli.session.pr.verdict_recorded_before_pr"
 	SessionPRVerdictFailedBeforePR   = "cli.session.pr.verdict_failed_before_pr"
@@ -69,6 +70,7 @@ func sessionPRReviewKeys() map[Key][]string {
 		SessionPRReviewStale:             {ParamHead, ParamLive},
 		SessionPRReviewBrief:             {ParamURL, ParamNumber, ParamName, ParamBase, ParamHead},
 		SessionPRPreReviewBrief:          {ParamName, ParamBase, ParamHead},
+		SessionTurnReviewBrief:           {ParamName, ParamBase, ParamHead},
 		SessionPRAwaitingReview:          {ParamName, ParamSession},
 		SessionPRVerdictRecordedBeforePR: {ParamState},
 		SessionPRVerdictFailedBeforePR:   nil,

@@ -17732,9 +17732,14 @@
     "other": "avant la pull request"
   },
   {
+    "id": "cli.host.bot.duo_turn",
+    "description": "Moment du réglage duo, à la fin de chaque tour que la session termine",
+    "other": "à la fin de chaque tour"
+  },
+  {
     "id": "cli.help.param.bot.duo.when",
     "description": "Aide de l'opérande when de la commande bot duo",
-    "other": "request, pour demander le relecteur par défaut, ou pr, pour qu'il lise une session avant sa pull request"
+    "other": "turn, pour que le relecteur par défaut lise une session à la fin de chaque tour, pr, pour qu'il lise une session avant sa pull request, ou request, pour demander le relecteur par défaut"
   },
   {
     "id": "cli.session.pr.verdict_recorded_before_pr",
@@ -17764,6 +17769,6 @@
   {
     "id": "cli.help.cmd.bot.duo",
     "description": "Aide de la commande bot duo",
-    "other": "règle quand le relecteur par défaut lit le travail d'une session : request, sur demande, ou pr, avant que la session ouvre sa pull request"
+    "other": "règle quand le relecteur par défaut lit le travail d'une session : turn, à la fin de chaque tour, pr, avant que la session ouvre sa pull request, ou request, sur demande"
   }
 ]

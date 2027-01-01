@@ -40,6 +40,9 @@ func (c commands) setDuo(_ context.Context, input command.Input) (contracts.Resu
 }
 
 func duoKey(moment agent.DuoMoment) clitext.Key {
+	if moment == agent.DuoTurn {
+		return clitext.HostBotDuoTurn
+	}
 	if moment == agent.DuoPullRequest {
 		return clitext.HostBotDuoPullRequest
 	}

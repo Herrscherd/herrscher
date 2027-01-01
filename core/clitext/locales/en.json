@@ -17732,9 +17732,14 @@
     "other": "before the pull request"
   },
   {
+    "id": "cli.host.bot.duo_turn",
+    "description": "Moment of the duo setting, at the end of each turn the session completes",
+    "other": "at the end of each turn"
+  },
+  {
     "id": "cli.help.param.bot.duo.when",
     "description": "Help of the when operand of the command bot duo",
-    "other": "request, to ask the default reviewer, or pr, to have it read a session before its pull request"
+    "other": "turn, to have the default reviewer read a session at the end of each turn, pr, to have it read a session before its pull request, or request, to ask the default reviewer"
   },
   {
     "id": "cli.session.pr.verdict_recorded_before_pr",
@@ -17764,6 +17769,6 @@
   {
     "id": "cli.help.cmd.bot.duo",
     "description": "Help of the command bot duo",
-    "other": "sets when the default reviewer reads the work of a session: request, when it is asked for, or pr, before the session opens its pull request"
+    "other": "sets when the default reviewer reads the work of a session: turn, at the end of each turn, pr, before the session opens its pull request, or request, when it is asked for"
   }
 ]

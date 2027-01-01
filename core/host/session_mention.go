@@ -106,7 +106,8 @@ func (t *sessionTable) relayFrom(parent string, routed mention.Resolver, permit 
 		if err != nil || !mentioned {
 			return "", false, err
 		}
-		if err = permit(ctx, route.Child, kind); err != nil {
+		err = permit(ctx, route.Child, kind)
+		if err != nil {
 			return "", false, err
 		}
 		inbound.Text = route.Text

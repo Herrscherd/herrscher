@@ -13,8 +13,8 @@ func readOnlyOf(t *testing.T, opened *desk) bool {
 	if len(listed.Bots) != 1 {
 		t.Fatalf("bots = %+v, want one row", listed.Bots)
 	}
-	readOnly, _ := listed.Bots[0]["readOnly"].(bool)
-	return readOnly
+	readOnly, given := listed.Bots[0]["readOnly"].(bool)
+	return given && readOnly
 }
 
 func TestBotSetUnknownReadIsStoredAndShown(t *testing.T) {

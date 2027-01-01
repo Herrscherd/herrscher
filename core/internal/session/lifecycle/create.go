@@ -112,6 +112,28 @@ func (d *Desk) CheckPayment(ctx context.Context, wanted Wanted) error {
 	return err
 }
 
+// Foresee returns the runtime that Create would settle on for wish, its provider named, without creating anything.
+func (d *Desk) Foresee(ctx context.Context, wish launch.Wish) (launch.Runtime, error) {
+	runtime, err := d.Launches.Choose(ctx, wish)
+	if err != nil {
+		return launch.Runtime{}, err
+	}
+	runtime = profiled(runtime, d.profileOf(runtime.Agent))
+	runtime.Vendor, err = d.Launches.Vendor(ctx, runtime)
+	if err != nil {
+		return launch.Runtime{}, err
+	}
+	return runtime, nil
+}
+
+func profiled(runtime launch.Runtime, profile Profile) launch.Runtime {
+	runtime.Vendor = cmp.Or(runtime.Vendor, profile.Backend)
+	if !runtime.CmdGiven {
+		runtime.Cmd = cmp.Or(profile.Cmd, runtime.Cmd)
+	}
+	return runtime
+}
+
 func (d *Desk) plan(ctx context.Context, wanted Wanted) (*birth, error) {
 	if err := d.Projects.CheckWriter(ctx, wanted.Project); err != nil {
 		return nil, err
@@ -296,10 +318,7 @@ func (d *Desk) provision(ctx context.Context, planned *birth, placed workplace.P
 
 func (d *Desk) settleLaunch(ctx context.Context, session *Session, profile Profile) (Launched, error) {
 	runtime := &session.Runtime
-	runtime.Vendor = cmp.Or(runtime.Vendor, profile.Backend)
-	if !runtime.CmdGiven {
-		runtime.Cmd = cmp.Or(profile.Cmd, runtime.Cmd)
-	}
+	*runtime = profiled(*runtime, profile)
 	kind, err := d.Launches.Vendor(ctx, *runtime)
 	if err != nil {
 		return Launched{}, err

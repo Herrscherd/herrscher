@@ -17249,7 +17249,7 @@
   {
     "id": "cli.help.param.bot.set.unknown",
     "description": "Help of the --unknown param of the command bot set",
-    "other": "{{.Choices}}; ignore answers no unknown person (the default); read answers an unknown person only in a session in plan mode with an approval gate, where the agent reads and writes nothing"
+    "other": "{{.Choices}}; ignore answers no unknown person (the default); read answers an unknown person only in a session in plan mode with an approval gate, where the agent reads but writes nothing, and what it reads in the files of the session can then come up in the chat"
   },
   {
     "id": "cli.host.bot.image_not_followed",

@@ -1,6 +1,7 @@
 package botdoor
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"path/filepath"
@@ -36,7 +37,8 @@ type street struct {
 	spent      float64
 	spentErr   error
 	readOnly   bool
-	holdsErr   error
+	ungated    bool
+	opensErr   error
 }
 
 func (s *street) BotRule(string, string) (bots.Rule, error) { return s.rule, s.ruleErr }
@@ -60,6 +62,13 @@ func (s *street) agentOf(string) string {
 	return botAgent
 }
 
+func (s *street) opens(_ context.Context, asked string) (Opening, error) {
+	if s.agentless {
+		return Opening{}, s.opensErr
+	}
+	return Opening{Agent: cmp.Or(asked, botAgent), HoldsReading: !s.ungated}, s.opensErr
+}
+
 func (s *street) door(t *testing.T) *Door {
 	t.Helper()
 	s.ledger = bots.NewLedger(filepath.Join(t.TempDir(), "ledger.json"), time.Now)
@@ -72,7 +81,7 @@ func (s *street) door(t *testing.T) *Door {
 		IsOperator: func(string) bool { return s.isOperator },
 		SpentToday: func(string, string) (float64, error) { return s.spent, s.spentErr },
 		ReadsOnly:  func(string) bool { return s.readOnly },
-		Holds:      func(string, string, string) error { return s.holdsErr },
+		Opens:      s.opens,
 	})
 }
 
@@ -158,26 +167,31 @@ func TestAGuestOpensASessionOnlyThroughAReadingBot(t *testing.T) {
 		name   string
 		street street
 		author string
-		mode   string
+		agent  string
+		reads  bool
 		silent bool
 	}{
-		{"a read bot holds the plan mode", street{rule: reading, guest: true}, writer, "plan", false},
-		{"an ignoring bot opens nothing", street{rule: bots.Rule{Active: true}, guest: true}, writer, "", true},
-		{"a paused read bot opens nothing", street{guest: true}, writer, "", true},
-		{"a read bot whose engine cannot hold plan opens nothing", street{rule: reading, guest: true, holdsErr: errUnread}, writer, "", true},
-		{"a guest from an unnamed identity opens nothing", street{rule: reading, guest: true}, unnamed, "", true},
-		{"a linked person is not a guest", street{rule: bots.Rule{Active: true}}, writer, "", false},
-		{"an agent without its own bot is unchanged", street{rule: reading, guest: true, voiceless: true}, writer, "", false},
+		{"a read bot opens a session that reads", street{rule: reading, guest: true}, writer, botAgent, true, false},
+		{"the default agent passes the same door", street{rule: reading, guest: true}, writer, "", true, false},
+		{"an ignoring bot opens nothing", street{rule: bots.Rule{Active: true}, guest: true}, writer, botAgent, false, true},
+		{"an ignoring default agent opens nothing", street{rule: bots.Rule{Active: true}, guest: true}, writer, "", false, true},
+		{"a paused read bot opens nothing", street{rule: bots.Rule{Unknown: bots.UnknownRead}, guest: true}, writer, botAgent, false, true},
+		{"a read bot whose backend cannot be held opens nothing", street{rule: reading, guest: true, ungated: true}, writer, botAgent, false, true},
+		{"a runtime that cannot be known opens nothing", street{rule: reading, guest: true, opensErr: errUnread}, writer, botAgent, false, true},
+		{"a guest from an unnamed identity opens nothing", street{rule: reading, guest: true}, unnamed, botAgent, false, true},
+		{"a linked person is not a guest", street{rule: bots.Rule{Active: true}}, writer, botAgent, false, false},
+		{"an agent without its own bot is unchanged", street{rule: reading, guest: true, voiceless: true}, writer, botAgent, false, false},
+		{"a session without an agent is unchanged", street{guest: true, agentless: true}, writer, "", false, false},
 	}
 	for index := range cases {
 		tested := &cases[index]
 		t.Run(tested.name, func(t *testing.T) {
-			mode, err := tested.street.door(t).Creation(fromAuthor(t, tested.author), botSession, botAgent)
+			reads, err := tested.street.door(t).Creation(fromAuthor(t, tested.author), tested.agent)
 			if silent := errors.Is(err, gateway.ErrStaySilent); silent != tested.silent || (err != nil && !silent) {
 				t.Fatalf("creation gave %v, want silence %v", err, tested.silent)
 			}
-			if mode != tested.mode {
-				t.Fatalf("creation gave mode %q, want %q", mode, tested.mode)
+			if reads != tested.reads {
+				t.Fatalf("creation held to reading = %v, want %v", reads, tested.reads)
 			}
 		})
 	}

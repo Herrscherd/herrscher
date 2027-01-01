@@ -1,6 +1,7 @@
 package host
 
 import (
+	"context"
 	"slices"
 	"time"
 
@@ -11,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/launch"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/usagefeed"
 )
@@ -38,12 +40,9 @@ func newBotDoor(door *frontDoor, needs hubNeeds) *botdoor.Door {
 			mode, known := approval.ParseMode(session.Approvals)
 			return known && mode == approval.ModePlan && gates.Gated(session.Vendor)
 		},
-		Holds: func(session, agentName, mode string) error {
-			var vendor string
-			if listed, found := needs.agents.Get(agentName); found {
-				vendor = listed.Backend
-			}
-			return gates.CheckSession(session, vendor, mode)
+		Opens: func(ctx context.Context, agentName string) (botdoor.Opening, error) {
+			runtime, err := needs.foresee(ctx, launch.Wish{Agent: agentName})
+			return botdoor.Opening{Agent: runtime.Agent, HoldsReading: gates.Gated(runtime.Vendor)}, err
 		},
 		IsOperator: func(identity string) bool {
 			person, linked := store.PersonOf(identity)

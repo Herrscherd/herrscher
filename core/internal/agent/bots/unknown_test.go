@@ -38,7 +38,8 @@ func TestDecodeKeepsTheUnknownWordAndRefusesAnotherOne(t *testing.T) {
 	if err != nil || decoded.Unknown != UnknownRead {
 		t.Fatalf("round trip = %v, %v", decoded.Unknown, err)
 	}
-	if _, err := Decode([]byte(`{"active":true,"unknown":"shout"}`)); err == nil {
+	_, err = Decode([]byte(`{"active":true,"unknown":"shout"}`))
+	if err == nil {
 		t.Fatal("a file with an unknown word was read")
 	}
 	absent, err := Decode([]byte(`{"active":true}`))

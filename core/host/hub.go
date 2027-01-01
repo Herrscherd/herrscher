@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/internal/agent/botdoor"
+	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
@@ -110,13 +111,13 @@ func (h *hub) create(ctx context.Context, spec gateway.CreateSession, vendor, mo
 	if guest {
 		spec, vendor, model = guestSpec(spec), "", ""
 	}
-	mode, err := h.bots.Creation(ctx, spec.Name, spec.Agent)
+	readsOnly, err := h.bots.Creation(ctx, spec.Agent)
 	if err != nil {
 		return contracts.Result{}, err
 	}
 	args := createArgs(spec, vendor, model)
-	if mode != "" {
-		args["approvals"] = mode
+	if readsOnly {
+		args[paramApprovals] = string(approval.ModePlan)
 	}
 	createPath := []string{nsSession, verbCreate}
 	res, err := h.reconciling(ctx, h.reg.DeclaredBound(createPath), func(runCtx context.Context) (contracts.Result, error) {
@@ -253,7 +254,8 @@ func (h *hub) deliver(ctx context.Context, name string, inbound gateway.Inbound)
 		return err
 	}
 	if routed {
-		if err = h.bots.Permits(ctx, route.Child, inbound.Conversation.Gateway); err != nil {
+		err = h.bots.Permits(ctx, route.Child, inbound.Conversation.Gateway)
+		if err != nil {
 			return err
 		}
 		inbound.Text = route.Text

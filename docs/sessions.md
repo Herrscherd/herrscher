@@ -1416,9 +1416,10 @@ text alone. `bot show` reports it as `presence.showsSession`, and the running se
 a known person of the daemon. `ignore`, the default, leaves every message from a guest
 unanswered, in any session, and refuses a guest who asks the agent to open a session
 through the bot. `read` answers a guest only in a session in plan mode behind an approval
-gate, where the agent reads the project and writes nothing; the guest does not get a
-session in another mode. A guest who asks for a new session on an agent that has its own
-bot gets a session in plan mode under `read`, and nothing is created under `ignore` or
+gate, where the agent reads the project but writes nothing; the guest does not get a
+session in another mode. What the agent reads in the files of the session can then come up
+in the chat, so switch it on only where those files may be seen by anyone who writes there. A guest who asks for a new session on an agent that has its own
+bot, or on the default agent when it names none, gets a session in plan mode under `read`, and nothing is created under `ignore` or
 when the engine refuses plan mode. Messages a guest sends through a mention or a salon
 pass the same rule. A value other than `ignore` or `read` is refused and nothing is
 written; a rule file holding another value is an error and the bot stays silent. `bot show`

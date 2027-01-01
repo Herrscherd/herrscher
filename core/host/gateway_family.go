@@ -3,6 +3,8 @@ package host
 import (
 	"context"
 	"errors"
+	"log/slog"
+	"maps"
 	"slices"
 	"strings"
 
@@ -11,26 +13,39 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/noticeroute"
+	"github.com/Herrscherd/herrscher/core/internal/settings"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/accessview"
 )
 
 const defaultsResource = contracts.Resource("approve")
 
 const (
-	nsGateway        = "gateway"
-	verbGatewayList  = "list"
-	verbDefaults     = "defaults"
-	paramSurfaces    = "surfaces"
-	paramAsk         = "ask"
-	surfaceApp       = "app"
-	surfaceSeparator = ","
+	nsGateway         = "gateway"
+	verbGatewayList   = "list"
+	verbDefaults      = "defaults"
+	verbPlace         = "place"
+	paramSurfaces     = "surfaces"
+	paramAsk          = "ask"
+	paramPlaceGateway = "gateway"
+	paramPlaceProject = "project"
+	surfaceApp        = "app"
+	surfaceSeparator  = ","
+	placeOn           = "on"
+	placeOff          = "off"
+	tokenHintPrefix   = 4
+	tokenHintMinimum  = 16
+	tokenHintMask     = "…"
 )
 
 type gatewayFamily struct {
 	store    *state.State
 	sessions *sessionTable
 	boot     []string
+	plugins  *settings.Plugins
 }
 
 type gatewayListing struct {
@@ -44,9 +59,23 @@ type gatewayDefaults struct {
 }
 
 type gatewayRow struct {
-	Name        string `json:"name"`
-	DisplayName string `json:"displayName"`
-	Enabled     bool   `json:"enabled"`
+	Name        string         `json:"name"`
+	DisplayName string         `json:"displayName"`
+	Enabled     bool           `json:"enabled"`
+	Places      []gatewayPlace `json:"places"`
+	Token       *gatewayToken  `json:"token,omitempty"`
+}
+
+type gatewayPlace struct {
+	Project   string `json:"project"`
+	Messages  bool   `json:"messages"`
+	Approvals bool   `json:"approvals"`
+	Turns     bool   `json:"turns"`
+}
+
+type gatewayToken struct {
+	Hint  string `json:"hint"`
+	Store string `json:"store"`
 }
 
 func mountGatewayFamily(reg *cli.Registry, family gatewayFamily) error {
@@ -66,6 +95,12 @@ func (f gatewayFamily) node() (command.FamilyNode, error) {
 		command.Leaf(name(verbDefaults), contracts.EffectAdmin, f.defaultsRun).Role(contracts.RoleOperator).Access(defaultsResource).
 			ValueParam(paramSurfaces, clitext.CmdParamGatewayDefaultsSurfaces, false).
 			ValueParam(paramAsk, clitext.CmdParamGatewayDefaultsAsk, false),
+		command.Leaf(name(verbPlace), contracts.EffectAdmin, f.placeRun).Role(contracts.RoleOperator).Access(defaultsResource).
+			ValueParam(paramPlaceGateway, clitext.CmdParamGatewayPlaceGateway, true).
+			ValueParam(paramPlaceProject, clitext.CmdParamGatewayPlaceProject, true).
+			ValueParam(string(noticeroute.StreamMessages), clitext.CmdParamGatewayPlaceMessages, false).
+			ValueParam(string(noticeroute.StreamApprovals), clitext.CmdParamGatewayPlaceApprovals, false).
+			ValueParam(string(noticeroute.StreamTurns), clitext.CmdParamGatewayPlaceTurns, false),
 	).Sessions(command.SessionNever).Stewards(command.SessionNever)
 	if len(failures) > 0 {
 		return command.FamilyNode{}, errors.Join(failures...)
@@ -73,11 +108,15 @@ func (f gatewayFamily) node() (command.FamilyNode, error) {
 	return node, nil
 }
 
-func (f gatewayFamily) listRun(_ context.Context, _ command.Input) (contracts.Result, error) {
-	return contracts.DataResult(f.listing()), nil
+func (f gatewayFamily) listRun(ctx context.Context, _ command.Input) (contracts.Result, error) {
+	listing, err := f.listing(ctx)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	return contracts.DataResult(listing), nil
 }
 
-func (f gatewayFamily) defaultsRun(_ context.Context, input command.Input) (contracts.Result, error) {
+func (f gatewayFamily) defaultsRun(ctx context.Context, input command.Input) (contracts.Result, error) {
 	rawSurfaces, rawAsk := input.Get(paramSurfaces), input.Get(paramAsk)
 	if rawSurfaces == "" && rawAsk == "" {
 		return contracts.Result{}, f.refuse(clitext.HostFaultGatewayNothing, nil)
@@ -86,7 +125,7 @@ func (f gatewayFamily) defaultsRun(_ context.Context, input command.Input) (cont
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	if err := f.store.ChangeDefaultGateways(func(current state.GatewayDefaults) state.GatewayDefaults {
+	err = f.store.ChangeDefaultGateways(func(current state.GatewayDefaults) state.GatewayDefaults {
 		if rawSurfaces != "" {
 			current.Surfaces, current.Chosen = surfaces, true
 		}
@@ -94,10 +133,69 @@ func (f gatewayFamily) defaultsRun(_ context.Context, input command.Input) (cont
 			current.Ask = ask
 		}
 		return current
-	}); err != nil {
+	})
+	if err != nil {
 		return contracts.Result{}, err
 	}
-	return contracts.DataResult(f.listing()), nil
+	listing, err := f.listing(ctx)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	return contracts.DataResult(listing), nil
+}
+
+func (f gatewayFamily) placeRun(ctx context.Context, input command.Input) (contracts.Result, error) {
+	surface := input.Get(paramPlaceGateway)
+	plugged := kindsOf(f.sessions.gateways)
+	if !slices.Contains(plugged, surface) {
+		return contracts.Result{}, f.refuse(clitext.HostFaultGatewayUnknown, clitext.Params{clitext.ParamValue: surface, clitext.ParamAllowed: joinNames(plugged)})
+	}
+	streams, err := f.placeSettings(input)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	if len(streams) == 0 {
+		return contracts.Result{}, f.refuse(clitext.HostFaultPlaceNothing, nil)
+	}
+	place := noticeroute.Place{Surface: surface, Project: input.Get(paramPlaceProject)}
+	if !f.linked(place) {
+		return contracts.Result{}, f.refuse(clitext.HostFaultPlaceUnlinked, clitext.Params{clitext.ParamGateway: surface, clitext.ParamProject: place.Project})
+	}
+	err = f.store.ChangePlaceRoutes(func(current noticeroute.Policy) noticeroute.Policy {
+		return current.WithPlace(place, streams)
+	})
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	listing, err := f.listing(ctx)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	return contracts.DataResult(listing), nil
+}
+
+func (f gatewayFamily) placeSettings(input command.Input) ([]noticeroute.PlaceSetting, error) {
+	var chosen []noticeroute.PlaceSetting
+	for _, stream := range noticeroute.Streams() {
+		value, given := input.Lookup(string(stream))
+		if !given {
+			continue
+		}
+		if value != placeOn && value != placeOff {
+			return nil, f.refuse(clitext.HostFaultPlaceValue, clitext.Params{clitext.ParamValue: value, clitext.ParamAllowed: placeOn + surfaceSeparator + placeOff})
+		}
+		chosen = append(chosen, noticeroute.PlaceSetting{Stream: stream, Receives: value == placeOn})
+	}
+	return chosen, nil
+}
+
+func (f gatewayFamily) linked(place noticeroute.Place) bool {
+	if _, cut := f.store.NoticePolicy().Cut[place]; cut {
+		return true
+	}
+	return slices.ContainsFunc(f.store.SnapshotSessions(), func(session state.Session) bool {
+		return session.Project == place.Project && session.ReachesSurface(place.Surface)
+	})
 }
 
 func (f gatewayFamily) validatedDefaults(rawSurfaces, rawAsk string) ([]string, noticeroute.Ask, error) {
@@ -141,16 +239,77 @@ func (f gatewayFamily) parseSurfaces(raw string) ([]string, error) {
 	return chosen, nil
 }
 
-func (f gatewayFamily) listing() gatewayListing {
+func (f gatewayFamily) listing(ctx context.Context) (gatewayListing, error) {
+	principal := authz.PrincipalFrom(ctx)
+	people := accessview.Of(f.store)
+	operator, err := people.Operates(principal)
+	if err != nil {
+		return gatewayListing{}, err
+	}
+	person := people.Acting(principal)
+	policy := f.store.NoticePolicy()
 	listing := gatewayListing{Defaults: f.defaults(), Gateways: []gatewayRow{}}
 	for _, dep := range f.sessions.gateways {
 		if dep.Gateway == nil {
 			continue
 		}
 		manifest := dep.Gateway.Manifest()
-		listing.Gateways = append(listing.Gateways, gatewayRow{Name: manifest.Kind, DisplayName: manifest.DisplayName, Enabled: true})
+		row := gatewayRow{Name: manifest.Kind, DisplayName: manifest.DisplayName, Enabled: true, Places: f.placesOf(manifest.Kind, policy, operator, person)}
+		if operator {
+			row.Token = f.tokenOf(ctx, manifest.Kind)
+		}
+		listing.Gateways = append(listing.Gateways, row)
 	}
-	return listing
+	return listing, nil
+}
+
+func (f gatewayFamily) placesOf(surface string, policy noticeroute.Policy, operator bool, person string) []gatewayPlace {
+	projects := make(map[string]bool)
+	sessions := f.store.SnapshotSessions()
+	for index := range sessions {
+		session := &sessions[index]
+		if session.Project != "" && session.ReachesSurface(surface) {
+			projects[session.Project] = true
+		}
+	}
+	for place := range policy.Cut {
+		if place.Surface == surface {
+			projects[place.Project] = true
+		}
+	}
+	places := make([]gatewayPlace, 0, len(projects))
+	for _, project := range slices.Sorted(maps.Keys(projects)) {
+		if !operator && !f.store.ProjectVisibleTo(project, person) {
+			continue
+		}
+		cut := policy.Cut[noticeroute.Place{Surface: surface, Project: project}]
+		places = append(places, gatewayPlace{
+			Project:   project,
+			Messages:  !slices.Contains(cut, noticeroute.StreamMessages),
+			Approvals: !slices.Contains(cut, noticeroute.StreamApprovals),
+			Turns:     !slices.Contains(cut, noticeroute.StreamTurns),
+		})
+	}
+	return places
+}
+
+func (f gatewayFamily) tokenOf(ctx context.Context, kind string) *gatewayToken {
+	token, set, err := f.plugins.Token(ctx, kind)
+	if err != nil {
+		slog.Warn("gateway token not read, the list leaves it out", "gateway", kind, "err", err)
+		return nil
+	}
+	if !set {
+		return nil
+	}
+	return &gatewayToken{Hint: tokenHint(token), Store: connection.KeyStoreVault}
+}
+
+func tokenHint(token string) string {
+	if len(token) < tokenHintMinimum {
+		return tokenHintMask
+	}
+	return token[:tokenHintPrefix] + tokenHintMask
 }
 
 func (f gatewayFamily) defaults() gatewayDefaults {

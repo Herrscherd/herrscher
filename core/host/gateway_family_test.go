@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/noticeroute"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -82,7 +83,11 @@ func TestAnUnknownAskIsRefusedBeforeAnythingIsWritten(t *testing.T) {
 
 func TestGatewayListJSONCarriesDefaultsAndEmptyLists(t *testing.T) {
 	family := gatewayFamilyFor(t, nil)
-	data, err := json.Marshal(family.listing())
+	listing, err := family.listing(operatorContext())
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := json.Marshal(listing)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -112,11 +117,49 @@ func TestApprovalIsAskedOnlyWhereTheRoutesAllowIt(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := asksSurface(tc.policy, tc.origin, tc.surface); got != tc.want {
-				t.Fatalf("asksSurface = %v, want %v", got, tc.want)
+			if got := asksPlace(tc.policy, tc.origin, noticeroute.Place{Surface: tc.surface}); got != tc.want {
+				t.Fatalf("asksPlace = %v, want %v", got, tc.want)
 			}
 		})
 	}
+}
+
+func TestApprovalIsNotAskedInASalonThatCutsApprovals(t *testing.T) {
+	alpha := noticeroute.Place{Surface: "chat", Project: "alpha"}
+	beta := noticeroute.Place{Surface: "chat", Project: "beta"}
+	policy := noticeroute.Policy{}.WithPlace(alpha, []noticeroute.PlaceSetting{{Stream: noticeroute.StreamApprovals, Receives: false}})
+	if asksPlace(policy, noticeroute.Origin{}, alpha) {
+		t.Fatal("an approval was asked in the salon that cut approvals")
+	}
+	if !asksPlace(policy, noticeroute.Origin{}, beta) {
+		t.Fatal("an approval was not asked in another project's salon")
+	}
+}
+
+func TestAnUnknownPlaceStreamIsRefusedWithoutWriting(t *testing.T) {
+	family := gatewayFamilyFor(t, []string{"chat"})
+	if _, err := family.placeSettings(placeInput(map[string]string{"messages": "sometimes"})); err == nil {
+		t.Fatal("placeSettings accepted the value sometimes")
+	}
+	if cuts := family.store.NoticePolicy().Cut; len(cuts) != 0 {
+		t.Fatalf("cuts = %v after a refusal, want none", cuts)
+	}
+}
+
+func TestPlaceSettingsReadOnlyTheStreamsGiven(t *testing.T) {
+	family := gatewayFamilyFor(t, []string{"chat"})
+	got, err := family.placeSettings(placeInput(map[string]string{"turns": "off", "messages": "on"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []noticeroute.PlaceSetting{{Stream: noticeroute.StreamMessages, Receives: true}, {Stream: noticeroute.StreamTurns, Receives: false}}
+	if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] {
+		t.Fatalf("settings = %v, want %v", got, want)
+	}
+}
+
+func placeInput(args map[string]string) command.Input {
+	return command.Input{Args: args}
 }
 
 func saveSurfaces(t *testing.T, st *state.State, surfaces []string) {

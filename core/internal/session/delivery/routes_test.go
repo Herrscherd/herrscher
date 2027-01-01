@@ -9,7 +9,6 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/internal/noticeroute"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 )
 
 func routedDelivery(policy noticeroute.Policy, hours Quiet, chatGateway *emittingNoticeGateway) *Delivery {
@@ -34,14 +33,14 @@ func cutOnChat() noticeroute.Policy {
 	return noticeroute.Policy{}.With(noticeroute.Turn, "chat", false)
 }
 
-func namedEmitter(kind string) *emittingNoticeGateway {
+func chatEmitter() *emittingNoticeGateway {
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
-	gateway.kind = kind
+	gateway.kind = "chat"
 	return gateway
 }
 
 func TestACutNoticeIsNotShownOnItsGateway(t *testing.T) {
-	chatGateway := namedEmitter("chat")
+	chatGateway := chatEmitter()
 	driver := routedDelivery(cutOnChat(), &quietHours{}, chatGateway)
 
 	driver.Emit(t.Context(), roomAt(0, chatGateway), turnCeiling())
@@ -52,7 +51,7 @@ func TestACutNoticeIsNotShownOnItsGateway(t *testing.T) {
 }
 
 func TestAnotherNoticeIsShownOnTheGatewayThatCutTheTurn(t *testing.T) {
-	chatGateway := namedEmitter("chat")
+	chatGateway := chatEmitter()
 	driver := routedDelivery(cutOnChat(), &quietHours{}, chatGateway)
 
 	driver.Emit(t.Context(), roomAt(0, chatGateway), contracts.Event{Body: contracts.StatusNoticeEvent{Notice: accountNotice()}})
@@ -63,23 +62,17 @@ func TestAnotherNoticeIsShownOnTheGatewayThatCutTheTurn(t *testing.T) {
 	}
 }
 
-func TestACutNoticeHeldByTheQuietHoursIsNotShownAtTheirEnd(t *testing.T) {
-	chatGateway := namedEmitter("chat")
+func TestACutNoticeIsNotHeldByTheQuietHours(t *testing.T) {
+	chatGateway := chatEmitter()
 	hours := &quietHours{running: true}
 	driver := routedDelivery(cutOnChat(), hours, chatGateway)
 
-	driver.Show(t.Context(), Relay{room: roomAt(0, chatGateway), event: turnCeiling(), bypassElsewhere: true}, false)
-	go hours.end()
-	select {
-	case relay := <-driver.relays:
-		driver.Show(t.Context(), relay, false)
-	case <-time.After(2 * time.Second):
-		t.Fatal("the held notice was not released at the end of the quiet hours")
-	}
+	driver.Hold(t.Context(), roomAt(0, chatGateway), turnCeiling())
 
-	for _, event := range chatGateway.events {
-		if eventview.Of(event).Notice != nil {
-			t.Fatalf("the gateway got the cut notice %+v at the end of the quiet hours", event)
-		}
+	driver.mu.Lock()
+	held := len(driver.held)
+	driver.mu.Unlock()
+	if held != 0 {
+		t.Fatalf("the quiet hours kept %d texts of a notice the gateway cut, want none", held)
 	}
 }

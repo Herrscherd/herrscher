@@ -72,5 +72,5 @@ func (s *State) noticePolicyLocked() noticeroute.Policy {
 	if !known {
 		ask = noticeroute.AskEverywhere
 	}
-	return noticeroute.Policy{Ask: ask, Off: s.NoticeOff}
+	return noticeroute.Policy{Ask: ask, Off: s.NoticeOff, Cut: placeCutsByPlace(s.PlaceCuts)}
 }

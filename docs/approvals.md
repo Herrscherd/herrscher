@@ -272,7 +272,12 @@ force, with `quiet_active` telling whether the window holds now.
 ## Gateways, defaults and notice routes
 
 `gateway list` answers the chat gateways plugged on this host and the defaults of new
-sessions. `--json` gives `{"defaults":{"surfaces":[...],"ask":"everywhere"},"gateways":[{"name","displayName","enabled"}]}`.
+sessions. `--json` gives `{"defaults":{"surfaces":[...],"ask":"everywhere"},"gateways":[{"name","displayName","enabled","places":[{"project","messages","approvals","turns"}],"token":{"hint","store"}}]}`.
+Each gateway lists its places, the projects it reaches, with the streams that are on. A viewer
+sees the places of the projects it may see only. `token` is shown to the operator and the owner
+alone: `hint` is the first four characters of the secret the plugin declares, and `store` names
+where it is kept (`vault`). The secret itself is never printed, and `token` is absent when none
+is set.
 
 `gateway defaults --surfaces chat,other --ask everywhere|active|app` sets the gateways
 a new session is bound to and where an approval is asked. `--surfaces app` binds no
@@ -291,11 +296,24 @@ offered, because the daemon has no push to paired devices. `notice route --event
 cuts or restores one event on one gateway. A cut notice still shows in the app and in
 `notice list`, and a cut approval on every gateway stays visible in the app and the
 terminal. The routes are stored with the quiet hours and read at each send. A cut applies
-to every path that shows a notice in a conversation, the turn notices included, and a
-notice held by the quiet hours is checked again when it is released.
+to every path that shows a notice in a conversation, the turn notices included. A notice
+held by the quiet hours is checked when it enters the hold, and it is released as admitted:
+a cut decided before the hold is not lost when the release happens under another origin.
 
 Both `gateway defaults` and `notice route` are refused to every session, steward and agent
 alike, and `gateway list` and `notice routes` are readable by viewers.
+
+`gateway place --gateway G --project P [--messages on|off] [--approvals on|off] [--turns on|off]`
+cuts or restores the streams of one place, a gateway salon bound to one project. `messages`
+is the replies of the session, `approvals` the approval asks, and `turns` the turn notices.
+At least one stream is required, and a refused value writes nothing. A place is refused when
+the gateway is not plugged or when no session of that project reaches that salon, opened or
+adopted from an existing channel. A cut on a place does not touch the other places of the
+gateway. The `messages` stream covers every text a session says in the salon (replies, chunks,
+thinking, status, pause, compaction, tool and todo updates, subagent events) and the files that go with a reply:
+a cut salon gets neither. A message written from a cut salon still reaches that salon for the
+whole turn it starts, and the event routes of `notice route` still apply on top of the cuts.
+The cuts are stored with the quiet hours and read at each send.
 
 During the window the daemon holds every notice it would send to a gateway. The
 rule is checked at each send: the account notices of new sessions, the project and

@@ -49,6 +49,7 @@ type driverNeeds struct {
 	publish     func(contracts.Event)
 	quiet       quiet.Gate
 	routing     func() noticeroute.Policy
+	placeOf     func(surface string) noticeroute.Place
 	files       *outfiles.Box
 	fileSenders map[string]gateway.FileSender
 
@@ -112,6 +113,7 @@ func newDriver(needs driverNeeds) *live.Session {
 		Publish:     needs.publish,
 		Quiet:       needs.quiet,
 		Routing:     needs.routing,
+		PlaceOf:     needs.placeOf,
 		Files:       needs.files,
 		Senders:     needs.fileSenders,
 		Capacity:    needs.queueCapacity,

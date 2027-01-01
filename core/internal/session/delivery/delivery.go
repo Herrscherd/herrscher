@@ -46,6 +46,8 @@ type Needs struct {
 	Quiet    Quiet
 	Stamp    func(event contracts.Event) contracts.Event
 	Routing  func() noticeroute.Policy
+	PlaceOf  func(surface string) noticeroute.Place
+	Origin   func() noticeroute.Origin
 	Language func() i18n.Language
 	Spoken   func() i18n.Language
 	After    func(delay time.Duration) <-chan time.Time
@@ -125,16 +127,47 @@ func (d *Delivery) Stop(ctx context.Context) {
 // Emit shows an event to one follower now. An event for a follower that left
 // is counted, and told to the first one still there.
 func (d *Delivery) Emit(ctx context.Context, room audience.Room, event contracts.Event) {
-	if !d.routedTo(room, event) {
+	if !d.Admits(room, event) {
 		d.log.Debug("event cut by the notice routes for this gateway", keyEvent, event.Body.Type(), keyGateway, room.Kind())
 		return
 	}
-	d.emitStamped(ctx, room, d.needs.Stamp(event))
+	d.emitAdmitted(ctx, room, event)
 }
 
-func (d *Delivery) routedTo(room audience.Room, event contracts.Event) bool {
-	status, isStatus := event.Body.(contracts.StatusNoticeEvent)
-	return !isStatus || d.Policy().Admits(status.Notice, room.Kind())
+// Admits reports whether an event goes to a follower now, under the routes and the cuts in force and the origin of the message being answered.
+func (d *Delivery) Admits(room audience.Room, event contracts.Event) bool {
+	return d.admitsBody(room.Kind(), event.Body)
+}
+
+// PlaceOf returns the salon of the gateway surface for the project of this session.
+func (d *Delivery) PlaceOf(surface string) noticeroute.Place {
+	if d.needs.PlaceOf == nil {
+		return noticeroute.Place{Surface: surface}
+	}
+	return d.needs.PlaceOf(surface)
+}
+
+func (d *Delivery) origin() noticeroute.Origin {
+	if d.needs.Origin == nil {
+		return noticeroute.Origin{}
+	}
+	return d.needs.Origin()
+}
+
+func (d *Delivery) admitsBody(surface string, body contracts.EventBody) bool {
+	policy := d.Policy()
+	return policy.AdmitsBody(body, d.placeIn(policy, surface), d.origin())
+}
+
+func (d *Delivery) placeIn(policy noticeroute.Policy, surface string) noticeroute.Place {
+	if !policy.Cuts() {
+		return noticeroute.Place{Surface: surface}
+	}
+	return d.PlaceOf(surface)
+}
+
+func (d *Delivery) emitAdmitted(ctx context.Context, room audience.Room, event contracts.Event) {
+	d.emitStamped(ctx, room, d.needs.Stamp(event))
 }
 
 func (d *Delivery) emitStamped(ctx context.Context, room audience.Room, event contracts.Event) {

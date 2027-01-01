@@ -61,6 +61,7 @@ type Needs struct {
 	Publish func(event contracts.Event)
 	Quiet   Quiet
 	Routing func() noticeroute.Policy
+	PlaceOf func(surface string) noticeroute.Place
 	Files   *outfiles.Box
 	Senders map[string]gateway.FileSender
 
@@ -126,6 +127,8 @@ func New(needs Needs) *Session {
 		Audience: session.Audience,
 		Quiet:    needs.Quiet,
 		Routing:  needs.Routing,
+		PlaceOf:  needs.PlaceOf,
+		Origin:   func() noticeroute.Origin { return session.Voice.Origin() },
 		Stamp:    session.Signature.Stamp,
 		Language: session.Tongue.Language,
 		Spoken:   session.Tongue.Spoken,

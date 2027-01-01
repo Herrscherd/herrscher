@@ -58,6 +58,30 @@ func (p *Plugins) Declared(kind string) ([]contracts.Setting, error) {
 	return nil, ErrNoPlugin
 }
 
+// Token returns the first secret the plugin of this kind declares that the vault holds, and whether one is set.
+func (p *Plugins) Token(ctx context.Context, kind string) (string, bool, error) {
+	declared, err := p.Declared(kind)
+	if err != nil {
+		return "", false, err
+	}
+	var names []string
+	for index := range declared {
+		if declared[index].Env != "" && IsSecret(&declared[index]) {
+			names = append(names, vault.EnvName(declared[index].Env))
+		}
+	}
+	values, err := vault.Values(ctx, p.variables.places.Vault(), names)
+	if err != nil {
+		return "", false, err
+	}
+	for _, name := range names {
+		if values[name] != "" {
+			return values[name], true, nil
+		}
+	}
+	return "", false, nil
+}
+
 // Current returns what each setting of the plugin of this kind holds. A daemon with no env file has only its secrets.
 func (p *Plugins) Current(ctx context.Context, kind string) ([]Value, error) {
 	declared, err := p.Declared(kind)

@@ -83,7 +83,11 @@ func TestAnUnknownAskIsRefusedBeforeAnythingIsWritten(t *testing.T) {
 
 func TestGatewayListJSONCarriesDefaultsAndEmptyLists(t *testing.T) {
 	family := gatewayFamilyFor(t, nil)
-	data, err := json.Marshal(family.listing())
+	listing, err := family.listing(operatorContext())
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := json.Marshal(listing)
 	if err != nil {
 		t.Fatal(err)
 	}

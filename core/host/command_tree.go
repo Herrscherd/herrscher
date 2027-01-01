@@ -21,6 +21,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/queuecmd"
 	"github.com/Herrscherd/herrscher/core/internal/session/sessioncmd"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge/forgecmd"
+	"github.com/Herrscherd/herrscher/core/internal/settings"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/state/accessview"
 	"github.com/Herrscherd/herrscher/core/internal/state/hostview"
@@ -35,6 +36,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/service/servicecmd"
 	"github.com/Herrscherd/herrscher/core/terminalcmd"
 	"github.com/Herrscherd/herrscher/core/usage/usagecmd"
+	"github.com/Herrscherd/herrscher/core/vault"
 	"github.com/Herrscherd/herrscher/core/vault/vaultcmd"
 )
 
@@ -97,7 +99,8 @@ func (t commandTree) mountSessions() error {
 }
 
 func (t commandTree) mountGateways() error {
-	return mountGatewayFamily(t.registry, gatewayFamily{store: t.store, sessions: t.sessions, boot: t.options.DefaultGateways})
+	plugins := settings.NewPlugins(plugin.Default.Plugins, settings.NewVariables(settings.Places{File: daemonEnvFile, Vault: vault.DefaultDir}))
+	return mountGatewayFamily(t.registry, gatewayFamily{store: t.store, sessions: t.sessions, boot: t.options.DefaultGateways, plugins: plugins})
 }
 
 func (t commandTree) sessionLeaves(name func(string) command.Name) []command.Command {

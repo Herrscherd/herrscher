@@ -195,6 +195,11 @@ func (s Session) OpenedSalons() map[string]string {
 	return opened
 }
 
+// ReachesSurface reports whether the session has a conversation on the surface, opened by itself or adopted from an existing channel.
+func (s Session) ReachesSurface(surface string) bool {
+	return s.Salons[surface] != "" || (slices.Contains(s.Gateways, surface) && s.ChannelID != "")
+}
+
 // Conversation tells where the session talks, and which conversations were opened for it.
 func (s Session) Conversation() home.Conversation {
 	return home.Conversation{Channel: s.ChannelID, Owned: s.Owned, Gateways: s.Gateways, Salons: s.OpenedSalons()}

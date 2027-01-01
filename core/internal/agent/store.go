@@ -284,14 +284,14 @@ func readAgent(name, home string) Agent {
 func readVisibility(home string) (Visibility, error) {
 	buf, err := os.ReadFile(filepath.Join(home, visibilityFile))
 	if errors.Is(err, fs.ErrNotExist) {
-		return VisibilityEveryone, nil
+		return VisibilityEveryone(), nil
 	}
 	if err != nil {
-		return VisibilityOwner, fmt.Errorf("read %s: %w", visibilityFile, err)
+		return VisibilityOwner(), fmt.Errorf("read %s: %w", visibilityFile, err)
 	}
 	visibility, err := ParseVisibility(string(buf))
 	if err != nil {
-		return VisibilityOwner, err
+		return VisibilityOwner(), err
 	}
 	return visibility, nil
 }

@@ -20,7 +20,7 @@ func (p gateProfiles) Get(name string) (Agent, bool) {
 func TestGateWarnsAndClosesAnUnreadableVisibilityToTheLocalPerson(t *testing.T) {
 	var logged bytes.Buffer
 	gate := Gate{
-		Profiles: gateProfiles{"scripter": {Name: "scripter", Visibility: VisibilityEveryone, VisibilityErr: errors.New("unreadable")}},
+		Profiles: gateProfiles{"scripter": {Name: "scripter", Visibility: VisibilityEveryone(), VisibilityErr: errors.New("unreadable")}},
 		Log:      slog.New(slog.NewTextHandler(&logged, nil)),
 	}
 	if err := gate.Require("alice", "scripter"); err == nil {
@@ -35,7 +35,7 @@ func TestGateWarnsAndClosesAnUnreadableVisibilityToTheLocalPerson(t *testing.T) 
 }
 
 func TestGateLetsAnAbsentOrUnnamedAgentThrough(t *testing.T) {
-	gate := Gate{Profiles: gateProfiles{}}
+	gate := Gate{Profiles: make(gateProfiles)}
 	if err := gate.Require("alice", ""); err != nil {
 		t.Fatalf("an empty name refused: %v", err)
 	}

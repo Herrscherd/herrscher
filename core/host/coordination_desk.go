@@ -34,7 +34,7 @@ func newCoordinator(sessionsOf *hub, cohorts *coordination.Cohorts, deps *hostEn
 	return coordination.New(coordination.Needs{
 		Messages:  sessionsOf.messages,
 		Sessions:  coordinationview.Sessions{Recorded: store, Lifecycle: sessionsOf, SetDone: store.SetTaskDone},
-		Agents:    coordinationview.Agents{Roster: deps.agents, Gate: agent.Gate{Profiles: deps.agents, Belongs: memberOf(store), Log: log}},
+		Agents:    coordinationview.Agents{Roster: deps.agents, Belongs: memberOf(store), Log: log},
 		Worktrees: coordinationview.Worktrees{Worktreer: deps.wt},
 		Postures: coordinationview.Postures{
 			Gates:    ungatedBackend,

@@ -20,7 +20,7 @@ func TestViewOfAgentShowsItsVisibility(t *testing.T) {
 	if got := viewOfAgent(&agent.Agent{Name: "scripter"}, false).Visibility; got != "everyone" {
 		t.Fatalf("default visibility = %q, want everyone", got)
 	}
-	unreadable := &agent.Agent{Name: "scripter", Visibility: agent.VisibilityEveryone, VisibilityErr: errors.New("unreadable")}
+	unreadable := &agent.Agent{Name: "scripter", Visibility: agent.VisibilityEveryone(), VisibilityErr: errors.New("unreadable")}
 	if got := viewOfAgent(unreadable, false).Visibility; got != "owner" {
 		t.Fatalf("unreadable visibility = %q, want owner", got)
 	}

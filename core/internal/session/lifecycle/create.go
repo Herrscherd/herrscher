@@ -68,7 +68,8 @@ func (d *Desk) Create(ctx context.Context, wanted Wanted) (Created, error) {
 		return Created{}, err
 	}
 	planned.session.Owner = owner
-	if err := d.Agents.Require(owner.Person, planned.session.Runtime.Agent); err != nil {
+	err = d.Agents.Require(owner.Person, planned.session.Runtime.Agent)
+	if err != nil {
 		return Created{}, err
 	}
 	room, err := d.Rooms.Take(ctx, planned.session.Host, wanted.Name, wanted.Project)
@@ -125,7 +126,8 @@ func (d *Desk) Foresee(ctx context.Context, wish launch.Wish) (launch.Runtime, e
 	if err != nil {
 		return launch.Runtime{}, err
 	}
-	if err := d.Agents.Require(owner.Person, runtime.Agent); err != nil {
+	err = d.Agents.Require(owner.Person, runtime.Agent)
+	if err != nil {
 		return launch.Runtime{}, err
 	}
 	runtime = profiled(runtime, d.profileOf(runtime.Agent))

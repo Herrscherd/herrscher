@@ -33,19 +33,19 @@ type Visibility struct {
 }
 
 // VisibilityEveryone lets every person make the agent work.
-var VisibilityEveryone = Visibility{kind: kindEveryone}
+func VisibilityEveryone() Visibility { return Visibility{kind: kindEveryone} }
 
 // VisibilityOwner lets only the local person make the agent work.
-var VisibilityOwner = Visibility{kind: kindOwner}
+func VisibilityOwner() Visibility { return Visibility{kind: kindOwner} }
 
 // ParseVisibility reads a visibility word: everyone, owner, or org:<name>. An empty word is everyone.
 func ParseVisibility(text string) (Visibility, error) {
 	word := strings.TrimSpace(text)
 	switch word {
 	case "", visibilityEveryoneWord:
-		return VisibilityEveryone, nil
+		return VisibilityEveryone(), nil
 	case visibilityOwnerWord:
-		return VisibilityOwner, nil
+		return VisibilityOwner(), nil
 	}
 	org, found := strings.CutPrefix(word, visibilityOrgPrefix)
 	if found && strings.TrimSpace(org) != "" {
@@ -89,7 +89,7 @@ func (v Visibility) Admits(person string, belongs InOrganisation) bool {
 // EffectiveVisibility is the visibility that applies to the agent: owner alone when its visibility file cannot be read, so that an unreadable file closes the agent.
 func (a Agent) EffectiveVisibility() Visibility {
 	if a.VisibilityErr != nil {
-		return VisibilityOwner
+		return VisibilityOwner()
 	}
 	return a.Visibility
 }

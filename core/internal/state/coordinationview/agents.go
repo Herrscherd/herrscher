@@ -1,6 +1,8 @@
 package coordinationview
 
 import (
+	"log/slog"
+
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/session/coordination"
 )
@@ -13,8 +15,9 @@ type Roster interface {
 
 // Agents reads the agents a task can be given to.
 type Agents struct {
-	Roster Roster
-	Gate   agent.Gate
+	Roster  Roster
+	Belongs agent.InOrganisation
+	Log     *slog.Logger
 }
 
 // Get returns the agent called name.
@@ -28,7 +31,7 @@ func (a Agents) Get(name string) (coordination.Agent, bool) {
 
 // Require refuses the agent called name to a person its visibility excludes.
 func (a Agents) Require(person, name string) error {
-	return a.Gate.Require(person, name)
+	return agent.Gate{Profiles: a.Roster, Belongs: a.Belongs, Log: a.Log}.Require(person, name)
 }
 
 // List returns every agent.

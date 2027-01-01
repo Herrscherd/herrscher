@@ -3,6 +3,7 @@ package sessionstore
 import (
 	"context"
 	"errors"
+	"log/slog"
 
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/agent/provision"
@@ -18,12 +19,13 @@ type AgentProfiles interface {
 // Agents gives the settings of the agents to the life of the sessions, and says who may make them work.
 type Agents struct {
 	Profiles AgentProfiles
-	Gate     agent.Gate
+	Belongs  agent.InOrganisation
+	Log      *slog.Logger
 }
 
 // Require refuses person the use of the agent called name when its visibility excludes them.
 func (a Agents) Require(person, name string) error {
-	return a.Gate.Require(person, name)
+	return agent.Gate{Profiles: a.Profiles, Belongs: a.Belongs, Log: a.Log}.Require(person, name)
 }
 
 // Profile returns what the agent named name sets for its sessions.

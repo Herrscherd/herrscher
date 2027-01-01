@@ -181,7 +181,7 @@ func (s *Store) setWordFile(name, file, value string) error {
 // SetVisibility writes who may make an existing agent work. Everyone is the default and leaves no file behind.
 func (s *Store) SetVisibility(name string, visibility Visibility) error {
 	text := ""
-	if visibility != VisibilityEveryone {
+	if visibility != VisibilityEveryone() {
 		text = visibility.String()
 	}
 	return s.setProfileFile(name, visibilityFile, text)

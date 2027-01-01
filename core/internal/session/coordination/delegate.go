@@ -57,7 +57,8 @@ func (c *Coordinator) delegate(ctx context.Context, req gateway.DelegateRequest,
 	if !found {
 		return "", c.failure(&missingSessionError{Role: roleLead, Name: req.FromSession}, clitext.DelegateWrap)
 	}
-	if err := c.requireVisible(lead, agent, clitext.DelegateWrap); err != nil {
+	err = c.requireVisible(lead, agent, clitext.DelegateWrap)
+	if err != nil {
 		return "", err
 	}
 	work.from, work.parent, work.agent, work.task = lead, lead.Name, agent, req.Task
@@ -94,7 +95,8 @@ func (c *Coordinator) FanOut(ctx context.Context, req gateway.FanOutRequest) ([]
 	if !found {
 		return nil, c.failure(&missingSessionError{Role: roleLead, Name: req.FromSession}, clitext.FanoutWrap)
 	}
-	if err := c.requireVisible(lead, agent, clitext.FanoutWrap); err != nil {
+	err = c.requireVisible(lead, agent, clitext.FanoutWrap)
+	if err != nil {
 		return nil, err
 	}
 	if len(req.Tasks) == 0 {
@@ -148,7 +150,8 @@ func (c *Coordinator) Route(ctx context.Context, req gateway.RouteRequest) (stri
 	if !matched {
 		return "", "", errRouteNoAgent
 	}
-	if err := c.requireVisible(lead, chosen.Name, clitext.RouteWrap); err != nil {
+	err = c.requireVisible(lead, chosen.Name, clitext.RouteWrap)
+	if err != nil {
 		return "", "", err
 	}
 	worker, err := c.spawn(ctx, assignment{

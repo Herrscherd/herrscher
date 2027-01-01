@@ -16,10 +16,11 @@ func memberOfVSK(org, person string) bool {
 
 func TestParseVisibilityReadsEveryWordAndRefusesTheRest(t *testing.T) {
 	for text, want := range map[string]Visibility{
-		"":          VisibilityEveryone,
-		"everyone":  VisibilityEveryone,
-		"owner":     VisibilityOwner,
-		" org:vsk ": {kind: kindOrg, org: "vsk"},
+		"":         VisibilityEveryone(),
+		"everyone": VisibilityEveryone(),
+		"owner":    VisibilityOwner(),
+		"org:vsk":  {kind: kindOrg, org: "vsk"},
+		"owner\n":  VisibilityOwner(),
 	} {
 		got, err := ParseVisibility(text)
 		if err != nil || got != want {
@@ -34,7 +35,7 @@ func TestParseVisibilityReadsEveryWordAndRefusesTheRest(t *testing.T) {
 }
 
 func TestVisibilityWordsRoundTrip(t *testing.T) {
-	for _, visibility := range []Visibility{VisibilityEveryone, VisibilityOwner, {kind: kindOrg, org: "vsk"}} {
+	for _, visibility := range []Visibility{VisibilityEveryone(), VisibilityOwner(), {kind: kindOrg, org: "vsk"}} {
 		got, err := ParseVisibility(visibility.String())
 		if err != nil || got != visibility {
 			t.Fatalf("round trip of %q = %v, %v", visibility.String(), got, err)
@@ -49,11 +50,11 @@ func TestMayUseDecidesWhoMayMakeTheAgentWork(t *testing.T) {
 		person     string
 		allowed    bool
 	}{
-		{"everyone admits a person", VisibilityEveryone, "alice", true},
-		{"everyone admits a guest", VisibilityEveryone, "", true},
-		{"owner admits the local person", VisibilityOwner, authz.LocalPersonID, true},
-		{"owner refuses another person", VisibilityOwner, "alice", false},
-		{"owner refuses a guest", VisibilityOwner, "", false},
+		{"everyone admits a person", VisibilityEveryone(), "alice", true},
+		{"everyone admits a guest", VisibilityEveryone(), "", true},
+		{"owner admits the local person", VisibilityOwner(), authz.LocalPersonID, true},
+		{"owner refuses another person", VisibilityOwner(), "alice", false},
+		{"owner refuses a guest", VisibilityOwner(), "", false},
 		{"org admits a member", Visibility{kind: kindOrg, org: "vsk"}, "alice", true},
 		{"org refuses a non member", Visibility{kind: kindOrg, org: "vsk"}, "bob", false},
 		{"org refuses a guest", Visibility{kind: kindOrg, org: "vsk"}, "", false},
@@ -69,7 +70,7 @@ func TestMayUseDecidesWhoMayMakeTheAgentWork(t *testing.T) {
 }
 
 func TestMayUseRefusalIsKeyedOnTheAgent(t *testing.T) {
-	err := MayUse("bob", Agent{Name: "scripter", Visibility: VisibilityOwner}, memberOfVSK)
+	err := MayUse("bob", Agent{Name: "scripter", Visibility: VisibilityOwner()}, memberOfVSK)
 	refused, ok := errors.AsType[*VisibilityRefusedError](err)
 	if !ok || refused.Agent != "scripter" {
 		t.Fatalf("refusal = %v, want a VisibilityRefusedError on scripter", err)
@@ -80,7 +81,7 @@ func TestMayUseRefusalIsKeyedOnTheAgent(t *testing.T) {
 }
 
 func TestUnreadableVisibilityClosesTheAgentToTheLocalPerson(t *testing.T) {
-	current := Agent{Name: "scripter", Visibility: VisibilityEveryone, VisibilityErr: errors.New("unreadable")}
+	current := Agent{Name: "scripter", Visibility: VisibilityEveryone(), VisibilityErr: errors.New("unreadable")}
 	if err := MayUse("alice", current, memberOfVSK); err == nil {
 		t.Fatal("an agent whose visibility cannot be read admitted a person")
 	}
@@ -95,16 +96,16 @@ func TestStoredVisibilityIsReadBack(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := store.Get("scripter"); got.Visibility != VisibilityEveryone {
+	if got, _ := store.Get("scripter"); got.Visibility != VisibilityEveryone() {
 		t.Fatalf("a fresh agent is %v, want everyone", got.Visibility)
 	}
-	if err := store.SetVisibility("scripter", VisibilityOwner); err != nil {
+	if err := store.SetVisibility("scripter", VisibilityOwner()); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := store.Get("scripter"); got.Visibility != VisibilityOwner || got.VisibilityErr != nil {
+	if got, _ := store.Get("scripter"); got.Visibility != VisibilityOwner() || got.VisibilityErr != nil {
 		t.Fatalf("stored visibility = %v (%v), want owner", got.Visibility, got.VisibilityErr)
 	}
-	if err := store.SetVisibility("scripter", VisibilityEveryone); err != nil {
+	if err := store.SetVisibility("scripter", VisibilityEveryone()); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(created.Home, visibilityFile)); !errors.Is(err, os.ErrNotExist) {
@@ -122,7 +123,7 @@ func TestGarbledVisibilityFileIsReadAsOwnerOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, _ := store.Get("scripter")
-	if got.VisibilityErr == nil || got.EffectiveVisibility() != VisibilityOwner {
+	if got.VisibilityErr == nil || got.EffectiveVisibility() != VisibilityOwner() {
 		t.Fatalf("garbled file read as %v (%v), want owner with an error", got.EffectiveVisibility(), got.VisibilityErr)
 	}
 }

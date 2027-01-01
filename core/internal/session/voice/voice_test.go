@@ -6,6 +6,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/gateway"
+	"github.com/Herrscherd/herrscher/core/internal/noticeroute"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 )
@@ -157,5 +158,49 @@ func TestANoticeOfTheAgentWithoutACodeIsDropped(t *testing.T) {
 		if len(voice.published) != 0 {
 			t.Fatalf("a notice of code %d was published: %+v", code, voice.published)
 		}
+	}
+}
+
+func TestATokenCeilingFollowsTheTurnRouteOfEachGateway(t *testing.T) {
+	cut, kept := &screen{kind: "oak"}, &screen{kind: "cedar"}
+	voice := voiceIn(t, setting{gateways: []gateway.Gateway{cut, kept}, routes: noticeroute.Policy{}.With(noticeroute.Turn, "oak", false), root: t.TempDir()})
+
+	voice.ShowNotice(t.Context(), contracts.Notice{Code: contracts.CodeTurnTokenCeiling})
+
+	if len(cut.events) != 0 || len(kept.events) != 1 || len(voice.published) != 1 {
+		t.Fatalf("cut gateway got %d, kept got %d, published %d, want 0, 1 and 1", len(cut.events), len(kept.events), len(voice.published))
+	}
+}
+
+func TestAnAnswerFromAnUnfollowedGatewayLeavesTheOriginUnknown(t *testing.T) {
+	voice := voiceTo(t, &screen{kind: "oak"})
+	voice.Answer(fromElsewhere())
+	if got := voice.Origin(); got.Known {
+		t.Fatalf("origin %+v of an answer from a gateway not followed, want unknown so that every gateway asks", got)
+	}
+}
+
+func TestAnAnswerFromAFollowerIsKnownToItsSurface(t *testing.T) {
+	voice := voiceTo(t, &screen{kind: "oak"})
+	voice.Answer(contracts.Conversation{Gateway: "oak"})
+	if got := voice.Origin(); got != (noticeroute.Origin{Surface: "oak", Known: true}) {
+		t.Fatalf("origin %+v, want the surface oak", got)
+	}
+}
+
+func TestAnAnswerFromTheAppIsKnownToNoGateway(t *testing.T) {
+	voice := voiceTo(t, &screen{kind: "oak"})
+	voice.Answer(contracts.Conversation{})
+	if got := voice.Origin(); got != (noticeroute.Origin{Known: true}) {
+		t.Fatalf("origin %+v, want known with no surface", got)
+	}
+}
+
+func TestAnUnansweredTurnIsKnownToNoSurface(t *testing.T) {
+	voice := voiceTo(t, &screen{kind: "oak"})
+	voice.Answer(contracts.Conversation{Gateway: "oak"})
+	voice.Unanswered()
+	if got := voice.Origin(); got.Known {
+		t.Fatalf("origin %+v of an unanswered turn, want unknown", got)
 	}
 }

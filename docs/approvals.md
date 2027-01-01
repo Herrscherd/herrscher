@@ -283,11 +283,16 @@ or `app` (the app only). The app and the terminal always get approval requests. 
 one flag is required, and a refused value writes nothing.
 
 `notice routes --json` lists which gateways receive each event: `approval`, `turn`,
-`failure`, `pullRequest`, `host`, `quota` and `skill`. `phone` is not offered, because the
-daemon has no push to paired devices. `notice route --event E --surface S --value on|off`
+`failure`, `pullRequest` and `quota`. `host` and `skill` are announced to the app and the
+terminal only, so they list no gateway and `notice route` refuses them. `quota` covers the
+account notices of a session (no quota left, fallback to another account, token exhausted);
+the low-quota warning of the host goes to the app and the terminal only. `phone` is not
+offered, because the daemon has no push to paired devices. `notice route --event E --surface S --value on|off`
 cuts or restores one event on one gateway. A cut notice still shows in the app and in
 `notice list`, and a cut approval on every gateway stays visible in the app and the
-terminal. The routes are stored with the quiet hours and read at each send.
+terminal. The routes are stored with the quiet hours and read at each send. A cut applies
+to every path that shows a notice in a conversation, the turn notices included, and a
+notice held by the quiet hours is checked again when it is released.
 
 Both `gateway defaults` and `notice route` are refused to every session, steward and agent
 alike, and `gateway list` and `notice routes` are readable by viewers.

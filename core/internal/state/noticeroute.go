@@ -29,26 +29,42 @@ func (s *State) ChangeNoticePolicy(change func(noticeroute.Policy) noticeroute.P
 	return next, nil
 }
 
-// DefaultGatewaySurfaces returns the gateway kinds a new session binds to, and false when no choice was saved.
-func (s *State) DefaultGatewaySurfaces() ([]string, bool) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.DefaultSurfaces == nil {
-		return nil, false
-	}
-	return slices.Clone(*s.DefaultSurfaces), true
+// GatewayDefaults is what a new session binds to and how approval questions are asked; Chosen is false until surfaces are saved.
+type GatewayDefaults struct {
+	Surfaces []string
+	Chosen   bool
+	Ask      noticeroute.Ask
 }
 
-// SaveDefaultGatewaySurfaces stores the gateway kinds a new session binds to; a failed save leaves the saved choice as it was.
-func (s *State) SaveDefaultGatewaySurfaces(surfaces []string) error {
+// DefaultGateways returns the gateway defaults as they stand now.
+func (s *State) DefaultGateways() GatewayDefaults {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	previous := s.DefaultSurfaces
-	chosen := slices.Clone(surfaces)
-	s.DefaultSurfaces = &chosen
+	return s.gatewayDefaultsLocked()
+}
+
+// ChangeDefaultGateways computes the next gateway defaults from the current ones under the state lock and saves them in one write; a failed save leaves both the surfaces and the approval setting as they were.
+func (s *State) ChangeDefaultGateways(change func(GatewayDefaults) GatewayDefaults) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	next := change(s.gatewayDefaultsLocked())
+	previousSurfaces, previousAsk := s.DefaultSurfaces, s.RouteAsk
+	if next.Chosen {
+		chosen := slices.Clone(next.Surfaces)
+		s.DefaultSurfaces = &chosen
+	}
+	s.RouteAsk = string(next.Ask)
 	return s.saveOrRevertLocked(func() {
-		s.DefaultSurfaces = previous
+		s.DefaultSurfaces, s.RouteAsk = previousSurfaces, previousAsk
 	})
+}
+
+func (s *State) gatewayDefaultsLocked() GatewayDefaults {
+	defaults := GatewayDefaults{Ask: s.noticePolicyLocked().Ask}
+	if s.DefaultSurfaces != nil {
+		defaults.Surfaces, defaults.Chosen = slices.Clone(*s.DefaultSurfaces), true
+	}
+	return defaults
 }
 
 func (s *State) noticePolicyLocked() noticeroute.Policy {

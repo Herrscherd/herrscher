@@ -84,6 +84,7 @@ func (c *tally) TurnAbandoned() { c.abandoned++ }
 type fixture struct {
 	*Engine
 
+	spoken   *voice.Voice
 	backlog  *backlog.Backlog
 	link     *bridgelink.Link
 	heard    chan contracts.Event
@@ -135,6 +136,7 @@ func newFixture() *fixture {
 		Session: testSession, Audience: followers, Delivery: sent, Quiet: neverQuiet{},
 		Signature: signature, Tongue: tongue, Files: files, Publish: fx.publish, Log: log,
 	})
+	fx.spoken = spoken
 	fx.backlog = backlog.New(backlog.Needs{
 		Session: testSession, Capacity: testCapacity, Patience: testPatience,
 		Refusal: func() pause.Reason { return fx.allowance.Reason }, DayCap: func() {},

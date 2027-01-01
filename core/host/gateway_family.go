@@ -86,18 +86,16 @@ func (f gatewayFamily) defaultsRun(_ context.Context, input command.Input) (cont
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	if rawSurfaces != "" {
-		if err := f.store.SaveDefaultGatewaySurfaces(surfaces); err != nil {
-			return contracts.Result{}, err
+	if err := f.store.ChangeDefaultGateways(func(current state.GatewayDefaults) state.GatewayDefaults {
+		if rawSurfaces != "" {
+			current.Surfaces, current.Chosen = surfaces, true
 		}
-	}
-	if rawAsk != "" {
-		if _, err := f.store.ChangeNoticePolicy(func(current noticeroute.Policy) noticeroute.Policy {
+		if rawAsk != "" {
 			current.Ask = ask
-			return current
-		}); err != nil {
-			return contracts.Result{}, err
 		}
+		return current
+	}); err != nil {
+		return contracts.Result{}, err
 	}
 	return contracts.DataResult(f.listing()), nil
 }
@@ -169,11 +167,11 @@ func (f gatewayFamily) refuse(key clitext.Key, params clitext.Params) error {
 }
 
 func surfacesForNewSession(store *state.State, boot, plugged []string) []string {
-	chosen, saved := store.DefaultGatewaySurfaces()
-	if !saved {
+	defaults := store.DefaultGateways()
+	if !defaults.Chosen {
 		return append([]string{}, boot...)
 	}
-	return pluggedOnly(chosen, plugged)
+	return pluggedOnly(defaults.Surfaces, plugged)
 }
 
 func pluggedOnly(names, plugged []string) []string {

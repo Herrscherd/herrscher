@@ -20,6 +20,7 @@ const (
 	HostFaultNoticeEvent    = "cli.host.fault.notice_event"
 	HostFaultNoticeValue    = "cli.host.fault.notice_value"
 	HostFaultNoticeSurface  = "cli.host.fault.notice_surface"
+	HostFaultNoticeApp      = "cli.host.fault.notice_app"
 
 	ParamSurfaces = "Surfaces"
 	ParamAsk      = "Ask"
@@ -44,5 +45,6 @@ func gatewayRoutingKeys() map[Key][]string {
 		HostFaultNoticeEvent:            {ParamValue, ParamAllowed},
 		HostFaultNoticeValue:            {ParamValue, ParamAllowed},
 		HostFaultNoticeSurface:          {ParamValue, ParamAllowed},
+		HostFaultNoticeApp:              {ParamValue},
 	}
 }

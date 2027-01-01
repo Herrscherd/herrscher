@@ -31,19 +31,20 @@ const (
 )
 
 type group struct {
-	event Event
-	codes []contracts.Code
+	event   Event
+	codes   []contracts.Code
+	appOnly bool
 }
 
 func groups() []group {
 	return []group{
-		{Approval, []contracts.Code{contracts.CodeApprovalReminder, contracts.CodeApprovalPickMalformed, contracts.CodeApprovalPickNotOwned, contracts.CodeRequestNotWaiting, contracts.CodeApproveAskUnauthenticated}},
-		{Turn, []contracts.Code{contracts.CodeTurnInterrupted, contracts.CodeTurnTokenCeiling}},
-		{Failure, []contracts.Code{contracts.CodeSessionLaunchFailed, contracts.CodeSessionPrepareFailed, contracts.CodeUnexpected, contracts.CodeSelfToolsFailedAsked, contracts.CodeSelfToolsFailedDirect, contracts.CodeSelfToolsFailedSteward}},
-		{PullRequest, []contracts.Code{contracts.CodeSessionPRMerged, contracts.CodeSessionPRClosed, contracts.CodeSessionChecksRed}},
-		{Host, []contracts.Code{contracts.CodeHostOffline, contracts.CodeDaemonRestartResumed, contracts.CodeHostKeyMismatch}},
-		{Quota, []contracts.Code{contracts.CodeQuotaLow, contracts.CodeAccountNoQuota, contracts.CodeAccountFallback, contracts.CodeAccountTokenExhausted}},
-		{Skill, []contracts.Code{contracts.CodeSkillPending, contracts.CodeSkillApproved, contracts.CodeSkillRevoked}},
+		{Approval, []contracts.Code{contracts.CodeApprovalReminder, contracts.CodeApprovalPickMalformed, contracts.CodeApprovalPickNotOwned, contracts.CodeRequestNotWaiting, contracts.CodeApproveAskUnauthenticated}, false},
+		{Turn, []contracts.Code{contracts.CodeTurnInterrupted, contracts.CodeTurnTokenCeiling}, false},
+		{Failure, []contracts.Code{contracts.CodeSessionLaunchFailed, contracts.CodeSessionPrepareFailed, contracts.CodeUnexpected, contracts.CodeSelfToolsFailedAsked, contracts.CodeSelfToolsFailedDirect, contracts.CodeSelfToolsFailedSteward}, false},
+		{PullRequest, []contracts.Code{contracts.CodeSessionPRMerged, contracts.CodeSessionPRClosed, contracts.CodeSessionChecksRed}, false},
+		{Host, []contracts.Code{contracts.CodeHostOffline, contracts.CodeDaemonRestartResumed, contracts.CodeHostKeyMismatch}, true},
+		{Quota, []contracts.Code{contracts.CodeAccountNoQuota, contracts.CodeAccountFallback, contracts.CodeAccountTokenExhausted}, false},
+		{Skill, []contracts.Code{contracts.CodeSkillPending, contracts.CodeSkillApproved, contracts.CodeSkillRevoked}, true},
 	}
 }
 
@@ -54,6 +55,16 @@ func Events() []Event {
 		events = append(events, item.event)
 	}
 	return events
+}
+
+// ReachesGateways reports whether the notices of event are shown in the conversations of gateways, false for those announced to the app only.
+func ReachesGateways(event Event) bool {
+	for _, item := range groups() {
+		if item.event == event {
+			return !item.appOnly
+		}
+	}
+	return false
 }
 
 // Asks lists the values of the approval question setting.
@@ -120,6 +131,9 @@ func (p Policy) AsksOn(origin Origin, surface string) bool {
 // Reaching returns the surfaces, among surfaces, that receive the events of kind event.
 func (p Policy) Reaching(event Event, surfaces []string) []string {
 	reaching := make([]string, 0, len(surfaces))
+	if !ReachesGateways(event) {
+		return reaching
+	}
 	for _, surface := range surfaces {
 		if p.AdmitsEvent(event, surface) {
 			reaching = append(reaching, surface)

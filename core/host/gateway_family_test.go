@@ -33,7 +33,7 @@ func TestNewSessionsKeepTheBootDefaultsUntilAChoiceIsSaved(t *testing.T) {
 
 func TestASavedChoiceReplacesTheBootDefaults(t *testing.T) {
 	family := gatewayFamilyFor(t, []string{"pager"})
-	must(t, family.store.SaveDefaultGatewaySurfaces([]string{"chat"}))
+	saveSurfaces(t, family.store, []string{"chat"})
 	got := surfacesForNewSession(family.store, family.boot, []string{"chat", "pager"})
 	if len(got) != 1 || got[0] != "chat" {
 		t.Fatalf("surfaces = %v, want the saved chat", got)
@@ -45,7 +45,7 @@ func TestAnUnpluggedSavedGatewayIsIgnoredSilently(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	must(t, st.SaveDefaultGatewaySurfaces([]string{"chat", "ghost"}))
+	saveSurfaces(t, st, []string{"chat", "ghost"})
 	got := surfacesForNewSession(st, nil, []string{"chat"})
 	if len(got) != 1 || got[0] != "chat" {
 		t.Fatalf("surfaces = %v, want chat only", got)
@@ -54,7 +54,7 @@ func TestAnUnpluggedSavedGatewayIsIgnoredSilently(t *testing.T) {
 
 func TestASavedAppOnlyChoiceBindsNoGateway(t *testing.T) {
 	family := gatewayFamilyFor(t, []string{"chat"})
-	must(t, family.store.SaveDefaultGatewaySurfaces([]string{}))
+	saveSurfaces(t, family.store, []string{})
 	if got := family.surfaces(); len(got) != 0 {
 		t.Fatalf("surfaces = %v, want none", got)
 	}
@@ -65,7 +65,7 @@ func TestAnUnknownGatewayIsRefusedBeforeAnythingIsWritten(t *testing.T) {
 	if _, err := family.parseSurfaces("chat,ghost"); err == nil {
 		t.Fatal("parseSurfaces accepted an unplugged gateway")
 	}
-	if _, saved := family.store.DefaultGatewaySurfaces(); saved {
+	if family.store.DefaultGateways().Chosen {
 		t.Fatal("a refused gateway was saved")
 	}
 }
@@ -107,6 +107,8 @@ func TestApprovalIsAskedOnlyWhereTheRoutesAllowIt(t *testing.T) {
 		{"app asks no surface", noticeroute.Policy{Ask: noticeroute.AskApp}, noticeroute.Origin{}, "chat", false},
 		{"active asks the origin surface", noticeroute.Policy{Ask: noticeroute.AskActive}, noticeroute.Origin{Surface: "chat", Known: true}, "chat", true},
 		{"active skips another surface", noticeroute.Policy{Ask: noticeroute.AskActive}, noticeroute.Origin{Surface: "chat", Known: true}, "pager", false},
+		{"active asks no gateway for an answer from the app", noticeroute.Policy{Ask: noticeroute.AskActive}, noticeroute.Origin{Known: true}, "chat", false},
+		{"active asks every surface when the origin is unknown", noticeroute.Policy{Ask: noticeroute.AskActive}, noticeroute.Origin{}, "pager", true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -115,6 +117,14 @@ func TestApprovalIsAskedOnlyWhereTheRoutesAllowIt(t *testing.T) {
 			}
 		})
 	}
+}
+
+func saveSurfaces(t *testing.T, st *state.State, surfaces []string) {
+	t.Helper()
+	must(t, st.ChangeDefaultGateways(func(current state.GatewayDefaults) state.GatewayDefaults {
+		current.Surfaces, current.Chosen = surfaces, true
+		return current
+	}))
 }
 
 func must(t *testing.T, err error) {

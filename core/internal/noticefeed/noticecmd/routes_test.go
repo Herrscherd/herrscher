@@ -67,8 +67,12 @@ func TestRouteListingShowsEveryEventWithItsSurfaces(t *testing.T) {
 	needs := routeNeeds(&fakeRoutes{})
 	listing := needs.routeListing()
 	for _, event := range noticeroute.Events() {
-		if got, ok := listing.Routes[string(event)]; !ok || len(got) != 2 {
-			t.Fatalf("event %s reaches %v (present %v), want both surfaces", event, got, ok)
+		want := 2
+		if !noticeroute.ReachesGateways(event) {
+			want = 0
+		}
+		if got, ok := listing.Routes[string(event)]; !ok || len(got) != want {
+			t.Fatalf("event %s reaches %v (present %v), want %d surfaces", event, got, ok, want)
 		}
 	}
 	if _, ok := listing.Routes["phone"]; ok {
@@ -89,6 +93,12 @@ func TestRouteRefusesAnUnknownSurfaceAndWritesNothing(t *testing.T) {
 func TestRouteRefusesAValueOtherThanOnOrOffAndWritesNothing(t *testing.T) {
 	routes := &fakeRoutes{}
 	assertRefusal(t, routeNeeds(routes), routeInput("approval", "chat", "maybe"), routes)
+}
+
+func TestRouteRefusesAnAppOnlyEventAndWritesNothing(t *testing.T) {
+	routes := &fakeRoutes{}
+	assertRefusal(t, routeNeeds(routes), routeInput("host", "chat", valueOff), routes)
+	assertRefusal(t, routeNeeds(routes), routeInput("skill", "pager", valueOn), routes)
 }
 
 func assertRefusal(t *testing.T, needs Needs, input command.Input, routes *fakeRoutes) {

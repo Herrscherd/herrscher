@@ -17330,5 +17330,10 @@
     "id": "cli.host.fault.notice_surface",
     "description": "Refusal of the command notice route with an unplugged gateway, Value and Allowed",
     "other": "passerelle {{.Value}} inconnue : branchées ici, {{.Allowed}}"
+  },
+  {
+    "id": "cli.host.fault.notice_app",
+    "description": "Refusal of the command notice route for an event that only reaches the app, Value is the event",
+    "other": "les avis {{.Value}} restent dans l'application : aucune passerelle ne les reçoit, aucune route ne les règle"
   }
 ]

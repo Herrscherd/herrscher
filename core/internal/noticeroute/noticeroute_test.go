@@ -153,3 +153,17 @@ func TestAppAsksNoSurface(t *testing.T) {
 		t.Error("app asks a gateway with an unknown origin")
 	}
 }
+
+func TestOnlyTheAppHearsTheHostAndSkillNotices(t *testing.T) {
+	for _, event := range []Event{Host, Skill} {
+		if ReachesGateways(event) {
+			t.Fatalf("%s reaches the gateways, want the app only", event)
+		}
+		if got := (Policy{}).Reaching(event, []string{"chat"}); len(got) != 0 {
+			t.Fatalf("%s reaches %v, want no surface", event, got)
+		}
+	}
+	if !ReachesGateways(Quota) || !ReachesGateways(Turn) {
+		t.Fatal("quota and turn notices must reach the gateways")
+	}
+}

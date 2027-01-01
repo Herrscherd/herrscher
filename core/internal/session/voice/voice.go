@@ -56,7 +56,12 @@ func New(needs Needs) *Voice {
 // Answer makes what follows the answer to a message that came from origin. The conversations of the
 // session show nothing of it when origin does not follow the session.
 func (v *Voice) Answer(origin contracts.Conversation) {
-	v.elsewhere.Store(origin.Gateway != "" && !v.needs.Audience.Follows(origin.Gateway))
+	elsewhere := origin.Gateway != "" && !v.needs.Audience.Follows(origin.Gateway)
+	v.elsewhere.Store(elsewhere)
+	if elsewhere {
+		v.origin.Store(nil)
+		return
+	}
 	v.origin.Store(&noticeroute.Origin{Surface: origin.Gateway, Known: true})
 }
 

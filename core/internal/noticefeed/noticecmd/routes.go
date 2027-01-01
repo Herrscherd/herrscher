@@ -2,7 +2,6 @@ package noticecmd
 
 import (
 	"context"
-	"encoding/json"
 	"slices"
 	"strings"
 
@@ -26,11 +25,6 @@ const (
 
 type routeListing struct {
 	Routes map[string][]string `json:"routes"`
-}
-
-func (l routeListing) MarshalJSON() ([]byte, error) {
-	type plain routeListing
-	return json.Marshal(plain(l))
 }
 
 func (l routeListing) RenderText(messages *clitext.Messages, lang i18n.Language) (string, error) {
@@ -64,6 +58,9 @@ func (n Needs) route(_ context.Context, input command.Input) (contracts.Result, 
 	value := input.Get(paramValue)
 	if value != valueOn && value != valueOff {
 		return contracts.Result{}, n.refuse(clitext.HostFaultNoticeValue, clitext.Params{clitext.ParamValue: value, clitext.ParamAllowed: valueOn + surfaceSep + valueOff})
+	}
+	if !noticeroute.ReachesGateways(event) {
+		return contracts.Result{}, n.refuse(clitext.HostFaultNoticeApp, clitext.Params{clitext.ParamValue: string(event)})
 	}
 	surface := input.Get(paramSurface)
 	surfaces := n.Surfaces()

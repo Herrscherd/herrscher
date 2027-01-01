@@ -121,3 +121,23 @@ func pausedReasonOf(event contracts.Event) string {
 	paused := eventview.BodyAs[contracts.PausedEvent](event.Body)
 	return paused.Reason
 }
+
+func TestAHandedOverTaskLeavesTheAnswerWithoutAnOrigin(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		fx := newFixture()
+		fx.start(t)
+		fx.send(t, message("hello"))
+		fx.say(reply("hi"))
+		if !fx.spoken.Origin().Known {
+			t.Fatal("the answer to a person is unknown to the notice routes")
+		}
+		brief := backlog.Handoff{Delegated: true, Exchange: exchange.Exchange{From: "lead", Genre: exchange.Brief}}
+		if err := fx.Seed("find the bug", brief); err != nil {
+			t.Fatal(err)
+		}
+		fx.say(reply("found"))
+		if fx.spoken.Origin().Known {
+			t.Fatal("a task handed over by a session kept the origin of the last person")
+		}
+	})
+}

@@ -17330,5 +17330,10 @@
     "id": "cli.host.fault.notice_surface",
     "description": "Refusal of the command notice route with an unplugged gateway, Value and Allowed",
     "other": "unknown gateway {{.Value}}: plugged here are {{.Allowed}}"
+  },
+  {
+    "id": "cli.host.fault.notice_app",
+    "description": "Refusal of the command notice route for an event that only reaches the app, Value is the event",
+    "other": "{{.Value}} notices stay in the app: no gateway receives them, so no route sets them"
   }
 ]

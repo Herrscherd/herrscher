@@ -1,6 +1,8 @@
 package state
 
 import (
+	"errors"
+	"os"
 	"path/filepath"
 	"slices"
 	"testing"
@@ -43,19 +45,50 @@ func TestChangedNoticePolicySurvivesAReload(t *testing.T) {
 	}
 }
 
-func TestSavedDefaultSurfacesAreReportedOnlyOnceChosen(t *testing.T) {
+func TestGatewayDefaultsAreReportedOnlyOnceChosen(t *testing.T) {
 	st := newTestState(t)
-	if _, saved := st.DefaultGatewaySurfaces(); saved {
-		t.Fatal("a fresh state reports a saved default")
+	if got := st.DefaultGateways(); got.Chosen {
+		t.Fatal("a fresh state reports chosen surfaces")
 	}
-	must(t, st.SaveDefaultGatewaySurfaces([]string{}))
-	chosen, saved := st.DefaultGatewaySurfaces()
-	if !saved || len(chosen) != 0 {
-		t.Fatalf("saved app-only choice = %v (saved %v), want an empty saved choice", chosen, saved)
+	must(t, st.ChangeDefaultGateways(func(current GatewayDefaults) GatewayDefaults {
+		current.Surfaces, current.Chosen = []string{}, true
+		return current
+	}))
+	if got := st.DefaultGateways(); !got.Chosen || len(got.Surfaces) != 0 {
+		t.Fatalf("saved app-only choice = %+v, want an empty chosen list", got)
 	}
-	must(t, st.SaveDefaultGatewaySurfaces([]string{"chat", "pager"}))
-	chosen, _ = st.DefaultGatewaySurfaces()
-	if !slices.Equal(chosen, []string{"chat", "pager"}) {
-		t.Fatalf("saved = %v, want chat and mail", chosen)
+	must(t, st.ChangeDefaultGateways(func(current GatewayDefaults) GatewayDefaults {
+		current.Surfaces, current.Chosen = []string{"chat", "pager"}, true
+		return current
+	}))
+	if got := st.DefaultGateways(); !slices.Equal(got.Surfaces, []string{"chat", "pager"}) {
+		t.Fatalf("saved = %v, want chat and pager", got.Surfaces)
+	}
+}
+
+func TestAFailedSaveOfTheGatewayDefaultsChangesNeitherSetting(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	failing := false
+	st := NewStateWith(path, func(name string, data []byte, perm os.FileMode) error {
+		if failing {
+			return errors.New("disk full")
+		}
+		return os.WriteFile(name, data, perm)
+	})
+	must(t, st.ChangeDefaultGateways(func(current GatewayDefaults) GatewayDefaults {
+		current.Surfaces, current.Chosen, current.Ask = []string{"chat"}, true, noticeroute.AskActive
+		return current
+	}))
+	failing = true
+	err := st.ChangeDefaultGateways(func(current GatewayDefaults) GatewayDefaults {
+		current.Surfaces, current.Chosen, current.Ask = []string{"pager"}, true, noticeroute.AskApp
+		return current
+	})
+	if err == nil {
+		t.Fatal("a failed save was reported as done")
+	}
+	got := st.DefaultGateways()
+	if !slices.Equal(got.Surfaces, []string{"chat"}) || got.Ask != noticeroute.AskActive {
+		t.Fatalf("after the failed save got %+v, want the surfaces chat and the ask active", got)
 	}
 }

@@ -125,7 +125,16 @@ func (d *Delivery) Stop(ctx context.Context) {
 // Emit shows an event to one follower now. An event for a follower that left
 // is counted, and told to the first one still there.
 func (d *Delivery) Emit(ctx context.Context, room audience.Room, event contracts.Event) {
+	if !d.routedTo(room, event) {
+		d.log.Debug("event cut by the notice routes for this gateway", keyEvent, event.Body.Type(), keyGateway, room.Kind())
+		return
+	}
 	d.emitStamped(ctx, room, d.needs.Stamp(event))
+}
+
+func (d *Delivery) routedTo(room audience.Room, event contracts.Event) bool {
+	status, isStatus := event.Body.(contracts.StatusNoticeEvent)
+	return !isStatus || d.Policy().Admits(status.Notice, room.Kind())
 }
 
 func (d *Delivery) emitStamped(ctx context.Context, room audience.Room, event contracts.Event) {

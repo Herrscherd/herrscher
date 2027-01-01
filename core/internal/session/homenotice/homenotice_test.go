@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher-contracts/plugin"
+	"github.com/Herrscherd/herrscher/core/internal/noticeroute"
 	"github.com/Herrscherd/herrscher/core/internal/session/delivery"
 	"github.com/Herrscherd/herrscher/core/internal/session/home"
 	"github.com/Herrscherd/herrscher/core/internal/session/homenotice"
@@ -65,6 +66,7 @@ func (g *stalledGateway) Notify(ctx context.Context, _ contracts.Conversation, _
 type bench struct {
 	running   []plugin.GatewaySet
 	holds     func(contracts.Notice) bool
+	routes    func() noticeroute.Policy
 	announced []string
 	log       strings.Builder
 }
@@ -74,6 +76,7 @@ func (b *bench) teller() *homenotice.Teller {
 		Gateways: b.running,
 		Announce: func(session string, _ contracts.Notice) { b.announced = append(b.announced, session) },
 		Holds:    b.holds,
+		Routes:   b.routes,
 		Log:      slog.New(slog.NewTextHandler(&b.log, nil)),
 	})
 }
@@ -140,6 +143,16 @@ func TestANoticeGoesToTheOnlyGatewayThatServesItsConversation(t *testing.T) {
 func TestAHeldNoticeIsAnnouncedAndNotShown(t *testing.T) {
 	chat := gatewayCalled("chat")
 	desk := bench{running: []plugin.GatewaySet{{Gateway: chat, Admin: channels{}}}, holds: func(contracts.Notice) bool { return true }}
+	desk.tell(t.Context(), forum())
+	if len(chat.shown) != 0 || len(desk.announced) != 1 {
+		t.Fatalf("shown %d, announced %d, want the notice announced only", len(chat.shown), len(desk.announced))
+	}
+}
+
+func TestACutNoticeIsStillAnnouncedButNotShownOnItsGateway(t *testing.T) {
+	chat := gatewayCalled("chat")
+	policy := noticeroute.Policy{}.With(noticeroute.Quota, "chat", false)
+	desk := bench{running: []plugin.GatewaySet{{Gateway: chat, Admin: channels{}}}, routes: func() noticeroute.Policy { return policy }}
 	desk.tell(t.Context(), forum())
 	if len(chat.shown) != 0 || len(desk.announced) != 1 {
 		t.Fatalf("shown %d, announced %d, want the notice announced only", len(chat.shown), len(desk.announced))

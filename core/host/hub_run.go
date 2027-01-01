@@ -246,13 +246,13 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	if err != nil {
 		return err
 	}
-	deviceDoors, err := devicelink.Open(ctx, messages, settings.devicePlan, store, time.Now)
-	if err != nil {
+	deviceAccess := devicelink.NewAccess(messages, settings.devicePlan, store, store, time.Now)
+	if err := deviceAccess.Start(ctx); err != nil {
 		return err
 	}
-	defer deviceDoors.Close()
-	options.deviceRoutes = deviceDoors.Routes()
-	options.announcer = deviceDoors.Announcer()
+	defer deviceAccess.Close()
+	options.deviceAccess = deviceAccess
+	options.announcer = deviceAccess.Announcer()
 
 	self, execErr := os.Executable()
 	obs.LogCleanup(execErr)
@@ -460,8 +460,8 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	if err != nil {
 		return err
 	}
-	devicesReleased := deviceDoors.Serve(ctx, deviceChannels{hub: runningHub})
-	announceStopped := deviceDoors.Announcer().Run(ctx)
+	devicesReleased := deviceAccess.Serve(ctx, deviceChannels{hub: runningHub})
+	announceStopped := deviceAccess.Announcer().Run(ctx)
 	liveStopped := make(chan struct{})
 	go func() {
 		defer close(liveStopped)

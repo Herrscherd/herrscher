@@ -17239,7 +17239,7 @@
   {
     "id": "cli.usage.gateway.verbs",
     "description": "Usage line: the gateway verbs",
-    "other": "passerelles de discussion et défauts des nouvelles sessions : list, defaults, place, set, allow"
+    "other": "passerelles de discussion et défauts des nouvelles sessions : list, defaults, place, set, allow, access"
   },
   {
     "id": "cli.help.cmd.gateway.list",
@@ -17305,6 +17305,16 @@
     "id": "cli.help.param.gateway.allow.chat",
     "description": "Aide du paramètre gateway allow --chat",
     "other": "l'identifiant que la plateforme de discussion donne au chat à admettre"
+  },
+  {
+    "id": "cli.help.cmd.gateway.access",
+    "description": "Aide de la commande gateway access",
+    "other": "couper ou rouvrir les portes des appareils : off les ferme à tout appareil, on rouvre celles de la configuration, et le réglage tient au redémarrage"
+  },
+  {
+    "id": "cli.help.param.gateway.access.enabled",
+    "description": "Aide du paramètre gateway access --enabled",
+    "other": "on pour ouvrir les portes des appareils, off pour les fermer à tout appareil"
   },
   {
     "id": "cli.help.cmd.gateway.defaults",
@@ -17405,6 +17415,16 @@
     "id": "cli.host.fault.chat_refused",
     "description": "Refus de la commande gateway allow avec un chat que cette passerelle ne peut pas écouter, Chat",
     "other": "cette passerelle ne peut pas écouter le chat {{.Chat}} : rien n'a été modifié"
+  },
+  {
+    "id": "cli.host.fault.gateway_access_unconfigured",
+    "description": "Refus de la commande gateway access on quand la configuration ne nomme aucune porte d'appareil",
+    "other": "aucune porte d'appareil n'est configurée : renseigne deviceListen ou deviceTailscale dans la configuration, puis rétablis l'accès"
+  },
+  {
+    "id": "cli.host.fault.gateway_access_stopped",
+    "description": "Refus de la commande gateway access on pendant l'arrêt du démon",
+    "other": "le démon s'arrête et n'ouvre aucune porte d'appareil"
   },
   {
     "id": "cli.host.fault.place_value",

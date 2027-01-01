@@ -91,6 +91,14 @@ func (a *Announcer) Reconcile(now time.Time) error {
 	return a.openLocked(windowEnd)
 }
 
+func (a *Announcer) setZone(zone announceZone) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.zone = zone
+	a.failed = time.Time{}
+	a.stopLocked()
+}
+
 func (a *Announcer) openLocked(windowEnd time.Time) error {
 	zone, err := a.zone()
 	if err == nil {

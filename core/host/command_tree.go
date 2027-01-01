@@ -100,7 +100,7 @@ func (t commandTree) mountSessions() error {
 
 func (t commandTree) mountGateways() error {
 	plugins := settings.NewPlugins(plugin.Default.Plugins, settings.NewVariables(settings.Places{File: daemonEnvFile, Vault: vault.DefaultDir}))
-	return mountGatewayFamily(t.registry, gatewayFamily{store: t.store, sessions: t.sessions, boot: t.options.DefaultGateways, plugins: plugins, chatWait: chatReadWait})
+	return mountGatewayFamily(t.registry, gatewayFamily{store: t.store, sessions: t.sessions, boot: t.options.DefaultGateways, plugins: plugins, chatWait: chatReadWait, access: t.options.deviceAccess})
 }
 
 func (t commandTree) sessionLeaves(name func(string) command.Name) []command.Command {
@@ -217,7 +217,7 @@ func (t commandTree) mountDaemon() error {
 		RefreshLimit:   modelsRefreshLimit,
 		BackendEnabled: t.options.backendEnabled(),
 	})
-	routes, routesErr := devicescmd.Routes(t.options.deviceRoutes)
+	routes, routesErr := devicescmd.Routes(t.options.deviceAccess.Routes)
 	err := errors.Join(serviceErr, vaultErr, whoamiErr, commandsErr, healthErr, usageErr, modelsErr, routesErr)
 	if err != nil {
 		return err

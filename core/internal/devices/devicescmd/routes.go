@@ -16,13 +16,13 @@ import (
 const RoutesName = "routes"
 
 // Routes returns the command that shows how a device reaches the daemon.
-func Routes(served devicelink.Routes) (command.LeafNode, error) {
+func Routes(served func() devicelink.Routes) (command.LeafNode, error) {
 	name, err := command.ParseName(RoutesName)
 	if err != nil {
 		return command.LeafNode{}, err
 	}
 	return command.Leaf(name, contracts.EffectRead, func(_ context.Context, _ command.Input) (contracts.Result, error) {
-		return contracts.DataResult(routesView{Routes: served}), nil
+		return contracts.DataResult(routesView{Routes: served()}), nil
 	}).Role(contracts.RoleViewer), nil
 }
 

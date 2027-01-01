@@ -68,3 +68,13 @@ func routesOf(authority *devices.Authority, doors []door) Routes {
 	}
 	return served
 }
+
+const tailscaleNetwork = "Tailscale"
+
+// Network names the network a route crosses, empty for a direct listener on the local network.
+func (r Route) Network() string {
+	if r.Kind == RouteTailscale {
+		return tailscaleNetwork
+	}
+	return ""
+}

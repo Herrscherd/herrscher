@@ -17229,12 +17229,42 @@
   {
     "id": "cli.usage.gateway.verbs",
     "description": "Usage line: the gateway verbs",
-    "other": "chat gateways and the defaults of new sessions: list, defaults"
+    "other": "chat gateways and the defaults of new sessions: list, defaults, place"
   },
   {
     "id": "cli.help.cmd.gateway.list",
     "description": "Help of the command gateway list",
     "other": "list the chat gateways plugged on this host and the defaults of new sessions"
+  },
+  {
+    "id": "cli.help.cmd.gateway.place",
+    "description": "Help of the command gateway place",
+    "other": "what a salon of a project receives from one gateway: --messages, --approvals and --turns, on or off"
+  },
+  {
+    "id": "cli.help.param.gateway.place.gateway",
+    "description": "Help of the parameter gateway place --gateway",
+    "other": "the gateway whose salon is set"
+  },
+  {
+    "id": "cli.help.param.gateway.place.project",
+    "description": "Help of the parameter gateway place --project",
+    "other": "the project whose salon is set"
+  },
+  {
+    "id": "cli.help.param.gateway.place.messages",
+    "description": "Help of the parameter gateway place --messages",
+    "other": "on to send the replies and texts of the project's sessions to this salon, off to cut them; the reply to a message written from this salon still arrives"
+  },
+  {
+    "id": "cli.help.param.gateway.place.approvals",
+    "description": "Help of the parameter gateway place --approvals",
+    "other": "on to ask the approvals in this salon and send their reminders there, off to cut them; an approval always stays in the app"
+  },
+  {
+    "id": "cli.help.param.gateway.place.turns",
+    "description": "Help of the parameter gateway place --turns",
+    "other": "on to send the end and stop notices of a turn to this salon, off to cut them"
   },
   {
     "id": "cli.help.cmd.gateway.defaults",
@@ -17315,6 +17345,21 @@
     "id": "cli.host.fault.gateway_unknown",
     "description": "Refusal of the command gateway defaults with an unplugged gateway, Value and Allowed",
     "other": "unknown gateway {{.Value}}: plugged here are {{.Allowed}}; nothing was changed"
+  },
+  {
+    "id": "cli.host.fault.place_nothing",
+    "description": "Refusal of the command gateway place given with no stream flag",
+    "other": "give at least one of --messages, --approvals, --turns: nothing to change"
+  },
+  {
+    "id": "cli.host.fault.place_value",
+    "description": "Refusal of the command gateway place with an unknown stream value, Value and Allowed",
+    "other": "unknown value {{.Value}} for a salon stream: allowed values are {{.Allowed}}; nothing was changed"
+  },
+  {
+    "id": "cli.host.fault.place_unlinked",
+    "description": "Refusal of the command gateway place with no salon of the project on the gateway, Gateway and Project",
+    "other": "no salon of project {{.Project}} on gateway {{.Gateway}}: nothing was changed"
   },
   {
     "id": "cli.host.fault.notice_event",

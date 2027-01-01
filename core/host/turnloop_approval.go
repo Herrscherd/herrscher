@@ -28,7 +28,8 @@ func answeringRooms(session *live.Session) []approvalprompt.Room {
 	rooms := make([]approvalprompt.Room, 0, len(following))
 	for _, room := range following {
 		conversation := session.Audience.Conversation(room)
-		if !asksSurface(policy, origin, conversation.Gateway) {
+		place := session.Delivery.PlaceOf(conversation.Gateway)
+		if !asksPlace(policy, origin, place) {
 			continue
 		}
 		answering := approvalprompt.Room{Conversation: conversation, Gateway: room.Gateway}
@@ -40,8 +41,8 @@ func answeringRooms(session *live.Session) []approvalprompt.Room {
 	return rooms
 }
 
-func asksSurface(policy noticeroute.Policy, origin noticeroute.Origin, surface string) bool {
-	return policy.AdmitsEvent(noticeroute.Approval, surface) && policy.AsksOn(origin, surface)
+func asksPlace(policy noticeroute.Policy, origin noticeroute.Origin, place noticeroute.Place) bool {
+	return policy.AdmitsEvent(noticeroute.Approval, place.Surface) && policy.AdmitsStream(noticeroute.StreamApprovals, place) && policy.AsksOn(origin, place.Surface)
 }
 
 func remindApproval(ctx context.Context, session *live.Session, approvalID string) {

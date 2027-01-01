@@ -7,6 +7,11 @@ const (
 	CmdParamNoticeRouteEvent        = "cli.help.param.notice.route.event"
 	CmdParamNoticeRouteSurface      = "cli.help.param.notice.route.surface"
 	CmdParamNoticeRouteValue        = "cli.help.param.notice.route.value"
+	CmdParamGatewayPlaceGateway     = "cli.help.param.gateway.place.gateway"
+	CmdParamGatewayPlaceProject     = "cli.help.param.gateway.place.project"
+	CmdParamGatewayPlaceMessages    = "cli.help.param.gateway.place.messages"
+	CmdParamGatewayPlaceApprovals   = "cli.help.param.gateway.place.approvals"
+	CmdParamGatewayPlaceTurns       = "cli.help.param.gateway.place.turns"
 
 	GatewayDefaultsLine = "cli.gateway.routing.defaults"
 	GatewayListRow      = "cli.gateway.routing.row"
@@ -22,6 +27,9 @@ const (
 	HostFaultNoticeValue    = "cli.host.fault.notice_value"
 	HostFaultNoticeSurface  = "cli.host.fault.notice_surface"
 	HostFaultNoticeApp      = "cli.host.fault.notice_app"
+	HostFaultPlaceNothing   = "cli.host.fault.place_nothing"
+	HostFaultPlaceValue     = "cli.host.fault.place_value"
+	HostFaultPlaceUnlinked  = "cli.host.fault.place_unlinked"
 
 	ParamSurfaces = "Surfaces"
 	ParamAsk      = "Ask"
@@ -47,5 +55,13 @@ func gatewayRoutingKeys() map[Key][]string {
 		HostFaultNoticeValue:            {ParamValue, ParamAllowed},
 		HostFaultNoticeSurface:          {ParamValue, ParamAllowed},
 		HostFaultNoticeApp:              {ParamValue},
+		CmdParamGatewayPlaceGateway:     nil,
+		CmdParamGatewayPlaceProject:     nil,
+		CmdParamGatewayPlaceMessages:    nil,
+		CmdParamGatewayPlaceApprovals:   nil,
+		CmdParamGatewayPlaceTurns:       nil,
+		HostFaultPlaceNothing:           nil,
+		HostFaultPlaceValue:             {ParamValue, ParamAllowed},
+		HostFaultPlaceUnlinked:          {ParamGateway, ParamProject},
 	}
 }

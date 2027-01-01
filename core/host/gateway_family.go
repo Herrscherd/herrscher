@@ -18,13 +18,18 @@ import (
 const defaultsResource = contracts.Resource("approve")
 
 const (
-	nsGateway        = "gateway"
-	verbGatewayList  = "list"
-	verbDefaults     = "defaults"
-	paramSurfaces    = "surfaces"
-	paramAsk         = "ask"
-	surfaceApp       = "app"
-	surfaceSeparator = ","
+	nsGateway         = "gateway"
+	verbGatewayList   = "list"
+	verbDefaults      = "defaults"
+	verbPlace         = "place"
+	paramSurfaces     = "surfaces"
+	paramAsk          = "ask"
+	paramPlaceGateway = "gateway"
+	paramPlaceProject = "project"
+	surfaceApp        = "app"
+	surfaceSeparator  = ","
+	placeOn           = "on"
+	placeOff          = "off"
 )
 
 type gatewayFamily struct {
@@ -66,6 +71,12 @@ func (f gatewayFamily) node() (command.FamilyNode, error) {
 		command.Leaf(name(verbDefaults), contracts.EffectAdmin, f.defaultsRun).Role(contracts.RoleOperator).Access(defaultsResource).
 			ValueParam(paramSurfaces, clitext.CmdParamGatewayDefaultsSurfaces, false).
 			ValueParam(paramAsk, clitext.CmdParamGatewayDefaultsAsk, false),
+		command.Leaf(name(verbPlace), contracts.EffectAdmin, f.placeRun).Role(contracts.RoleOperator).Access(defaultsResource).
+			ValueParam(paramPlaceGateway, clitext.CmdParamGatewayPlaceGateway, true).
+			ValueParam(paramPlaceProject, clitext.CmdParamGatewayPlaceProject, true).
+			ValueParam(string(noticeroute.StreamMessages), clitext.CmdParamGatewayPlaceMessages, false).
+			ValueParam(string(noticeroute.StreamApprovals), clitext.CmdParamGatewayPlaceApprovals, false).
+			ValueParam(string(noticeroute.StreamTurns), clitext.CmdParamGatewayPlaceTurns, false),
 	).Sessions(command.SessionNever).Stewards(command.SessionNever)
 	if len(failures) > 0 {
 		return command.FamilyNode{}, errors.Join(failures...)
@@ -98,6 +109,52 @@ func (f gatewayFamily) defaultsRun(_ context.Context, input command.Input) (cont
 		return contracts.Result{}, err
 	}
 	return contracts.DataResult(f.listing()), nil
+}
+
+func (f gatewayFamily) placeRun(_ context.Context, input command.Input) (contracts.Result, error) {
+	surface := input.Get(paramPlaceGateway)
+	plugged := kindsOf(f.sessions.gateways)
+	if !slices.Contains(plugged, surface) {
+		return contracts.Result{}, f.refuse(clitext.HostFaultGatewayUnknown, clitext.Params{clitext.ParamValue: surface, clitext.ParamAllowed: joinNames(plugged)})
+	}
+	settings, err := f.placeSettings(input)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	if len(settings) == 0 {
+		return contracts.Result{}, f.refuse(clitext.HostFaultPlaceNothing, nil)
+	}
+	place := noticeroute.Place{Surface: surface, Project: input.Get(paramPlaceProject)}
+	if !f.linked(place) {
+		return contracts.Result{}, f.refuse(clitext.HostFaultPlaceUnlinked, clitext.Params{clitext.ParamGateway: surface, clitext.ParamProject: place.Project})
+	}
+	if err := f.store.ChangePlaceRoutes(func(current noticeroute.Policy) noticeroute.Policy {
+		return current.WithPlace(place, settings)
+	}); err != nil {
+		return contracts.Result{}, err
+	}
+	return contracts.DataResult(f.listing()), nil
+}
+
+func (f gatewayFamily) placeSettings(input command.Input) ([]noticeroute.PlaceSetting, error) {
+	var settings []noticeroute.PlaceSetting
+	for _, stream := range noticeroute.Streams() {
+		value, given := input.Lookup(string(stream))
+		if !given {
+			continue
+		}
+		if value != placeOn && value != placeOff {
+			return nil, f.refuse(clitext.HostFaultPlaceValue, clitext.Params{clitext.ParamValue: value, clitext.ParamAllowed: placeOn + surfaceSeparator + placeOff})
+		}
+		settings = append(settings, noticeroute.PlaceSetting{Stream: stream, Receives: value == placeOn})
+	}
+	return settings, nil
+}
+
+func (f gatewayFamily) linked(place noticeroute.Place) bool {
+	return slices.ContainsFunc(f.store.SnapshotSessions(), func(session state.Session) bool {
+		return session.Project == place.Project && session.OpenedSalons()[place.Surface] != ""
+	})
 }
 
 func (f gatewayFamily) validatedDefaults(rawSurfaces, rawAsk string) ([]string, noticeroute.Ask, error) {

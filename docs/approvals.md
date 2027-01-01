@@ -297,6 +297,15 @@ notice held by the quiet hours is checked again when it is released.
 Both `gateway defaults` and `notice route` are refused to every session, steward and agent
 alike, and `gateway list` and `notice routes` are readable by viewers.
 
+`gateway place --gateway G --project P [--messages on|off] [--approvals on|off] [--turns on|off]`
+cuts or restores the streams of one place, a gateway salon bound to one project. `messages`
+is the replies of the session, `approvals` the approval asks, and `turns` the turn notices.
+At least one stream is required, and a refused value writes nothing. A place is refused when
+the gateway is not plugged or when no session of that project is open in that salon. A cut
+on a place does not touch the other places of the gateway. A reply to a person who writes
+from a cut salon still reaches that salon, and the event routes of `notice route` still apply
+on top of the cuts. The cuts are stored with the quiet hours and read at each send.
+
 During the window the daemon holds every notice it would send to a gateway. The
 rule is checked at each send: the account notices of new sessions, the project and
 turn notices of a session, the backend and compaction notices, the events that

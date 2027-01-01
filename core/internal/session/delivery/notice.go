@@ -143,7 +143,7 @@ func (d *Delivery) deliverNotice(parent context.Context, delivery noticeDelivery
 		d.holdNotice(parent, delivery)
 		return
 	}
-	if !d.Policy().Admits(delivery.notice, delivery.conv.Gateway) {
+	if !d.Policy().AdmitsIn(delivery.notice, d.PlaceOf(delivery.conv.Gateway)) {
 		d.log.Debug("notice cut by the notice routes for this gateway", keyCode, delivery.notice.Code, keyGateway, delivery.conv.Gateway)
 		return
 	}

@@ -46,6 +46,8 @@ type Needs struct {
 	Quiet    Quiet
 	Stamp    func(event contracts.Event) contracts.Event
 	Routing  func() noticeroute.Policy
+	PlaceOf  func(surface string) noticeroute.Place
+	Origin   func() noticeroute.Origin
 	Language func() i18n.Language
 	Spoken   func() i18n.Language
 	After    func(delay time.Duration) <-chan time.Time
@@ -132,9 +134,31 @@ func (d *Delivery) Emit(ctx context.Context, room audience.Room, event contracts
 	d.emitStamped(ctx, room, d.needs.Stamp(event))
 }
 
+// PlaceOf returns the salon of the gateway surface for the project of this session.
+func (d *Delivery) PlaceOf(surface string) noticeroute.Place {
+	if d.needs.PlaceOf == nil {
+		return noticeroute.Place{Surface: surface}
+	}
+	return d.needs.PlaceOf(surface)
+}
+
+func (d *Delivery) origin() noticeroute.Origin {
+	if d.needs.Origin == nil {
+		return noticeroute.Origin{}
+	}
+	return d.needs.Origin()
+}
+
 func (d *Delivery) routedTo(room audience.Room, event contracts.Event) bool {
-	status, isStatus := event.Body.(contracts.StatusNoticeEvent)
-	return !isStatus || d.Policy().Admits(status.Notice, room.Kind())
+	place := d.PlaceOf(room.Kind())
+	switch body := event.Body.(type) {
+	case contracts.StatusNoticeEvent:
+		return d.Policy().AdmitsIn(body.Notice, place)
+	case contracts.ReplyEvent:
+		return d.Policy().AdmitsReply(place, d.origin())
+	default:
+		return true
+	}
 }
 
 func (d *Delivery) emitStamped(ctx context.Context, room audience.Room, event contracts.Event) {

@@ -17229,12 +17229,42 @@
   {
     "id": "cli.usage.gateway.verbs",
     "description": "Usage line: the gateway verbs",
-    "other": "passerelles de discussion et défauts des nouvelles sessions : list, defaults"
+    "other": "passerelles de discussion et défauts des nouvelles sessions : list, defaults, place"
   },
   {
     "id": "cli.help.cmd.gateway.list",
     "description": "Help of the command gateway list",
     "other": "lister les passerelles de discussion branchées sur cet hôte et les défauts des nouvelles sessions"
+  },
+  {
+    "id": "cli.help.cmd.gateway.place",
+    "description": "Aide de la commande gateway place",
+    "other": "ce que reçoit le salon d'un projet depuis une passerelle : --messages, --approvals et --turns, on ou off"
+  },
+  {
+    "id": "cli.help.param.gateway.place.gateway",
+    "description": "Aide du paramètre gateway place --gateway",
+    "other": "la passerelle dont le salon est réglé"
+  },
+  {
+    "id": "cli.help.param.gateway.place.project",
+    "description": "Aide du paramètre gateway place --project",
+    "other": "le projet dont le salon est réglé"
+  },
+  {
+    "id": "cli.help.param.gateway.place.messages",
+    "description": "Aide du paramètre gateway place --messages",
+    "other": "on pour envoyer au salon les réponses et textes des sessions du projet, off pour les couper ; la réponse à un message écrit depuis ce salon arrive toujours"
+  },
+  {
+    "id": "cli.help.param.gateway.place.approvals",
+    "description": "Aide du paramètre gateway place --approvals",
+    "other": "on pour demander les approbations dans ce salon et y envoyer leurs rappels, off pour les couper ; une approbation reste toujours visible dans l'app"
+  },
+  {
+    "id": "cli.help.param.gateway.place.turns",
+    "description": "Aide du paramètre gateway place --turns",
+    "other": "on pour envoyer au salon les avis de fin et d'arrêt de tour, off pour les couper"
   },
   {
     "id": "cli.help.cmd.gateway.defaults",
@@ -17315,6 +17345,21 @@
     "id": "cli.host.fault.gateway_unknown",
     "description": "Refusal of the command gateway defaults with an unplugged gateway, Value and Allowed",
     "other": "passerelle {{.Value}} inconnue : branchées ici, {{.Allowed}} ; rien n'a été modifié"
+  },
+  {
+    "id": "cli.host.fault.place_nothing",
+    "description": "Refus de la commande gateway place sans aucun flux",
+    "other": "donne au moins un de --messages, --approvals, --turns : rien à modifier"
+  },
+  {
+    "id": "cli.host.fault.place_value",
+    "description": "Refus de la commande gateway place avec une valeur de flux inconnue, Value et Allowed",
+    "other": "valeur {{.Value}} inconnue pour un flux de salon : valeurs possibles {{.Allowed}} ; rien n'a été modifié"
+  },
+  {
+    "id": "cli.host.fault.place_unlinked",
+    "description": "Refus de la commande gateway place sans salon du projet sur la passerelle, Gateway et Project",
+    "other": "aucun salon du projet {{.Project}} sur la passerelle {{.Gateway}} : rien n'a été modifié"
   },
   {
     "id": "cli.host.fault.notice_event",

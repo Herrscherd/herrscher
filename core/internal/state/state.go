@@ -248,6 +248,7 @@ type State struct {
 	ApprovalRemind      string                         `json:"approvalRemind,omitempty"`
 	NoticeOff           map[noticeroute.Event][]string `json:"noticeOff,omitempty"`
 	RouteAsk            string                         `json:"routeAsk,omitempty"`
+	PlaceCuts           []placeCut                     `json:"placeCuts,omitempty"`
 	DefaultSurfaces     *[]string                      `json:"defaultSurfaces,omitempty"`
 	Sessions            []Session                      `json:"sessions"`
 	StatusMessageID     string                         `json:"statusMessageID,omitempty"`

@@ -7,6 +7,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/internal/approval/consent"
 	"github.com/Herrscherd/herrscher/core/internal/control"
+	"github.com/Herrscherd/herrscher/core/internal/noticeroute"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/outfiles"
@@ -18,6 +19,7 @@ func (t *sessionTable) equip(needs driverNeeds) driverNeeds {
 	needs.log = obs.Stderr(false)
 	needs.quiet = t.quiet
 	needs.routing = t.noticeRoutes
+	needs.placeOf = t.placeOf(needs.name)
 	needs.files = outfiles.NewBox(outfiles.Needs{Root: t.outboxRoot, MaxBytes: t.outboundMaxBytes, Log: slog.Default()})
 	needs.fileSenders = t.fileSenders
 	needs.keepsAccess = connectionview.KeepsAccess(t.store, needs.name)
@@ -32,6 +34,20 @@ func (t *sessionTable) equip(needs driverNeeds) driverNeeds {
 		needs.cursors, needs.kept = t.store, t.store
 	}
 	return needs
+}
+
+func (t *sessionTable) placeOf(session string) func(string) noticeroute.Place {
+	return func(surface string) noticeroute.Place {
+		return noticeroute.Place{Surface: surface, Project: t.projectOf(session)}
+	}
+}
+
+func (t *sessionTable) projectOf(session string) string {
+	if t.store == nil {
+		return ""
+	}
+	recorded, _ := t.store.FindSession(session)
+	return recorded.Project
 }
 
 func runSession(ctx context.Context, sessions *sessionTable, acc *control.Acceptor, asked *consent.Broker, needs driverNeeds) {

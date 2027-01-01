@@ -106,6 +106,7 @@ type Origin struct {
 type Policy struct {
 	Ask Ask
 	Off map[Event][]string
+	Cut map[Place][]Stream
 }
 
 // Admits reports whether notice goes to surface under the routes.

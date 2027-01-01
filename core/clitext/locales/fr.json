@@ -17332,6 +17332,11 @@
     "other": "{{.Field}} accepte un nombre entier à partir de 0, pas {{.Value}}"
   },
   {
+    "id": "cli.host.err.bot_no_presence_values",
+    "description": "Réponse d'une commande de l'hôte, passerelle qui ne donne aucune valeur de présence à choisir",
+    "other": "{{.Gateway}} ne donne pas les valeurs de présence de son bot, rien n'a été changé"
+  },
+  {
     "id": "cli.host.err.bot_line",
     "description": "Réponse d'une commande de l'hôte, texte de bot qui n'est pas une ligne courte, Field nomme l'option, Max la longueur maximale en caractères",
     "other": "{{.Field}} accepte une seule ligne de {{.Max}} caractères au plus"

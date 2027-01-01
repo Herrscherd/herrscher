@@ -18,7 +18,7 @@ const (
 	paramActivityText = "activity-text"
 )
 
-var errBotListUnread = errors.New("bot presence list not read in full")
+var errNoPresenceValues = errors.New("the gateway gives no presence value")
 
 type presenceInput struct {
 	Status   *string
@@ -94,12 +94,12 @@ func (c commands) checkPresence(ctx context.Context, name, kind string, presence
 	}
 	if err != nil {
 		slog.Warn("bot presence list not read", "agent", name, "gateway", kind, "err", err)
-		return c.failure(err, clitext.HostErrBotPlatform, clitext.Params{clitext.ParamGateway: kind})
+		return c.noPresenceValues(err, kind)
 	}
-	if standing.Partial {
-		return c.failure(errBotListUnread, clitext.HostErrBotPlatform, clitext.Params{clitext.ParamGateway: kind})
+	if err := c.checkOffered(kind, paramStatus, presence.Status, statusValues(standing.Statuses)); err != nil {
+		return err
 	}
-	return c.presenceChoices(presence, &standing)
+	return c.checkOffered(kind, paramActivity, presence.Activity, optionValues(standing.Activities))
 }
 
 func (c commands) readStanding(ctx context.Context, desk gateway.BotDesk, name string) (gateway.BotStanding, error) {
@@ -108,11 +108,18 @@ func (c commands) readStanding(ctx context.Context, desk gateway.BotDesk, name s
 	return desk.BotStanding(bounded, name, c.Language())
 }
 
-func (c commands) presenceChoices(presence presenceInput, standing *gateway.BotStanding) error {
-	if err := bots.CheckChoice(paramStatus, textOf(presence.Status, ""), statusValues(standing.Statuses)); err != nil {
-		return c.botRefused(err)
+func (c commands) noPresenceValues(cause error, kind string) error {
+	return c.failure(cause, clitext.HostErrBotNoPresenceValues, clitext.Params{clitext.ParamGateway: kind})
+}
+
+func (c commands) checkOffered(kind, field string, asked *string, offered []string) error {
+	if !nonEmpty(asked) {
+		return nil
 	}
-	if err := bots.CheckChoice(paramActivity, textOf(presence.Activity, ""), optionValues(standing.Activities)); err != nil {
+	if len(offered) == 0 {
+		return c.noPresenceValues(errNoPresenceValues, kind)
+	}
+	if err := bots.CheckChoice(field, *asked, offered); err != nil {
 		return c.botRefused(err)
 	}
 	return nil

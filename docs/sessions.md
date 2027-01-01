@@ -1398,8 +1398,8 @@ at most 128 characters, trimmed at its edges. An empty value keeps the default o
 platform. The activity text shows only together with an activity, and an activity only
 together with its text. These settings need a bot of the agent on that gateway: an agent
 that speaks through the gateway's own bot is refused before anything is written. A value
-the gateway does not offer is refused, and when the list of values cannot be read the
-presence is refused too, so nothing is stored. `--active` and the presence settings make
+the gateway does not offer is refused, and when the gateway does not give the list of
+values the presence is refused too, so nothing is stored. `--active` and the presence settings make
 the platform apply the change at once; when it does not answer, the rule is kept and the
 reply says that the gateway applies it later. `bot show` reports the stored settings as
 `presence.status`, `presence.activity` and `presence.activityText`.

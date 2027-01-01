@@ -17332,6 +17332,11 @@
     "other": "{{.Field}} takes a whole number from 0, not {{.Value}}"
   },
   {
+    "id": "cli.host.err.bot_no_presence_values",
+    "description": "Reply of a host command, a gateway that gives no presence value to choose from",
+    "other": "{{.Gateway}} does not give the presence values of its bot, nothing was changed"
+  },
+  {
     "id": "cli.host.err.bot_line",
     "description": "Reply of a host command, a bot text that is not one short line, Field names the flag, Max the longest length in characters",
     "other": "{{.Field}} takes one line of {{.Max}} characters at most"

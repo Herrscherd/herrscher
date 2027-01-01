@@ -63,19 +63,29 @@ func TestBotSetPresenceRefusesWhenTheListIsUnreadable(t *testing.T) {
 	opened := deskWithRin(t, runningGateway)
 	platform := presencePlatform(t, opened)
 	platform.err = errPlatformDown
-	requireKey(t, opened.refused(t, "bot", "set", "--name", rin, "--gateway", runningGateway, "--status", idleStatus), clitext.HostErrBotPlatform)
+	requireKey(t, opened.refused(t, "bot", "set", "--name", rin, "--gateway", runningGateway, "--status", idleStatus), clitext.HostErrBotNoPresenceValues)
 	if rule := storedRule(t, opened); rule.Status != "" {
 		t.Fatalf("a presence refused for an unread list was stored: %+v", rule)
 	}
 }
 
-func TestBotSetPresenceRefusesAPartialList(t *testing.T) {
+func TestBotSetPresenceRefusesWhenTheGatewayGivesNoValue(t *testing.T) {
+	opened := deskWithRin(t, runningGateway)
+	platform := presencePlatform(t, opened)
+	platform.standing.Activities = nil
+	requireKey(t, opened.refused(t, "bot", "set", "--name", rin, "--gateway", runningGateway, "--activity", playingActivity), clitext.HostErrBotNoPresenceValues)
+	if rule := storedRule(t, opened); rule.Activity != "" {
+		t.Fatalf("a presence refused for a missing list was stored: %+v", rule)
+	}
+}
+
+func TestBotSetPresenceIgnoresAnUnrelatedFactLeftUnread(t *testing.T) {
 	opened := deskWithRin(t, runningGateway)
 	platform := presencePlatform(t, opened)
 	platform.standing.Partial = true
-	requireKey(t, opened.refused(t, "bot", "set", "--name", rin, "--gateway", runningGateway, "--activity", playingActivity), clitext.HostErrBotPlatform)
-	if rule := storedRule(t, opened); rule.Activity != "" {
-		t.Fatalf("a presence refused for a partial list was stored: %+v", rule)
+	opened.must(t, "bot", "set", "--name", rin, "--gateway", runningGateway, "--activity", playingActivity)
+	if got := storedRule(t, opened).Activity; got != playingActivity {
+		t.Fatalf("activity = %q, want it stored since its list was read", got)
 	}
 }
 

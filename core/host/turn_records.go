@@ -94,7 +94,7 @@ func (m liveMarks) Finished(turnID, token string) {
 	m.records.turnPushes.AtTurnEnd(m.session.Name)
 }
 
-func (m liveMarks) Completed(turnID string, fromSession bool) {
+func (m liveMarks) Completed(_ string, fromSession bool) {
 	m.records.turnReviews.AtTurnEnd(m.session.Name, fromSession)
 }
 

@@ -155,7 +155,7 @@ func (w workTree) aheadOf(ctx context.Context, base string) (int, error) {
 }
 
 func (w workTree) dirty(ctx context.Context) (bool, error) {
-	out, err := w.git(ctx, w.dir, nil, "status", "--porcelain", "--untracked-files=no")
+	out, err := w.git(ctx, w.dir, nil, "status", "--porcelain")
 	if err != nil {
 		return false, err
 	}

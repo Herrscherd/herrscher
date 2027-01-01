@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -136,6 +138,16 @@ func TestTurnReviewIsSkippedForARemoteSession(t *testing.T) {
 func TestTurnReviewWaitsForACleanWorktree(t *testing.T) {
 	st, dir := readyTurn(t)
 	sessionforgetest.Write(t, dir, "uncommitted\n")
+	addReviewerSession(t, st)
+
+	assertNoTurnReview(t, turnDesk(t, st, turnDuo()), false, &reviewDelegate{reviewer: reviewerSession})
+}
+
+func TestTurnReviewWaitsForUntrackedFilesToBeCommitted(t *testing.T) {
+	st, dir := readyTurn(t)
+	if err := os.WriteFile(filepath.Join(dir, "draft.txt"), []byte("draft\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	addReviewerSession(t, st)
 
 	assertNoTurnReview(t, turnDesk(t, st, turnDuo()), false, &reviewDelegate{reviewer: reviewerSession})

@@ -1512,7 +1512,7 @@ With `turn`, the default reviewer starts on the HEAD commit at the end of each t
 completed: a turn that failed or was interrupted starts nothing. The review starts only when
 the default reviewer is set and is not the agent of the session, the session is not
 delegated, runs on this host, and has its own isolated worktree without any uncommitted
-change to its tracked files, and HEAD is ahead of the base branch, differs from the
+change or untracked file, and HEAD is ahead of the base branch, differs from the
 last commit reviewed, and has no review running. A turn that another session started never
 starts a review, so that a reviewer cannot answer itself forever. The review runs in the
 background, bounded by the spawn limit, and the daemon cancels it and waits for it when it

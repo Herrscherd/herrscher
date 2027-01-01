@@ -33,6 +33,7 @@ type chatGateway struct {
 	chats    []gateway.AdmittedChat
 	listErr  error
 	blocks   bool
+	untitled bool
 	admitted []string
 }
 
@@ -44,6 +45,9 @@ func (g *chatGateway) AdmittedChats(ctx context.Context) ([]gateway.AdmittedChat
 	if g.blocks {
 		<-ctx.Done()
 		return nil, ctx.Err()
+	}
+	if g.untitled {
+		<-ctx.Done()
 	}
 	return g.chats, g.listErr
 }
@@ -200,6 +204,18 @@ func TestASlowChatListLeavesChatsOutAtItsDeadline(t *testing.T) {
 	family.chatWait = time.Millisecond
 	if row := rowNamed(t, listingOf(operatorContext(), t, family)); row.Chats != nil {
 		t.Fatalf("chats = %+v, want none past the deadline", row.Chats)
+	}
+}
+
+func TestChatsWhoseTitlesCameTooLateStayListed(t *testing.T) {
+	gate := newChatGateway()
+	gate.untitled = true
+	gate.chats = []gateway.AdmittedChat{{ID: admittedChat, Shared: true}}
+	family, _ := chatFamily(t, gate, allowedConfig())
+	family.chatWait = time.Millisecond
+	row := rowNamed(t, listingOf(operatorContext(), t, family))
+	if row.Chats == nil || len(*row.Chats) != 1 || (*row.Chats)[0].ID != admittedChat {
+		t.Fatalf("chats = %+v, want the chat kept without its title", row.Chats)
 	}
 }
 

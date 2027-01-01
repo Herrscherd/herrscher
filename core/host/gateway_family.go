@@ -1,7 +1,6 @@
 package host
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"log/slog"
@@ -345,8 +344,8 @@ func (f gatewayFamily) listing(ctx context.Context) (gatewayListing, error) {
 	return listing, nil
 }
 
-func (f gatewayFamily) rowOf(ctx context.Context, gw gateway.Gateway, policy noticeroute.Policy, operator bool, person string) gatewayRow {
-	manifest := gw.Manifest()
+func (f gatewayFamily) rowOf(ctx context.Context, surface gateway.Gateway, policy noticeroute.Policy, operator bool, person string) gatewayRow {
+	manifest := surface.Manifest()
 	enabled := f.store.GatewayEnabled(manifest.Kind)
 	row := gatewayRow{
 		Name:        manifest.Kind,
@@ -357,21 +356,21 @@ func (f gatewayFamily) rowOf(ctx context.Context, gw gateway.Gateway, policy not
 	}
 	if operator {
 		row.Token = f.tokenOf(ctx, manifest.Kind)
-		row.Chats = f.chatsOf(ctx, gw)
+		row.Chats = f.chatsOf(ctx, surface)
 	}
 	return row
 }
 
-func (f gatewayFamily) chatsOf(ctx context.Context, gw gateway.Gateway) *[]gatewayChat {
-	gate, ok := gateway.ChatGateOf(gw)
+func (f gatewayFamily) chatsOf(ctx context.Context, surface gateway.Gateway) *[]gatewayChat {
+	gate, ok := gateway.ChatGateOf(surface)
 	if !ok {
 		return nil
 	}
 	readCtx, cancel := context.WithTimeout(ctx, f.chatWait)
 	defer cancel()
 	chats, err := gate.AdmittedChats(readCtx)
-	if cause := cmp.Or(err, readCtx.Err()); cause != nil {
-		slog.Warn("gateway chats not read, the list leaves them out", "gateway", gw.Manifest().Kind, "err", cause)
+	if err != nil {
+		slog.Warn("gateway chats not read, the list leaves them out", "gateway", surface.Manifest().Kind, "err", err)
 		return nil
 	}
 	listed := make([]gatewayChat, 0, len(chats))

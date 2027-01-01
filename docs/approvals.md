@@ -282,13 +282,14 @@ is set.
 Each gateway also carries `receives`, the deliveries it gets under the routes: `messages`,
 `approvals`, `turns` and `ci`, in that order. It is `[]` when the gateway is switched off. For
 the operator alone, a gateway that can list its chats carries `chats`, the chats it listens to
-as `{"id","title","shared"}`, with `title` left out when empty. The read is bounded: when the
-platform does not answer in time, or fails, `chats` is left out and the rest of the list is
-kept. A gateway without that port has no `chats` field at all.
+as `{"id","title","shared"}`, with `title` left out when it is not known. The read is bounded: a
+title that does not come in time is left out, and when the gateway cannot give its chats at all,
+`chats` is left out and the rest of the list is kept. A gateway that cannot list its chats has no
+`chats` field at all.
 
 `gateway allow --gateway <name> --chat <id>` admits one chat to a gateway that admits chats one
-by one, and keeps it across restarts. The chat is stored as a secret in the vault, since its
-name carries no clear marker. A gateway that cannot listen to the chat, or that admits no chats
+by one, and keeps it across restarts. The setting goes to the vault, so the list of settings
+shows it masked. A gateway that cannot listen to the chat, or that admits no chats
 one by one, refuses and writes nothing. The daemon reads the vault at start, and a variable
 already set in its environment wins over the stored value.
 

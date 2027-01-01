@@ -17304,7 +17304,7 @@
   {
     "id": "cli.help.param.gateway.allow.chat",
     "description": "Aide du paramètre gateway allow --chat",
-    "other": "l'identifiant du chat à admettre, tel que gateway list le montre"
+    "other": "l'identifiant que la plateforme de discussion donne au chat à admettre"
   },
   {
     "id": "cli.help.cmd.gateway.defaults",

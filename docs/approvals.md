@@ -279,6 +279,20 @@ alone: `hint` is the first four characters of the secret the plugin declares, an
 where it is kept (`vault`). The secret itself is never printed, and `token` is absent when none
 is set.
 
+Each gateway also carries `receives`, the deliveries it gets under the routes: `messages`,
+`approvals`, `turns` and `ci`, in that order. It is `[]` when the gateway is switched off. For
+the operator alone, a gateway that can list its chats carries `chats`, the chats it listens to
+as `{"id","title","shared"}`, with `title` left out when it is not known. The read is bounded: a
+title that does not come in time is left out, and when the gateway cannot give its chats at all,
+`chats` is left out and the rest of the list is kept. A gateway that cannot list its chats has no
+`chats` field at all.
+
+`gateway allow --gateway <name> --chat <id>` admits one chat to a gateway that admits chats one
+by one, and keeps it across restarts. The setting goes to the vault, so the list of settings
+shows it masked. A gateway that cannot listen to the chat, or that admits no chats
+one by one, refuses and writes nothing. The daemon reads the vault at start, and a variable
+already set in its environment wins over the stored value.
+
 `gateway defaults --surfaces chat,other --ask everywhere|active|app` sets the gateways
 a new session is bound to and where an approval is asked. `--surfaces app` binds no
 gateway. Once saved, the choice replaces the boot defaults of the daemon, and a gateway

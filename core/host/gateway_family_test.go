@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -12,13 +13,15 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
+const testChatWait = time.Second
+
 func gatewayFamilyFor(t *testing.T, boot []string) gatewayFamily {
 	t.Helper()
 	st, err := state.LoadState(filepath.Join(t.TempDir(), "state.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	return gatewayFamily{store: st, sessions: &sessionTable{messages: clitext.NewMessages()}, boot: boot}
+	return gatewayFamily{store: st, sessions: &sessionTable{messages: clitext.NewMessages()}, boot: boot, chatWait: testChatWait}
 }
 
 func TestNewSessionsKeepTheBootDefaultsUntilAChoiceIsSaved(t *testing.T) {

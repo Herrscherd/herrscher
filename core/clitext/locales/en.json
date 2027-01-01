@@ -17239,7 +17239,7 @@
   {
     "id": "cli.usage.gateway.verbs",
     "description": "Usage line: the gateway verbs",
-    "other": "chat gateways and the defaults of new sessions: list, defaults, place, set"
+    "other": "chat gateways and the defaults of new sessions: list, defaults, place, set, allow"
   },
   {
     "id": "cli.help.cmd.gateway.list",
@@ -17290,6 +17290,21 @@
     "id": "cli.help.param.gateway.set.enabled",
     "description": "Help of the parameter gateway set --enabled",
     "other": "on to switch the gateway on, off to switch it off"
+  },
+  {
+    "id": "cli.help.cmd.gateway.allow",
+    "description": "Help of the command gateway allow",
+    "other": "let a chat gateway listen to one chat, the admission kept across restarts"
+  },
+  {
+    "id": "cli.help.param.gateway.allow.gateway",
+    "description": "Help of the parameter gateway allow --gateway",
+    "other": "the chat gateway that listens to the chat, named as gateway list names it"
+  },
+  {
+    "id": "cli.help.param.gateway.allow.chat",
+    "description": "Help of the parameter gateway allow --chat",
+    "other": "the identifier the chat platform gives to the chat to admit"
   },
   {
     "id": "cli.help.cmd.gateway.defaults",
@@ -17380,6 +17395,16 @@
     "id": "cli.host.fault.gateway_set_value",
     "description": "Refusal of the command gateway set with a value that is neither on nor off, Value and Allowed",
     "other": "value {{.Value}} is not a switch: allowed values are {{.Allowed}}; nothing was changed"
+  },
+  {
+    "id": "cli.host.fault.gateway_no_chats",
+    "description": "Refusal of the command gateway allow on a gateway that admits no chat one by one, Gateway",
+    "other": "gateway {{.Gateway}} does not admit chats one by one: nothing was changed"
+  },
+  {
+    "id": "cli.host.fault.chat_refused",
+    "description": "Refusal of the command gateway allow with a chat this gateway cannot listen to, Chat",
+    "other": "this gateway cannot listen to chat {{.Chat}}: nothing was changed"
   },
   {
     "id": "cli.host.fault.place_value",

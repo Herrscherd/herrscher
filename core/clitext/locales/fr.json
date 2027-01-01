@@ -17239,7 +17239,7 @@
   {
     "id": "cli.usage.gateway.verbs",
     "description": "Usage line: the gateway verbs",
-    "other": "passerelles de discussion et défauts des nouvelles sessions : list, defaults, place, set"
+    "other": "passerelles de discussion et défauts des nouvelles sessions : list, defaults, place, set, allow"
   },
   {
     "id": "cli.help.cmd.gateway.list",
@@ -17290,6 +17290,21 @@
     "id": "cli.help.param.gateway.set.enabled",
     "description": "Aide du paramètre gateway set --enabled",
     "other": "on pour allumer la passerelle, off pour la couper"
+  },
+  {
+    "id": "cli.help.cmd.gateway.allow",
+    "description": "Aide de la commande gateway allow",
+    "other": "faire écouter un chat à une passerelle de discussion, l'admission tient après un redémarrage"
+  },
+  {
+    "id": "cli.help.param.gateway.allow.gateway",
+    "description": "Aide du paramètre gateway allow --gateway",
+    "other": "la passerelle de discussion qui écoute le chat, nommée comme gateway list la nomme"
+  },
+  {
+    "id": "cli.help.param.gateway.allow.chat",
+    "description": "Aide du paramètre gateway allow --chat",
+    "other": "l'identifiant que la plateforme de discussion donne au chat à admettre"
   },
   {
     "id": "cli.help.cmd.gateway.defaults",
@@ -17380,6 +17395,16 @@
     "id": "cli.host.fault.gateway_set_value",
     "description": "Refus de la commande gateway set avec une valeur qui n'est ni on ni off, Value et Allowed",
     "other": "valeur {{.Value}} non valable pour un interrupteur : valeurs possibles {{.Allowed}} ; rien n'a été modifié"
+  },
+  {
+    "id": "cli.host.fault.gateway_no_chats",
+    "description": "Refus de la commande gateway allow sur une passerelle qui n'admet pas les chats un par un, Gateway",
+    "other": "la passerelle {{.Gateway}} n'admet pas les chats un par un : rien n'a été modifié"
+  },
+  {
+    "id": "cli.host.fault.chat_refused",
+    "description": "Refus de la commande gateway allow avec un chat que cette passerelle ne peut pas écouter, Chat",
+    "other": "cette passerelle ne peut pas écouter le chat {{.Chat}} : rien n'a été modifié"
   },
   {
     "id": "cli.host.fault.place_value",

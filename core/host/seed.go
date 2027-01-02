@@ -202,10 +202,11 @@ func (r oneShotSeedRuntime) answer(ctx context.Context, sess state.Session, orch
 	}
 	dir := launchcmd.RunFolder(sess.Dir, sess.Worktree)
 	session := bridge.Session{
-		Channel: sess.ChannelID,
-		Dir:     dir,
-		Budgets: agentlaunch.Budgets(statedir.DefaultAgents(), sess.Agent, agentlaunch.RecallSettings(statedir.DefaultStatePath())),
-		Skills:  agentlaunch.Skills(ctx, statedir.DefaultStatePath(), dir, sess.Name),
+		Channel:  sess.ChannelID,
+		Dir:      dir,
+		Budgets:  agentlaunch.Budgets(statedir.DefaultAgents(), sess.Agent, agentlaunch.RecallSettings(statedir.DefaultStatePath())),
+		Skills:   agentlaunch.Skills(ctx, statedir.DefaultStatePath(), dir, sess.Name),
+		MCPCalls: agentlaunch.MCPCalls(statedir.DefaultStatePath(), sess.Name),
 	}
 	return bridge.RunUntilClosed(ctx, Logger(false).With("component", "bridge"), session, func(string) (backend.Backend, error) {
 		return r.backendFactory()(ctx, sess)

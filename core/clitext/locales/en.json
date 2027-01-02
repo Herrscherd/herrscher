@@ -10728,6 +10728,11 @@
     "other": "list the MCP servers the providers' config files declare, without registering them"
   },
   {
+    "id": "cli.help.cmd.mcp.providers",
+    "description": "Help of the command mcp providers",
+    "other": "list the provider files the sessions of this machine write, and whether each one is up to date"
+  },
+  {
     "id": "cli.help.param.mcp.name",
     "description": "Help of the --name param of the MCP commands",
     "other": "the name of the MCP server"
@@ -10827,6 +10832,41 @@
     "id": "cli.mcp.discover.parse",
     "description": "Line of mcp discover for a provider file that declares no valid server, Label is its path under ~",
     "other": "{{.Label}}: the file declares no valid server, so none is listed"
+  },
+  {
+    "id": "cli.mcp.providers.line",
+    "description": "One provider of mcp providers, Name its display name, Label its file in the worktree, State its state",
+    "other": "{{.Name}}: {{.Label}} is {{.State}}"
+  },
+  {
+    "id": "cli.mcp.providers.none",
+    "description": "Output of mcp providers when no provider declares a file for the worktree",
+    "other": "no provider declares a file for the worktree"
+  },
+  {
+    "id": "cli.mcp.providers.tracked",
+    "description": "Suffix of a line of mcp providers, the file is tracked by git",
+    "other": "(tracked by git)"
+  },
+  {
+    "id": "cli.mcp.providers.state.current",
+    "description": "State word of mcp providers, the file matches what the session would write",
+    "other": "current"
+  },
+  {
+    "id": "cli.mcp.providers.state.stale",
+    "description": "State word of mcp providers, the file differs from what the session would write",
+    "other": "stale"
+  },
+  {
+    "id": "cli.mcp.providers.state.consent",
+    "description": "State word of mcp providers, a question about the tracked file waits for an answer",
+    "other": "waiting for consent"
+  },
+  {
+    "id": "cli.mcp.providers.state.failed",
+    "description": "State word of mcp providers, the file cannot be read or its footprint does not match",
+    "other": "failed"
   },
   {
     "id": "cli.mcp.list.line",

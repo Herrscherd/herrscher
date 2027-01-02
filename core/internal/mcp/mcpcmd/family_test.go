@@ -133,6 +133,7 @@ type setup struct {
 	lang      i18n.Language
 	home      string
 	engines   []declaration.MCPEngine
+	providers func(context.Context, func(string) (string, bool)) []mcpcmd.ProviderLook
 }
 
 type desk struct {
@@ -191,6 +192,7 @@ func (d *desk) mount(t *testing.T, given setup) *cli.Registry {
 		Links:       given.links,
 		Home:        func() (string, error) { return d.home, nil },
 		Engines:     func() []declaration.MCPEngine { return given.engines },
+		Providers:   given.providers,
 	})
 	if err != nil {
 		t.Fatal(err)

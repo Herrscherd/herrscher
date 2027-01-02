@@ -530,11 +530,25 @@ func (w Workspaces) Stage(ctx context.Context, profile Agent, worktreePath, herr
 	if err != nil {
 		return nil, err
 	}
-	contents := make(map[string][]byte, len(prepared.files))
-	for _, file := range prepared.files {
+	return contentsOf(prepared.files), nil
+}
+
+// StageMCP prepares the files a session without an agent holds for its selected servers and returns them in memory, writing none of them into the worktree.
+func (w Workspaces) StageMCP(ctx context.Context, session SessionWorkspace) (map[string][]byte, error) {
+	input := workspaceInput{worktree: session.Worktree, bin: SelfBin(), hooks: session.Approvals, hookWait: w.HookWait, selfTools: !w.SelfToolsOff && !session.Selection.SelfToolsOff, servers: session.Selection.Servers}
+	prepared, err := prepareStagedWorkspace(ctx, session.Kind, input)
+	if err != nil {
+		return nil, err
+	}
+	return contentsOf(prepared.files), nil
+}
+
+func contentsOf(files []providerFile) map[string][]byte {
+	contents := make(map[string][]byte, len(files))
+	for _, file := range files {
 		contents[file.rel] = file.content
 	}
-	return contents, nil
+	return contents
 }
 
 // SessionWorkspace is the workspace of a session without an agent: its worktree, the backend kind it launches, the MCP servers selected for it, and whether it asked for approvals.

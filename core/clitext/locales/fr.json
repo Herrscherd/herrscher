@@ -10713,6 +10713,11 @@
     "other": "liste les serveurs MCP déclarés par les fichiers de config des providers, sans les enregistrer"
   },
   {
+    "id": "cli.help.cmd.mcp.providers",
+    "description": "Aide de la commande mcp providers",
+    "other": "lister les fichiers de provider qu'écrivent les sessions de cette machine, et si chacun est à jour"
+  },
+  {
     "id": "cli.help.param.mcp.name",
     "description": "Help of the --name param of the MCP commands",
     "other": "le nom du serveur MCP"
@@ -10812,6 +10817,41 @@
     "id": "cli.mcp.discover.parse",
     "description": "Ligne de mcp discover pour un fichier de provider qui ne déclare aucun serveur valide, Label est son chemin sous ~",
     "other": "{{.Label}} : le fichier ne déclare aucun serveur valide, aucun n'est listé"
+  },
+  {
+    "id": "cli.mcp.providers.line",
+    "description": "Un provider de mcp providers, Name son nom affiché, Label son fichier dans le worktree, State son état",
+    "other": "{{.Name}} : {{.Label}} est {{.State}}"
+  },
+  {
+    "id": "cli.mcp.providers.none",
+    "description": "Sortie de mcp providers quand aucun provider ne déclare de fichier pour le worktree",
+    "other": "aucun provider ne déclare de fichier dans le worktree"
+  },
+  {
+    "id": "cli.mcp.providers.tracked",
+    "description": "Suffixe d'une ligne de mcp providers, le fichier est suivi par git",
+    "other": "(suivi par git)"
+  },
+  {
+    "id": "cli.mcp.providers.state.current",
+    "description": "Mot d'état de mcp providers, le fichier correspond à ce que la session écrirait",
+    "other": "à jour"
+  },
+  {
+    "id": "cli.mcp.providers.state.stale",
+    "description": "Mot d'état de mcp providers, le fichier diffère de ce que la session écrirait",
+    "other": "périmé"
+  },
+  {
+    "id": "cli.mcp.providers.state.consent",
+    "description": "Mot d'état de mcp providers, une question sur le fichier suivi attend une réponse",
+    "other": "en attente de consentement"
+  },
+  {
+    "id": "cli.mcp.providers.state.failed",
+    "description": "Mot d'état de mcp providers, le fichier ne se lit pas ou son empreinte ne correspond pas",
+    "other": "en échec"
   },
   {
     "id": "cli.mcp.list.line",

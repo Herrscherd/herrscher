@@ -24,18 +24,19 @@ import (
 const FamilyName = "mcp"
 
 const (
-	verbAdd      = "add"
-	verbConnect  = "connect"
-	verbDiscover = "discover"
-	verbDisable  = "disable"
-	verbEnable   = "enable"
-	verbHeader   = "header"
-	verbImport   = "import"
-	verbList     = "list"
-	verbRemove   = "remove"
-	verbRestart  = "restart"
-	verbRule     = "rule"
-	verbWeight   = "weight"
+	verbAdd       = "add"
+	verbConnect   = "connect"
+	verbDiscover  = "discover"
+	verbDisable   = "disable"
+	verbEnable    = "enable"
+	verbHeader    = "header"
+	verbImport    = "import"
+	verbList      = "list"
+	verbProviders = "providers"
+	verbRemove    = "remove"
+	verbRestart   = "restart"
+	verbRule      = "rule"
+	verbWeight    = "weight"
 )
 
 const (
@@ -68,6 +69,7 @@ type Needs struct {
 	Links       io.Writer
 	Home        func() (string, error)
 	Engines     func() []declaration.MCPEngine
+	Providers   func(ctx context.Context, relOf func(kind string) (string, bool)) []ProviderLook
 }
 
 type commands struct {
@@ -88,6 +90,7 @@ func Family(needs Needs) (command.FamilyNode, error) {
 		verbs.header(cli.TreeName(verbHeader, &failures)),
 		verbs.importFile(cli.TreeName(verbImport, &failures)),
 		verbs.list(cli.TreeName(verbList, &failures)),
+		verbs.providers(cli.TreeName(verbProviders, &failures)),
 		verbs.remove(cli.TreeName(verbRemove, &failures)),
 		verbs.restart(cli.TreeName(verbRestart, &failures)),
 		verbs.rule(cli.TreeName(verbRule, &failures)),

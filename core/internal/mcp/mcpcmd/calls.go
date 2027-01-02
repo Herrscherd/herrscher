@@ -11,7 +11,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpcalls"
 )
 
-// callsReport is what the MCP calls came to over the retention: the usage of each server per agent, the day files that could not be read, and whether the calls could be read at all.
 type callsReport struct {
 	usages     map[string][]mcpcalls.Usage
 	unreadable []string
@@ -46,7 +45,6 @@ func (c commands) now() time.Time {
 	return c.Clock()
 }
 
-// rowsOf returns the usage of the server per agent the caller may see, sorted by agent. An agent keeping the server gets a row of zero calls too, unless a day file could not be read, which would hide calls it may have made.
 func (r callsReport) rowsOf(server string, agentUse map[string][]string) []mcpcalls.Usage {
 	rows := make([]mcpcalls.Usage, 0, len(r.usages[server]))
 	for _, usage := range r.usages[server] {

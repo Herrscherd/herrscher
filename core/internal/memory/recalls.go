@@ -40,10 +40,11 @@ type pending struct {
 	counted bool
 	recalls map[string][]time.Time
 	turns   []CountedTurn
+	used    *int
 }
 
 func (p *pending) empty() bool {
-	return !p.counted && len(p.recalls) == 0 && len(p.turns) == 0
+	return !p.counted && len(p.recalls) == 0 && len(p.turns) == 0 && p.used == nil
 }
 
 // New returns the recalls that continue what the ledger of needs holds. An unreadable ledger is logged and left as it is.
@@ -74,11 +75,11 @@ func (r *Recalls) Observe(event contracts.Event) {
 	if !isReply {
 		return
 	}
-	counted, keys := recalledBy(reply.Injected)
+	block := memoryBlockOf(reply.Injected)
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.pending.counted = r.pending.counted || counted
-	if len(keys) == 0 {
+	r.pending.counted = r.pending.counted || block.counted
+	if !block.received() {
 		return
 	}
 	if event.TurnID == "" {
@@ -90,9 +91,13 @@ func (r *Recalls) Observe(event contracts.Event) {
 		return
 	}
 	r.seen[turn] = true
+	r.pending.used = &block.tokens
+	if len(block.keys) == 0 {
+		return
+	}
 	moment := r.needs.Now()
 	r.pending.turns = lastOf(append(r.pending.turns, CountedTurn{ID: turn, At: moment}))
-	for _, key := range keys {
+	for _, key := range block.keys {
 		r.pending.recalls[key] = lastOf(append(r.pending.recalls[key], moment))
 	}
 }
@@ -143,18 +148,29 @@ func (r *Recalls) FlushLogged(ctx context.Context) {
 	}
 }
 
-func recalledBy(parts []contracts.InjectedPart) (bool, []string) {
-	var counted bool
-	var keys []string
+type memoryBlock struct {
+	counted bool
+	keys    []string
+	tokens  int
+}
+
+func memoryBlockOf(parts []contracts.InjectedPart) memoryBlock {
+	var block memoryBlock
 	for index := range parts {
 		if parts[index].Part != contracts.ContextMemory {
 			continue
 		}
-		counted = counted || parts[index].Items != nil
-		keys = append(keys, parts[index].Keys...)
+		block.counted = block.counted || parts[index].Items != nil
+		block.keys = append(block.keys, parts[index].Keys...)
+		block.tokens += parts[index].Tokens
 	}
-	slices.Sort(keys)
-	return counted, slices.Compact(keys)
+	slices.Sort(block.keys)
+	block.keys = slices.Compact(block.keys)
+	return block
+}
+
+func (b memoryBlock) received() bool {
+	return b.tokens > 0 || len(b.keys) > 0
 }
 
 // WithoutKeys returns parts without the keys of the memories they carry.

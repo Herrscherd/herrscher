@@ -19,12 +19,13 @@ type CountedTurn struct {
 	At time.Time
 }
 
-// Counts is what the ledger holds. Counted reports whether the orchestrator says which memories it recalls: without it no count is known. Forgotten holds when a memory was forgotten since the last recalls were added, and Turns the last turns already counted.
+// Counts is what the ledger holds. Counted reports whether the orchestrator says which memories it recalls: without it no count is known. Forgotten holds when a memory was forgotten since the last recalls were added, and Turns the last turns already counted. Used is the estimated size of the memory block of the last turn that received one, nil until a turn did.
 type Counts struct {
 	Counted   bool
 	Memories  map[string]Tally
 	Forgotten map[string]time.Time
 	Turns     []CountedTurn
+	Used      *int
 }
 
 // Of returns the tally of the memory at key, and whether recalls are counted at all: a memory never recalled then has an empty tally.
@@ -48,6 +49,10 @@ func (c *Counts) add(seen pending) {
 	c.Counted = c.Counted || seen.counted
 	for key, times := range seen.recalls {
 		c.recall(key, times)
+	}
+	if seen.used != nil {
+		used := *seen.used
+		c.Used = &used
 	}
 	c.Forgotten = nil
 	c.Turns = lastOf(append(c.Turns, seen.turns...))

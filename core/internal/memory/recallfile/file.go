@@ -41,6 +41,7 @@ type stored struct {
 	Memories  map[string]storedTally `json:"memories"`
 	Forgotten map[string]time.Time   `json:"forgotten,omitempty"`
 	Turns     []storedTurn           `json:"turns,omitempty"`
+	Used      *int                   `json:"usedTokens,omitempty"`
 }
 
 // Beside returns the ledger that lies next to the state file at statePath, and the zero File without one.
@@ -96,7 +97,11 @@ func (f File) Change(ctx context.Context, edit func(*memory.Counts)) error {
 }
 
 func (f File) lock(ctx context.Context) (func(), error) {
-	dir, base := filepath.Split(f.path)
+	return lockBeside(ctx, f.path)
+}
+
+func lockBeside(ctx context.Context, path string) (func(), error) {
+	dir, base := filepath.Split(path)
 	root, err := os.OpenRoot(filepath.Clean(dir))
 	if err != nil {
 		return nil, err
@@ -112,7 +117,7 @@ func (f File) lock(ctx context.Context) (func(), error) {
 }
 
 func (s *stored) counts() memory.Counts {
-	counts := memory.Counts{Counted: s.Counted, Forgotten: s.Forgotten, Memories: make(map[string]memory.Tally, len(s.Memories))}
+	counts := memory.Counts{Counted: s.Counted, Forgotten: s.Forgotten, Memories: make(map[string]memory.Tally, len(s.Memories)), Used: s.Used}
 	for key, tally := range s.Memories {
 		counts.Memories[key] = memory.Tally(tally)
 	}
@@ -123,7 +128,7 @@ func (s *stored) counts() memory.Counts {
 }
 
 func storedOf(counts memory.Counts) stored {
-	kept := stored{Counted: counts.Counted, Forgotten: counts.Forgotten, Memories: make(map[string]storedTally, len(counts.Memories))}
+	kept := stored{Counted: counts.Counted, Forgotten: counts.Forgotten, Memories: make(map[string]storedTally, len(counts.Memories)), Used: counts.Used}
 	for key, tally := range counts.Memories {
 		kept.Memories[key] = storedTally{Recalls: tally.Recalls, Last: tally.Last.UTC().Truncate(time.Second)}
 	}

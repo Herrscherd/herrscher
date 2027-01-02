@@ -16,7 +16,7 @@ type RosterNeeds struct {
 	Voices              *Directory
 	Tokens              TokenVault
 	LiveBots            LiveBots
-	Names               AgentNames
+	Names               Names
 	Connectors          ConnectorAccess
 	IssueAgents         func() (map[string]string, error)
 	Gateways            func() []string

@@ -22,12 +22,12 @@ func NewSignature(incarnation, agent string) *Signature {
 	return &Signature{incarnation: incarnation, agent: agent}
 }
 
-// RenameAgent makes what follows carry the name to instead of from when the signature names from.
-func (s *Signature) RenameAgent(from, to string) {
+// RenameAgent makes what follows carry newName when the signature carries name.
+func (s *Signature) RenameAgent(name, newName string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.agent == from {
-		s.agent = to
+	if s.agent == name {
+		s.agent = newName
 	}
 }
 

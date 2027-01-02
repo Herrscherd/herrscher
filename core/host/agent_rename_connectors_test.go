@@ -9,10 +9,12 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher-contracts/connector"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
+	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -65,7 +67,7 @@ func renameConnectorsDesk(t *testing.T, configBody string) (*cli.Registry, *stat
 }
 
 const renameTriggersConfig = `{"issueTriggers": {
-  "forge.example.test/o/a": {"labels": ["bug"], "agent": "rin"},
+  "forge.example.test/o/a": {"labels": ["bug"], "agent": "Rin"},
   "forge.example.test/o/b": {"labels": ["bug"], "agent": "other"}
 }}`
 
@@ -128,6 +130,39 @@ func TestAgentRenameSucceedsAndNamesNothingWhenTheConfigIsUnreadable(t *testing.
 		t.Fatalf("reply = %s, want no trigger named from an unreadable config", text)
 	}
 	box, err := connectors.Open(partDir, renameBoxFamily).Find("box")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if box.AccessOf("ren") != connectors.AccessRead {
+		t.Fatalf("ren holds %v on box, want the read access rin held", box.AccessOf("ren"))
+	}
+}
+
+func TestTheCommandTreeGivesAgentRenameTheInstalledFamilies(t *testing.T) {
+	useVaultState(t)
+	registry, engines := operatorRegistryWithConnectors(t, []*connector.Connector{connectorstest.New(t, "alpha").Connector()})
+	if _, err := engines.agents.Create(agent.CreateSpec{Name: "rin", Soul: "soul"}); err != nil {
+		t.Fatal(err)
+	}
+	families := engines.connectors.families.Names()
+	if len(families) == 0 {
+		t.Fatal("the registry hosts no connector")
+	}
+	catalog := connectors.Open(engines.partDir, families[0])
+	if err := catalog.Add(t.Context(), connectors.Instance{
+		Name:    "box",
+		Kind:    "imap",
+		Default: connectors.AccessNone,
+		Agents:  map[string]connectors.Access{"rin": connectors.AccessRead},
+	}, nil, ""); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := registry.Dispatch(WithLocalOperator(t.Context()), []string{"agent", "rename", "--name=rin", "--new-name=ren"}); err != nil {
+		t.Fatal(err)
+	}
+
+	box, err := catalog.Find("box")
 	if err != nil {
 		t.Fatal(err)
 	}

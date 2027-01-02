@@ -1,8 +1,9 @@
 package state
 
 import (
+	"maps"
 	"path/filepath"
-	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/internal/forge"
@@ -41,7 +42,7 @@ func seedAgentNames(s *State) error {
 	return err
 }
 
-func TestRenameAgentFollowsItsSessionsSchedulesAndSettings(t *testing.T) {
+func TestRenameAgentFollowsItsSessions(t *testing.T) {
 	s := NewState(filepath.Join(t.TempDir(), "state.json"))
 	must(t, seedAgentNames(s))
 	must(t, s.RenameAgent("old", "fresh"))
@@ -70,16 +71,23 @@ func TestRenameAgentFollowsItsSessionsSchedulesAndSettings(t *testing.T) {
 	if other.Agent != "keep" || other.MemoryAgent != "keep" || other.AgentReview.Agent != "keep" {
 		t.Fatalf("other session = %+v, want its agent untouched", other)
 	}
+}
+
+func TestRenameAgentFollowsItsSchedulesAndSettings(t *testing.T) {
+	s := NewState(filepath.Join(t.TempDir(), "state.json"))
+	must(t, seedAgentNames(s))
+	must(t, s.RenameAgent("old", "fresh"))
+
 	if got := s.Schedules[0].Agent; got != "fresh" {
 		t.Fatalf("daily schedule agent = %q, want fresh", got)
 	}
 	if got := s.Schedules[1].Agent; got != "keep" {
 		t.Fatalf("weekly schedule agent = %q, want keep", got)
 	}
-	if got := s.MCPAgentUse; !reflect.DeepEqual(got, map[string][]string{"fresh": {"docs"}, "keep": {"wiki"}}) {
+	if got := s.MCPAgentUse; !maps.EqualFunc(got, map[string][]string{"fresh": {"docs"}, "keep": {"wiki"}}, slices.Equal[[]string]) {
 		t.Fatalf("MCP agent use = %v, want the old set under fresh and keep's untouched", got)
 	}
-	if got := s.SkillAgentUse["fresh"]; !reflect.DeepEqual(got, []skilllibrary.Activation{{Name: "review"}}) {
+	if got := s.SkillAgentUse["fresh"]; len(got) != 1 || got[0].Name != "review" {
 		t.Fatalf("skill agent use under fresh = %v, want review", got)
 	}
 	if _, kept := s.SkillAgentUse["old"]; kept {
@@ -122,7 +130,7 @@ func TestRenameAgentNotifiesTheObserversOnceSaved(t *testing.T) {
 		names = append(names, oldName+">"+newName)
 	})
 	must(t, s.RenameAgent("old", "new"))
-	if want := []string{"old>new"}; !reflect.DeepEqual(names, want) {
+	if want := []string{"old>new"}; !slices.Equal(names, want) {
 		t.Fatalf("observers saw %v, want %v", names, want)
 	}
 }

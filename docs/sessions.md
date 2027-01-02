@@ -1546,12 +1546,13 @@ takes `--json`.
   they held, and nothing is renamed. Settings already stored under the new name
   are replaced, so the renamed agent keeps only its own. A session that was
   running keeps its worktree and its branch, gets the new name for the events
-  it publishes from then on, and finds the new name when it is restarted. The
-  issue triggers in `config.json` are not rewritten: the reply of `agent rename`
-  lists the repositories whose trigger still names the old agent, so they can be
-  set by hand, and the rename still succeeds.
-  Its memory scope stays on the old name until it is restarted, and the journals
-  keep the name they were written with. `agent delete <name>` removes the folder and is refused while
+  it publishes from then on, and finds the new name when it is restarted. Its
+  memory scope stays on the old name until then, and the journals keep the name
+  they were written with. The issue triggers in `config.json` are not rewritten:
+  the reply of `agent rename` lists the repositories whose trigger still names
+  the old agent, so they can be set by hand, and the rename still succeeds. When
+  `config.json` cannot be read, the reply lists none and the daemon log says so.
+  `agent delete <name>` removes the folder and is refused while
   a bot token is set for the agent on any gateway: remove the token first, so no
   bot is left answering for a name that no longer exists. The check reads the
   tokens stored for the agent, so a gateway that is stopped still counts. A default agent follows a rename

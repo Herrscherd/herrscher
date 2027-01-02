@@ -88,3 +88,12 @@ func TestLookFilesLeavesOutAKindWithoutAWorktreeFile(t *testing.T) {
 		t.Fatalf("looks = %+v, want none for a backend without a worktree file", looks)
 	}
 }
+
+func TestLookFilesReportsAFailedFileForASessionOfAnUnknownAgent(t *testing.T) {
+	bench := newBench(t, "")
+	bench.add(t, state.Session{Name: "s1", Agent: "ghost", Worktree: t.TempDir()})
+	looks := bench.desk().LookFiles(t.Context(), anyKindFile)
+	if len(looks) != 1 || looks[0].Look.State != agent.FileFailed {
+		t.Fatalf("looks = %+v, want one failed look for the unknown agent", looks)
+	}
+}

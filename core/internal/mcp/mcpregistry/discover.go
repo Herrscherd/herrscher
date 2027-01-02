@@ -76,6 +76,5 @@ func serverNames(servers []mcp.Server) []string {
 	for idx := range servers {
 		names = append(names, servers[idx].Name)
 	}
-	slices.Sort(names)
 	return names
 }

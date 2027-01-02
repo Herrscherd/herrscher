@@ -26,3 +26,11 @@ func TestProviderStateKeepsTheStateOfEachProviderFile(t *testing.T) {
 		})
 	}
 }
+
+func TestProviderLookKeepsKindTrackingAndState(t *testing.T) {
+	got := providerLook(agent.SessionFile{Kind: "fake", Look: agent.FileLook{Rel: ".fake/mcp.json", Tracked: true, State: agent.FileStale}})
+	want := mcpcmd.ProviderLook{Kind: "fake", Tracked: true, State: mcpcmd.ProviderStale}
+	if got != want {
+		t.Fatalf("providerLook = %+v, want %+v", got, want)
+	}
+}

@@ -78,6 +78,7 @@ func TestMCPProvidersStateIsTheWorstOfTheSessionsOfItsEngine(t *testing.T) {
 	}{
 		{"no session", nil, "current"},
 		{"current", []mcpcmd.ProviderLook{sessionLook(writingKind, mcpcmd.ProviderCurrent, false)}, "current"},
+		{"stale before current", []mcpcmd.ProviderLook{sessionLook(writingKind, mcpcmd.ProviderStale, false), sessionLook(writingKind, mcpcmd.ProviderCurrent, false)}, "stale"},
 		{"stale beats current", []mcpcmd.ProviderLook{sessionLook(writingKind, mcpcmd.ProviderCurrent, false), sessionLook(writingKind, mcpcmd.ProviderStale, false)}, "stale"},
 		{"consent beats stale", []mcpcmd.ProviderLook{sessionLook(writingKind, mcpcmd.ProviderStale, false), sessionLook(writingKind, mcpcmd.ProviderConsent, false)}, "consent"},
 		{"failed beats consent", []mcpcmd.ProviderLook{sessionLook(writingKind, mcpcmd.ProviderConsent, false), sessionLook(writingKind, mcpcmd.ProviderFailed, false)}, "failed"},
@@ -104,6 +105,7 @@ func TestMCPProvidersTracksAnEngineWhenAnySessionTracksItsFile(t *testing.T) {
 		{"no session", nil, false},
 		{"untracked", []mcpcmd.ProviderLook{sessionLook(writingKind, mcpcmd.ProviderCurrent, false)}, false},
 		{"tracked by one of two", []mcpcmd.ProviderLook{sessionLook(writingKind, mcpcmd.ProviderCurrent, false), sessionLook(writingKind, mcpcmd.ProviderStale, true)}, true},
+		{"tracked before untracked", []mcpcmd.ProviderLook{sessionLook(writingKind, mcpcmd.ProviderCurrent, true), sessionLook(writingKind, mcpcmd.ProviderStale, false)}, true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

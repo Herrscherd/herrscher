@@ -63,6 +63,16 @@ func TestMCPDiscoverListsTheServersOfTheDeclaredFileSortedByName(t *testing.T) {
 	}
 }
 
+func TestMCPDiscoverListsTheFilesSortedByPath(t *testing.T) {
+	desk := newDesk(t, setup{engines: []declaration.MCPEngine{engineReading(".fake/zeta.json"), engineReading(".fake/alpha.json")}})
+	placedAt(t, desk.home, ".fake/zeta.json", `{"mcpServers":{"z":{"command":"z"}}}`)
+	placedAt(t, desk.home, ".fake/alpha.json", `{"mcpServers":{"a":{"command":"a"}}}`)
+	rows := discoveredJSON(t, desk)
+	if len(rows) != 2 || rows[0].Label != "~/.fake/alpha.json" || rows[1].Label != "~/.fake/zeta.json" {
+		t.Fatalf("rows = %+v, want the files sorted by path", rows)
+	}
+}
+
 func TestMCPDiscoverReadsTheFormatAnEngineDeclares(t *testing.T) {
 	const content = "header\n" + `{"mcpServers":{"docs":{"command":"docs-mcp"}}}`
 	desk := newDesk(t, setup{engines: []declaration.MCPEngine{engineReading(".fake/servers" + backendfixture.MCPConfigExtension)}})

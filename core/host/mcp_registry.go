@@ -33,10 +33,14 @@ func providerLooks(folders *provision.Desk) func(context.Context, func(kind stri
 		files := folders.LookFiles(ctx, relOf)
 		looks := make([]mcpcmd.ProviderLook, 0, len(files))
 		for idx := range files {
-			looks = append(looks, mcpcmd.ProviderLook{Kind: files[idx].Kind, Tracked: files[idx].Look.Tracked, State: providerState(files[idx].Look.State)})
+			looks = append(looks, providerLook(files[idx]))
 		}
 		return looks
 	}
+}
+
+func providerLook(file agent.SessionFile) mcpcmd.ProviderLook {
+	return mcpcmd.ProviderLook{Kind: file.Kind, Tracked: file.Look.Tracked, State: providerState(file.Look.State)}
 }
 
 func providerState(state agent.FileState) mcpcmd.ProviderState {

@@ -154,6 +154,7 @@ func table() []shelf {
 		{placement{layer: domain, context: "mcp"}, []string{
 			"core/internal/mcp",
 			"core/internal/mcp/mcpauth",
+			"core/internal/mcp/mcpcalls",
 			"core/internal/mcp/mcpregistry",
 			"core/internal/mcp/mcprelay",
 			"core/internal/mcp/mcpweight",

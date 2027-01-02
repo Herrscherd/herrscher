@@ -147,16 +147,15 @@ func changeSection(file string, ops []DiffLine, before, after string) string {
 		return ""
 	}
 	beforeAt, afterAt := 0, 0
-	for _, op := range ops {
-		switch op.Change {
-		case LineSame:
-			beforeAt++
-			afterAt++
-		case LineRemoved:
+	for _, line := range ops {
+		if line.Change == LineRemoved {
 			return sectionAt(before, beforeAt)
-		case LineAdded:
+		}
+		if line.Change == LineAdded {
 			return sectionAt(after, afterAt)
 		}
+		beforeAt++
+		afterAt++
 	}
 	return ""
 }

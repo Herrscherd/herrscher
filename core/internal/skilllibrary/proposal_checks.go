@@ -14,21 +14,16 @@ const (
 	CheckLinks       = "links"
 )
 
-var (
-	frontmatterKinds = []skills.Kind{skills.FrontmatterAbsent, skills.FrontmatterUnclosed, skills.NameMissing, skills.NameInvalid, skills.NameMismatch, skills.DescriptionMissing, skills.DescriptionEmpty}
-	secretKinds      = []skills.Kind{skills.Secret, skills.PossibleSecret}
-)
-
 func passedChecks(name string, proposed, current fs.FS) []string {
 	found := skills.Check(proposed, name)
 	passed := []string{}
-	if !holdsKind(found.Findings(), frontmatterKinds) {
+	if !slices.ContainsFunc(found.Findings(), breaksFrontmatter) {
 		passed = append(passed, CheckFrontmatter)
 	}
 	if !found.Complete() {
 		return passed
 	}
-	if !holdsKind(found.Findings(), secretKinds) {
+	if !slices.ContainsFunc(found.Findings(), revealsSecret) {
 		passed = append(passed, CheckSecrets)
 	}
 	if linksKnown(skills.Check(current, name), found) {
@@ -52,8 +47,14 @@ func linksKnown(currentReport, proposedReport skills.Report) bool {
 	})
 }
 
-func holdsKind(findings []skills.Finding, kinds []skills.Kind) bool {
-	return slices.ContainsFunc(findings, func(finding skills.Finding) bool {
-		return slices.Contains(kinds, finding.Kind)
-	})
+func breaksFrontmatter(finding skills.Finding) bool {
+	return slices.Contains([]skills.Kind{
+		skills.FrontmatterAbsent, skills.FrontmatterUnclosed,
+		skills.NameMissing, skills.NameInvalid, skills.NameMismatch,
+		skills.DescriptionMissing, skills.DescriptionEmpty,
+	}, finding.Kind)
+}
+
+func revealsSecret(finding skills.Finding) bool {
+	return finding.Kind == skills.Secret || finding.Kind == skills.PossibleSecret
 }

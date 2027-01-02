@@ -201,7 +201,7 @@ func (d *desk) mount(t *testing.T, given setup) *cli.Registry {
 		Home:        func() (string, error) { return d.home, nil },
 		Engines:     func() []declaration.MCPEngine { return given.engines },
 		Providers:   given.providers,
-		Calls: func(since, now time.Time) ([]mcpcalls.Call, []string, error) {
+		Calls: func(_, _ time.Time) ([]mcpcalls.Call, []string, error) {
 			return given.calls, given.unreadable, nil
 		},
 		Visible: func(_ context.Context, agent string) bool { return agent != given.hidden },

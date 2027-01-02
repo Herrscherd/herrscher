@@ -3,7 +3,6 @@ package bridge
 import (
 	"context"
 	"errors"
-	"io"
 	"log/slog"
 	"testing"
 	"time"
@@ -31,7 +30,7 @@ func mcpStarted(id, tool string) *contracts.ToolCall {
 }
 
 func mcpAffordances(sink MCPCallSink) affordances {
-	return affordances{log: slog.New(slog.NewTextHandler(io.Discard, nil)), mcpCalls: sink}
+	return affordances{log: slog.New(slog.DiscardHandler), mcpCalls: sink}
 }
 
 func observeAll(started *startedMCPCalls, calls ...*contracts.ToolCall) {
@@ -88,13 +87,13 @@ func TestOneSinkCallCarriesTheTurnOnce(t *testing.T) {
 	}
 }
 
-func TestAFailingSinkDoesNotStopTheTurn(t *testing.T) {
+func TestAFailingSinkDoesNotStopTheTurn(_ *testing.T) {
 	started := newStartedMCPCalls()
 	observeAll(started, mcpStarted("c1", "mcp__files__read"))
 	recordMCPCalls(context.Background(), mcpAffordances(failingMCPSink{}), contracts.Event{Agent: "ada", TurnID: "t1"}, started)
 }
 
-func TestNoSinkIsNoOp(t *testing.T) {
+func TestNoSinkIsNoOp(_ *testing.T) {
 	started := newStartedMCPCalls()
 	observeAll(started, mcpStarted("c1", "mcp__files__read"))
 	recordMCPCalls(context.Background(), mcpAffordances(nil), contracts.Event{Agent: "ada", TurnID: "t1"}, started)

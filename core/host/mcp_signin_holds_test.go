@@ -35,3 +35,22 @@ func TestAHeldTurnIsRecordedWhileItsSignInIsAskedAndForgottenWhenWithdrawn(t *te
 		t.Fatal("the turn is still held after its request was withdrawn")
 	}
 }
+
+func TestAnAwaitedSignInIsListedUntilTheTurnStops(t *testing.T) {
+	fixture := newSignInFixture(t, signInWatchdog)
+	ctx, stop := context.WithCancel(t.Context())
+	defer stop()
+	done := runAwaitSignIns(ctx, fixture.driver)
+	awaitAnnouncement(t, fixture.notice)
+	table := &sessionTable{holds: fixture.holds}
+	if server, held := table.WaitingFor("alpha"); !held || server != signInTestServer {
+		t.Fatalf("WaitingFor = %q, %t, want %s while the turn is held", server, held, signInTestServer)
+	}
+	stop()
+	if outcome := awaitOutcome(t, done); outcome != signinwait.Stopped {
+		t.Fatalf("outcome = %v, want the turn stopped", outcome)
+	}
+	if _, held := table.WaitingFor("alpha"); held {
+		t.Fatal("the stopped turn is still listed as waiting")
+	}
+}

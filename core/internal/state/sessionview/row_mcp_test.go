@@ -43,7 +43,10 @@ func TestTheMCPServersOfASessionFollowItsAgent(t *testing.T) {
 		t.Fatalf("off = %v wanted = %v, want none", row.MCP.Off, row.MCP.Wanted)
 	}
 	listed := r.listed(t)
-	mcpJSON, _ := listed[0]["mcp"].(map[string]any)
+	mcpJSON, ok := listed[0]["mcp"].(map[string]any)
+	if !ok {
+		t.Fatalf("mcp in JSON = %v, want an object", listed[0]["mcp"])
+	}
 	if off, ok := mcpJSON["off"].([]any); !ok || len(off) != 0 {
 		t.Fatalf("mcp.off in JSON = %v, want an empty array", mcpJSON["off"])
 	}

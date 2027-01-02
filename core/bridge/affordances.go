@@ -17,6 +17,7 @@ type affordances struct {
 	approvals    *approvalChannel
 	ledger       *contextLedger
 	skillSess    *skillSession
+	mcpCalls     MCPCallSink
 	messages     *bridgeMessages
 	skillErr     error
 	memoryBudget func() (RecallSettings, error)

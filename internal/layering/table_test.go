@@ -113,6 +113,7 @@ func table() []shelf {
 			"core/internal/warnsink",
 			"core/language",
 			"core/localized",
+			"core/mcpname",
 			"core/outbox",
 			"core/startupsecret",
 			"core/statedir",
@@ -153,6 +154,7 @@ func table() []shelf {
 		{placement{layer: domain, context: "mcp"}, []string{
 			"core/internal/mcp",
 			"core/internal/mcp/mcpauth",
+			"core/internal/mcp/mcpcalls",
 			"core/internal/mcp/mcpregistry",
 			"core/internal/mcp/mcprelay",
 			"core/internal/mcp/mcpweight",

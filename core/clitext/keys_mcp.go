@@ -137,6 +137,8 @@ const (
 	MCPListAgentWeight       = "cli.mcp.list.agent_weight"
 	MCPListDefaultWeight     = "cli.mcp.list.default_weight"
 	MCPListUnmeasured        = "cli.mcp.list.unmeasured"
+	MCPListCalls             = "cli.mcp.list.calls"
+	MCPListCallsUnreadable   = "cli.mcp.list.calls_unreadable"
 	ToolWeightTotal          = "cli.mcp.weight.total"
 	McpHeaderInsecure        = "cli.mcp.header_insecure"
 	McpHeaderNotYours        = "cli.mcp.header_not_yours"
@@ -288,6 +290,8 @@ func mcpKeys() map[Key][]string {
 		MCPListAgentWeight:        {ParamAgent, ParamTools, ParamBytes, ParamTokens},
 		MCPListDefaultWeight:      {ParamTools, ParamBytes, ParamTokens},
 		MCPListUnmeasured:         {ParamCount},
+		MCPListCalls:              {ParamCount},
+		MCPListCallsUnreadable:    {ParamDates},
 		ToolWeightTotal:           {ParamTools, ParamBytes, ParamTokens},
 		McpHeaderInsecure:         {ParamName},
 		McpHeaderNotYours:         {ParamName},

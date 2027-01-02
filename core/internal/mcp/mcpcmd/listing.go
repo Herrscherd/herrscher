@@ -7,6 +7,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/mcp"
+	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpcalls"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpweight"
 )
@@ -14,15 +15,23 @@ import (
 type listEntry struct {
 	mcp.Record
 
-	DefaultUse bool   `json:"default_use"`
-	Loading    string `json:"loading"`
+	DefaultUse      bool             `json:"default_use"`
+	Loading         string           `json:"loading"`
+	Calls           []mcpcalls.Usage `json:"calls"`
+	CallsUnreadable []string         `json:"calls_unreadable_days,omitempty"`
 }
 
-func entriesOf(listing mcp.Listing) []listEntry {
+func entriesOf(listing mcp.Listing, report callsReport) []listEntry {
 	var entries []listEntry
 	for idx := range listing.Servers {
 		name := listing.Servers[idx].Name
-		entries = append(entries, listEntry{Record: listing.Servers[idx], DefaultUse: slices.Contains(listing.Defaults, name), Loading: string(loadingOf(listing.AlwaysLoad, name))})
+		entries = append(entries, listEntry{
+			Record:          listing.Servers[idx],
+			DefaultUse:      slices.Contains(listing.Defaults, name),
+			Loading:         string(loadingOf(listing.AlwaysLoad, name)),
+			Calls:           report.rowsOf(name, listing.AgentUse),
+			CallsUnreadable: report.unreadable,
+		})
 	}
 	return entries
 }
@@ -34,20 +43,23 @@ func loadingOf(always []string, name string) mcp.Loading {
 	return mcp.LoadOnDemand
 }
 
-func listingText(text *clitext.Translator, listing mcp.Listing) string {
+func listingText(text *clitext.Translator, listing mcp.Listing, report callsReport) string {
 	servers := listing.Servers
 	if len(servers) == 0 {
 		return text.Text(clitext.MCPListNone, nil)
 	}
 	var body strings.Builder
 	for idx := range servers {
-		writeServer(&body, text, servers[idx], listing)
+		writeServer(&body, text, servers[idx], listing, report)
+	}
+	if len(report.unreadable) > 0 {
+		_, _ = body.WriteString(text.Text(clitext.MCPListCallsUnreadable, clitext.Params{clitext.ParamDates: strings.Join(report.unreadable, ", ")}) + "\n")
 	}
 	_, _ = body.WriteString(weightTotals(text, servers, listing.AgentUse, listing.Defaults))
 	return strings.TrimSuffix(body.String(), "\n")
 }
 
-func writeServer(body *strings.Builder, text *clitext.Translator, server mcp.Record, listing mcp.Listing) {
+func writeServer(body *strings.Builder, text *clitext.Translator, server mcp.Record, listing mcp.Listing, report callsReport) {
 	agentUses, defaults := listing.AgentUse, listing.Defaults
 	_, _ = body.WriteString(text.Text(clitext.MCPListLine, clitext.Params{
 		clitext.ParamName:      server.Name,
@@ -74,6 +86,9 @@ func writeServer(body *strings.Builder, text *clitext.Translator, server mcp.Rec
 	}
 	if loadingOf(listing.AlwaysLoad, server.Name) == mcp.LoadAlways {
 		_, _ = body.WriteString(text.Text(clitext.MCPListAlways, nil) + "\n")
+	}
+	if week := weekCalls(report.rowsOf(server.Name, agentUses)); week > 0 {
+		_, _ = body.WriteString(text.Text(clitext.MCPListCalls, clitext.Params{clitext.ParamCount: week}) + "\n")
 	}
 	if len(server.EnvKeys) > 0 {
 		_, _ = body.WriteString(text.Text(clitext.MCPListEnv, clitext.Params{clitext.ParamNames: strings.Join(server.EnvKeys, ", ")}) + "\n")

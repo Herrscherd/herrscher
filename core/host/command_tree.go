@@ -193,7 +193,7 @@ func (t commandTree) mountWork(ctx context.Context) error {
 
 func (t commandTree) mountReach() error {
 	return errors.Join(
-		mountMCPFamily(t.registry, t.messages, t.lang, t.mcpServers, t.folders),
+		mountMCPFamily(t.registry, t.messages, t.lang, t.mcpServers, t.folders, mcpUsage{store: t.store, agents: t.agents, log: operatorLogger(t.options.Warnings)}),
 		mountHosts(t.registry, t.messages, t.options, t.fleet),
 		mountDevices(t.registry, t.messages, t.options, t.store),
 		mountConnectionFamily(t.registry, connectionFamily{messages: t.messages, lang: t.lang, store: t.store, directory: t.directory, relay: t.sessions.relay, access: t.access, secrets: vaultcmd.StandardConsole(), tokens: connection.StoredTokens()}),

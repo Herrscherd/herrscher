@@ -129,9 +129,11 @@ func runOneTurn(ctx context.Context, sink gateway.EventSink, engine backend.Back
 	calls := toolCallGuard{log: aff.log}
 	defer calls.report()
 	opened := aff.skillOpenings()
+	mcpStarted := newStartedMCPCalls()
 	onEvent := func(event backend.Event) {
 		event = calls.receive(event)
 		observeToolCall(opened, event.ToolCall)
+		observeMCPCall(mcpStarted, event.ToolCall)
 		relayBackendEvent(sink, &usage, event)
 		switch event.Kind {
 		case backendKindText:
@@ -165,6 +167,7 @@ func runOneTurn(ctx context.Context, sink gateway.EventSink, engine backend.Back
 	summary := mark.Finish(ctx, time.Now(), calls.tests.Verdict(err == nil && !ctrl.wasInterrupted()))
 	sink.Emit(contracts.Event{Body: contracts.ReplyEvent{Text: out, Outcome: turnOutcome(ctrl, failure), Injected: injected.sizesWithKeys(), Resume: resumeToken(engine), Project: settledProject, Summary: &summary, Spend: usage}})
 	recordOpenings(ctx, aff, event, opened)
+	recordMCPCalls(ctx, aff, event, mcpStarted)
 	observeTurn(ctx, aff.log, orch, &prompt, out)
 	return failure
 }

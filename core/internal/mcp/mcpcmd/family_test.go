@@ -17,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/mcp"
+	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpcalls"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpcmd"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpweight"
@@ -122,18 +123,22 @@ func (s *storedSessions) ChangeMCPUse(_ context.Context, change func() error) er
 func (s *storedSessions) SignedIn(person string) { s.signedIn = append(s.signedIn, person) }
 
 type setup struct {
-	probe     probe
-	results   []mcpweight.Result
-	selection *mcpregistry.Selection
-	refusal   error
-	strangers bool
-	store     *state.State
-	keeper    *mcpregistry.Keeper
-	links     io.Writer
-	lang      i18n.Language
-	home      string
-	engines   []declaration.MCPEngine
-	providers func(context.Context, func(string) (string, bool)) []mcpcmd.ProviderLook
+	probe      probe
+	results    []mcpweight.Result
+	selection  *mcpregistry.Selection
+	refusal    error
+	strangers  bool
+	store      *state.State
+	keeper     *mcpregistry.Keeper
+	links      io.Writer
+	lang       i18n.Language
+	home       string
+	engines    []declaration.MCPEngine
+	providers  func(context.Context, func(string) (string, bool)) []mcpcmd.ProviderLook
+	calls      []mcpcalls.Call
+	unreadable []string
+	hidden     string
+	now        time.Time
 }
 
 type desk struct {
@@ -152,6 +157,9 @@ func newDesk(t *testing.T, given setup) *desk {
 	if given.keeper == nil {
 		keyring.MockInit()
 		given.keeper = mcpregistry.NewKeeper(filepath.Join(t.TempDir(), "vault"))
+	}
+	if given.now.IsZero() {
+		given.now = time.Date(2027, 1, 2, 12, 0, 0, 0, time.UTC)
 	}
 	opened := &desk{
 		store:     given.store,
@@ -193,6 +201,11 @@ func (d *desk) mount(t *testing.T, given setup) *cli.Registry {
 		Home:        func() (string, error) { return d.home, nil },
 		Engines:     func() []declaration.MCPEngine { return given.engines },
 		Providers:   given.providers,
+		Calls: func(_, _ time.Time) ([]mcpcalls.Call, []string, error) {
+			return given.calls, given.unreadable, nil
+		},
+		Visible: func(_ context.Context, agent string) bool { return agent != given.hidden },
+		Clock:   func() time.Time { return given.now },
 	})
 	if err != nil {
 		t.Fatal(err)

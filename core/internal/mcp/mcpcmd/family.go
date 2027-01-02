@@ -17,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/internal/mcp"
+	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpcalls"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 )
 
@@ -72,6 +73,9 @@ type Needs struct {
 	Home        func() (string, error)
 	Engines     func() []declaration.MCPEngine
 	Providers   func(ctx context.Context, relOf func(kind string) (string, bool)) []ProviderLook
+	Calls       func(since, now time.Time) ([]mcpcalls.Call, []string, error)
+	Visible     func(ctx context.Context, agent string) bool
+	Clock       func() time.Time
 }
 
 type commands struct {
@@ -206,10 +210,11 @@ func (c commands) importFile(name command.Name) command.LeafNode {
 }
 
 func (c commands) list(name command.Name) command.LeafNode {
-	return command.Leaf(name, contracts.EffectRead, func(context.Context, command.Input) (contracts.Result, error) {
-		listing, text := c.Registry.Listing(), c.text()
-		return cli.Rendered(cli.Rows(entriesOf(listing)), func(*clitext.Messages, i18n.Language) (string, error) {
-			return listingText(text, listing), nil
+	return command.Leaf(name, contracts.EffectRead, func(ctx context.Context, _ command.Input) (contracts.Result, error) {
+		listing := c.Registry.Listing()
+		text, report := c.text(), c.callsOf(ctx, listing)
+		return cli.Rendered(cli.Rows(entriesOf(listing, report)), func(*clitext.Messages, i18n.Language) (string, error) {
+			return listingText(text, listing, report), nil
 		}), nil
 	})
 }

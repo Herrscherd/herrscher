@@ -84,6 +84,7 @@ type Options struct {
 	ApprovalWait     time.Duration
 	Budgets          Budgets
 	Skills           Skills
+	MCPCalls         MCPCallSink
 	Log              *slog.Logger
 }
 
@@ -111,10 +112,11 @@ func orStderr(log *slog.Logger) *slog.Logger {
 
 // Session is a session run in this process: the channel it answers, the directory it works in, and what its agent is offered there.
 type Session struct {
-	Channel string
-	Dir     string
-	Budgets Budgets
-	Skills  Skills
+	Channel  string
+	Dir      string
+	Budgets  Budgets
+	Skills   Skills
+	MCPCalls MCPCallSink
 }
 
 // RunUntilClosed serves the compaction requests, the history reads and prunes, and the input turns of session until input closes or ctx ends.
@@ -130,7 +132,7 @@ func RunUntilClosed(ctx context.Context, log *slog.Logger, session Session, newB
 	var lang i18n.Language
 	skill := newSkillSession(log, resp, session.Dir, session.Budgets, session.Skills)
 	skill.learned = learned
-	aff := affordances{log: log, skillSess: skill, messages: skill.messages, memoryBudget: session.Budgets.recallReader(skill.messages), lastTurn: &turnSizes{}}
+	aff := affordances{log: log, skillSess: skill, mcpCalls: session.MCPCalls, messages: skill.messages, memoryBudget: session.Budgets.recallReader(skill.messages), lastTurn: &turnSizes{}}
 	for {
 		select {
 		case event, open := <-input:

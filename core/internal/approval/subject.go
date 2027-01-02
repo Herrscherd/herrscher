@@ -2,9 +2,9 @@ package approval
 
 import (
 	"slices"
-	"strings"
 
 	"github.com/Herrscherd/herrscher/core/declaration"
+	"github.com/Herrscherd/herrscher/core/mcpname"
 )
 
 // SubagentTools are the tools a session calls to start a sub-agent, all refused while the sub-agent switch is off.
@@ -39,16 +39,14 @@ const (
 	toolAgent     = "Agent"
 )
 
-const mcpToolPrefix = "mcp__"
-
-// MCPTool returns the name a provider gives the tool of an MCP server, which approval rules name: mcp__<server>__<tool>.
+// MCPTool returns the name a provider gives the tool of an MCP server, which approval rules name.
 func MCPTool(server, tool string) string {
-	return mcpToolPrefix + server + "__" + tool
+	return mcpname.Tool(server, tool)
 }
 
 // CanonicalTool returns the name the approval rules use for a tool: a name a backend declares an alias for becomes the tool it stands for, any other name is kept. A tool the rules already know, one of an MCP server and a daemon verb are never renamed, an alias to a tool the rules do not know is ignored, and of two aliases the one the modes guard most wins.
 func CanonicalTool(tool string) string {
-	if isRuleTool(tool) || tool == VerbTool || strings.HasPrefix(tool, mcpToolPrefix) {
+	if isRuleTool(tool) || tool == VerbTool || mcpname.IsTool(tool) {
 		return tool
 	}
 	canonical := ""

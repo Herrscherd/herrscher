@@ -2,8 +2,10 @@ package host
 
 import (
 	"context"
+	"log/slog"
 	"os"
 
+	"github.com/Herrscherd/herrscher/core/agentlaunch"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/declaration"
@@ -14,14 +16,37 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpcmd"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpweight"
+	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/state/mcpview"
+	"github.com/Herrscherd/herrscher/core/statedir"
 )
 
 // MCPWeightDeadline is how long the operator waits for the daemon's mcp weight report: the whole measure budget plus the margin for the servers still stopping.
 const MCPWeightDeadline = mcpweight.DefaultBudget + mcpweight.ReplyMargin
 
-func mountMCPFamily(reg *cli.Registry, messages *clitext.Messages, lang languageSource, registry *mcpregistry.Registry, folders *provision.Desk) error {
-	node, err := mcpcmd.Family(mcpcmd.Needs{Registry: registry, Messages: messages, Lang: lang, ChangeLimit: provision.OperationTimeout, Links: os.Stderr, Home: os.UserHomeDir, Engines: declaration.MCPEngines, Providers: providerLooks(folders)})
+type mcpUsage struct {
+	store  *state.State
+	agents *agent.Store
+	log    *slog.Logger
+}
+
+func (u mcpUsage) visible(ctx context.Context, agentName string) bool {
+	return visibleTo(u.store, u.agents, u.log, agentName, authz.PrincipalFrom(ctx))
+}
+
+func mountMCPFamily(reg *cli.Registry, messages *clitext.Messages, lang languageSource, registry *mcpregistry.Registry, folders *provision.Desk, usage mcpUsage) error {
+	node, err := mcpcmd.Family(mcpcmd.Needs{
+		Registry:    registry,
+		Messages:    messages,
+		Lang:        lang,
+		ChangeLimit: provision.OperationTimeout,
+		Links:       os.Stderr,
+		Home:        os.UserHomeDir,
+		Engines:     declaration.MCPEngines,
+		Providers:   providerLooks(folders),
+		Calls:       agentlaunch.MCPCallsReader(statedir.DefaultStatePath()),
+		Visible:     usage.visible,
+	})
 	if err != nil {
 		return err
 	}

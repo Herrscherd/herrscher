@@ -12149,6 +12149,17 @@
     "other": "  {{.Count}} serveurs du jeu pas encore mesurés, exclus du poids"
   },
   {
+    "id": "cli.mcp.list.calls",
+    "description": "Ligne de mcp list : appels MCP de la semaine, par serveur",
+    "one": "  1 appel cette semaine",
+    "other": "  {{.Count}} appels cette semaine"
+  },
+  {
+    "id": "cli.mcp.list.calls_unreadable",
+    "description": "Ligne de mcp list : jours de journal des appels illisibles, les appels de ces jours ne sont pas comptés",
+    "other": "  journal des appels illisible pour : {{.Dates}}, ces jours ne sont pas comptés"
+  },
+  {
     "id": "cli.mcp.weight.total",
     "description": "Ligne de total de mcp weight",
     "other": "total : {{.Tools}} outils, {{.Bytes}} octets, {{.Tokens}} jetons"

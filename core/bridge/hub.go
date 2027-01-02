@@ -90,7 +90,7 @@ func runHub(parent context.Context, newBackend BackendFactory, orch memory.Orche
 	skill := newSkillSession(opts.Log, backend, cwd, opts.Budgets, opts.Skills)
 	skill.learned = learned
 	runHubTurnsCtl(ctx, events, conn, backend, orch, ctrl,
-		affordances{log: opts.Log, roster: opts.Roster, caps: opts.Capabilities, selfTools: opts.SelfToolsBytes, user: identity.FromDir(ctx, cwd, forgeport.IdentityKey()), outbox: outboundSettings{root: opts.OutboxRoot, session: opts.Channel, maxBytes: opts.OutboundMaxBytes}, approvals: approvals, ledger: newContextLedger(opts.ContextDelta), skillSess: skill, messages: skill.messages, memoryBudget: opts.Budgets.recallReader(skill.messages), stable: opts.StablePrefix, lastTurn: &turnSizes{}, workdir: cwd}, pin)
+		affordances{log: opts.Log, roster: opts.Roster, caps: opts.Capabilities, selfTools: opts.SelfToolsBytes, user: identity.FromDir(ctx, cwd, forgeport.IdentityKey()), outbox: outboundSettings{root: opts.OutboxRoot, session: opts.Channel, maxBytes: opts.OutboundMaxBytes}, approvals: approvals, ledger: newContextLedger(opts.ContextDelta), skillSess: skill, mcpCalls: opts.MCPCalls, messages: skill.messages, memoryBudget: opts.Budgets.recallReader(skill.messages), stable: opts.StablePrefix, lastTurn: &turnSizes{}, workdir: cwd}, pin)
 	if err := parent.Err(); err != nil {
 		return err
 	}

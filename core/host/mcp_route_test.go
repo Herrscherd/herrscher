@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"path/filepath"
 	"testing"
 	"time"
@@ -23,7 +24,7 @@ func mcpCommandsOver(t *testing.T, st *state.State) *cli.Registry {
 	reg := cli.NewRegistry(messages)
 	agents := mcpAgents{agents: singleAgent{name: "arc"}}
 	sessions := mcpSessions{Sessions: mcpview.Sessions{Store: st}, table: newSessionTable(tableNeeds{messages: messages})}
-	if err := mountMCPFamily(reg, messages, testLanguage(), newMCPRegistry(agents, sessions, testKeeper(t), mcpweight.NewMeasurer(), func() bool { return false }), provision.New(provision.Needs{})); err != nil {
+	if err := mountMCPFamily(reg, messages, testLanguage(), newMCPRegistry(agents, sessions, testKeeper(t), mcpweight.NewMeasurer(), func() bool { return false }), provision.New(provision.Needs{}), mcpUsage{store: st, log: slog.Default()}); err != nil {
 		t.Fatalf("mountMCPFamily: %v", err)
 	}
 	return reg

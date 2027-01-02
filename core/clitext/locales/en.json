@@ -17803,6 +17803,11 @@
     "other": "{{.Name}} ({{.Display}})"
   },
   {
+    "id": "cli.gateway.routing.installable",
+    "description": "One row of the command gateway list for a gateway this host was built without, Name and Module",
+    "other": "{{.Name}}: not in this host, add it with herrscher plugin add {{.Module}}"
+  },
+  {
     "id": "cli.gateway.routing.access_open",
     "description": "Line of gateway list for the operator while the device doors are open, Address is where devices reach the daemon",
     "other": "devices reach this daemon at {{.Address}}"

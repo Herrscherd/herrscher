@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 	"github.com/Herrscherd/herrscher/core/startupsecret"
 )
@@ -33,6 +34,7 @@ type setupModule struct {
 	Path        string `json:"module"`
 	Category    string `json:"category"`
 	Kind        string `json:"kind"`
+	Display     string `json:"display"`
 	Order       int    `json:"order"`
 	Recommended bool   `json:"recommended"`
 	plugin      *plugin.Plugin
@@ -99,6 +101,20 @@ func availableModules() setupModules {
 	return modules
 }
 
+// InstallableGateways lists the chat gateways of the catalog that this build does not hold.
+func InstallableGateways() []host.InstallableGateway {
+	return availableModules().installableGateways()
+}
+
+func (modules setupModules) installableGateways() []host.InstallableGateway {
+	missing := modules.in(catGateway).keep(func(mod *setupModule) bool { return !mod.compiledIn() })
+	gateways := make([]host.InstallableGateway, 0, len(missing))
+	for _, mod := range missing {
+		gateways = append(gateways, host.InstallableGateway{Name: mod.Kind, Module: mod.Path, DisplayName: mod.Display})
+	}
+	return gateways
+}
+
 func joinModules(plugins []plugin.Plugin, installable []byte) (setupModules, error) {
 	var modules setupModules
 	for index := range plugins {
@@ -110,6 +126,7 @@ func joinModules(plugins []plugin.Plugin, installable []byte) (setupModules, err
 			Path:        declared.Setup.Module,
 			Category:    string(declared.Manifest.Category),
 			Kind:        declared.Manifest.Kind,
+			Display:     declared.Manifest.DisplayName,
 			Order:       declared.Setup.Order,
 			Recommended: declared.Setup.Recommended,
 			plugin:      declared,

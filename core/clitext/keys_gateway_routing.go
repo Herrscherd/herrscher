@@ -20,6 +20,7 @@ const (
 
 	GatewayDefaultsLine = "cli.gateway.routing.defaults"
 	GatewayListRow      = "cli.gateway.routing.row"
+	GatewayInstallRow   = "cli.gateway.routing.installable"
 	GatewayAccessOpen   = "cli.gateway.routing.access_open"
 	GatewayAccessClosed = "cli.gateway.routing.access_closed"
 	GatewayNone         = "cli.gateway.routing.none"
@@ -59,6 +60,7 @@ func gatewayRoutingKeys() map[Key][]string {
 		CmdParamNoticeRouteValue:           nil,
 		GatewayDefaultsLine:                {ParamSurfaces, ParamAsk},
 		GatewayListRow:                     {ParamName, ParamDisplay},
+		GatewayInstallRow:                  {ParamName, ParamModule},
 		GatewayAccessOpen:                  {ParamAddress},
 		GatewayAccessClosed:                nil,
 		GatewayNone:                        nil,

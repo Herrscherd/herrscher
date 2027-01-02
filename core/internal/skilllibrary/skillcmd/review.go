@@ -128,7 +128,7 @@ func (c commands) propose(ctx context.Context, input command.Input) (contracts.R
 	defer func() { obs.LogCleanup(release()) }()
 	sender, err := c.senderOf(ctx)
 	if err != nil {
-		return contracts.Result{}, err
+		return contracts.Result{}, c.storageFault(name, err)
 	}
 	submitted, err := c.Desk.Propose(ctx, actor, skilllibrary.Submission{Skill: name, Origin: originOf(ctx), Sender: sender, Content: content, Note: input.Get(paramNote)})
 	if err != nil {

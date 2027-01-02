@@ -129,6 +129,11 @@ const (
 	MCPErrNoTool             = "cli.mcp.error.no_tool"
 	MCPErrTool               = "cli.mcp.error.tool"
 	MCPErrToolRule           = "cli.mcp.error.tool_rule"
+	MCPErrLoading            = "cli.mcp.error.loading"
+	CmdParamMCPMode          = "cli.help.param.mcp.mode"
+	MCPLoadingSet            = "cli.mcp.loading.set"
+	MCPLoadingIgnored        = "cli.mcp.loading.ignored"
+	MCPListAlways            = "cli.mcp.list.always"
 	MCPListAgentWeight       = "cli.mcp.list.agent_weight"
 	MCPListDefaultWeight     = "cli.mcp.list.default_weight"
 	MCPListUnmeasured        = "cli.mcp.list.unmeasured"
@@ -275,6 +280,11 @@ func mcpKeys() map[Key][]string {
 		MCPErrNoTool:              nil,
 		MCPErrTool:                {ParamTool},
 		MCPErrToolRule:            {ParamRule, ParamChoices},
+		MCPErrLoading:             {ParamMode, ParamChoices},
+		CmdParamMCPMode:           {ParamChoices},
+		MCPLoadingSet:             {ParamName, ParamMode},
+		MCPLoadingIgnored:         {ParamNames},
+		MCPListAlways:             nil,
 		MCPListAgentWeight:        {ParamAgent, ParamTools, ParamBytes, ParamTokens},
 		MCPListDefaultWeight:      {ParamTools, ParamBytes, ParamTokens},
 		MCPListUnmeasured:         {ParamCount},

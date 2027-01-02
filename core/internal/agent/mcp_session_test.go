@@ -75,3 +75,52 @@ func TestProvisionMCPRelaysAnOAuthServerInTheWorkspace(t *testing.T) {
 		t.Fatalf("nettle = %+v, want a relay without the server URL", nettle)
 	}
 }
+
+func TestSessionMCPConfigCarriesAlwaysLoadOnlyWhenSet(t *testing.T) {
+	servers := []MCPServer{
+		{Name: "nettle", URL: oauthTestURL, OAuth: true, AlwaysLoad: true},
+		{Name: "vault", URL: "https://vault.example/mcp", OAuth: true},
+	}
+	body, err := SessionMCPConfig(servers, "/usr/bin/herrscher")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var document struct {
+		MCPServers map[string]map[string]any `json:"mcpServers"`
+	}
+	if err := json.Unmarshal(body, &document); err != nil {
+		t.Fatal(err)
+	}
+	if got := document.MCPServers["nettle"]["alwaysLoad"]; got != true {
+		t.Fatalf("nettle alwaysLoad = %v, want true", got)
+	}
+	if _, set := document.MCPServers["vault"]["alwaysLoad"]; set {
+		t.Fatalf("vault carries alwaysLoad without being set: %v", document.MCPServers["vault"])
+	}
+}
+
+func TestProvisionMCPWritesAlwaysLoadForDirectAndRelayedServers(t *testing.T) {
+	ensureFixtureDeclared()
+	wt := t.TempDir()
+	selection := MCPSelection{Servers: []MCPServer{
+		{Name: "alpha", Command: "alpha-bin", AlwaysLoad: true},
+		{Name: "beta", Command: "beta-bin"},
+		{Name: "nettle", URL: oauthTestURL, OAuth: true, AlwaysLoad: true},
+	}}
+	if err := (Workspaces{}).ProvisionMCP(t.Context(), SessionWorkspace{Worktree: wt, Kind: backendfixture.Kind, Selection: selection}); err != nil {
+		t.Fatal(err)
+	}
+	var workspace backendfixture.Workspace
+	if err := json.Unmarshal(readFileBytes(t, filepath.Join(wt, fixtureFile)), &workspace); err != nil {
+		t.Fatal(err)
+	}
+	if !serverNamed(t, workspace, "alpha").AlwaysLoad {
+		t.Fatal("alpha lost its always load in the workspace")
+	}
+	if serverNamed(t, workspace, "beta").AlwaysLoad {
+		t.Fatal("beta gained an always load it was never given")
+	}
+	if !serverNamed(t, workspace, "nettle").AlwaysLoad {
+		t.Fatal("relayed nettle lost its always load in the workspace")
+	}
+}

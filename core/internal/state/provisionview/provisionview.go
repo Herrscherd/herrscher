@@ -63,6 +63,11 @@ func (s Sessions) ActiveMCPNames(agentName, parent, session string) []string {
 	return s.Store.ActiveMCPNames(agentName, parent, session)
 }
 
+// MCPAlwaysLoaded returns the names of the servers whose tools load from the start.
+func (s Sessions) MCPAlwaysLoaded() []string {
+	return s.Store.MCPAlwaysLoaded()
+}
+
 // SelfToolsCut tells whether the session named name has cut the herrscher tools of its own.
 func (s Sessions) SelfToolsCut(name string) bool {
 	return s.Store.SelfToolsCut(name)

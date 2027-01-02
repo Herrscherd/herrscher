@@ -107,22 +107,30 @@ func (d *Desk) foldered() []string {
 
 type keptSet struct {
 	servers      []string
+	always       []string
 	selfToolsOff bool
 }
 
 func (k keptSet) differs(other keptSet) bool {
-	return !slices.Equal(k.servers, other.servers) || k.selfToolsOff != other.selfToolsOff
+	return !slices.Equal(k.servers, other.servers) || !slices.Equal(k.always, other.always) || k.selfToolsOff != other.selfToolsOff
 }
 
 func (d *Desk) keptSets() map[string]keptSet {
 	kept := make(map[string]keptSet)
+	always := d.needs.Sessions.MCPAlwaysLoaded()
 	for _, session := range d.needs.Sessions.All() {
+		servers := d.needs.Sessions.ActiveMCPNames(session.Agent, session.Parent, session.Name)
 		kept[session.Name] = keptSet{
-			servers:      slices.Sorted(slices.Values(d.needs.Sessions.ActiveMCPNames(session.Agent, session.Parent, session.Name))),
+			servers:      slices.Sorted(slices.Values(servers)),
+			always:       slices.Sorted(slices.Values(intersection(servers, always))),
 			selfToolsOff: d.needs.Sessions.SelfToolsCut(session.Name),
 		}
 	}
 	return kept
+}
+
+func intersection(servers, always []string) []string {
+	return slices.DeleteFunc(slices.Clone(servers), func(server string) bool { return !slices.Contains(always, server) })
 }
 
 func changedSessions(before, after map[string]keptSet) []string {

@@ -59,6 +59,7 @@ type Sessions interface {
 	Launch(ctx context.Context, name string) (Launch, error)
 	ActiveMCPNames(agentName, parent, session string) []string
 	SelfToolsCut(name string) bool
+	MCPAlwaysLoaded() []string
 	CaptureMCPUse() (restore func() error)
 	MarkMCPPending(names []string) error
 	ClearMCPPending() error

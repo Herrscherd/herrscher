@@ -22,11 +22,12 @@ func relayServers(servers []MCPServer, herrscherBin string) []MCPServer {
 
 func relayEntry(server MCPServer, herrscherBin string) MCPServer {
 	return MCPServer{
-		Name:    server.Name,
-		Type:    TransportStdio,
-		Command: herrscherBin,
-		Args:    []string{mcpVerbArg, relayVerb, server.Name, server.URL},
-		OAuth:   true,
-		Relayed: true,
+		Name:       server.Name,
+		Type:       TransportStdio,
+		Command:    herrscherBin,
+		Args:       []string{mcpVerbArg, relayVerb, server.Name, server.URL},
+		OAuth:      true,
+		AlwaysLoad: server.AlwaysLoad,
+		Relayed:    true,
 	}
 }

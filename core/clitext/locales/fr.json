@@ -12103,6 +12103,36 @@
     "other": "la règle {{.Rule}} n'est pas {{.Choices}}"
   },
   {
+    "id": "cli.help.cmd.mcp.loading",
+    "description": "Aide de mcp loading",
+    "other": "régler si les outils d'un serveur MCP se chargent dès le début de la session (always) ou à la demande du modèle (on_demand)"
+  },
+  {
+    "id": "cli.help.param.mcp.mode",
+    "description": "Aide du paramètre --mode de mcp loading",
+    "other": "{{.Choices}}"
+  },
+  {
+    "id": "cli.mcp.loading.set",
+    "description": "Confirmation de mcp loading",
+    "other": "le chargement du serveur MCP {{.Name}} est maintenant {{.Mode}}"
+  },
+  {
+    "id": "cli.mcp.loading.ignored",
+    "description": "Avertissement après mcp loading --mode=always quand un moteur lit ses serveurs MCP dans un fichier qui ne le respecte pas",
+    "other": "attention : {{.Names}} lit ses serveurs MCP dans un fichier qui ne les charge pas dès le début, ce réglage n'a donc pas d'effet là-bas"
+  },
+  {
+    "id": "cli.mcp.list.always",
+    "description": "Ligne de mcp list pour un serveur dont les outils se chargent dès le début",
+    "other": "  outils chargés dès le début de la session"
+  },
+  {
+    "id": "cli.mcp.error.loading",
+    "description": "Refus de mcp loading avec un mode qui ne nomme aucun chargement",
+    "other": "le chargement {{.Mode}} n'est pas {{.Choices}}"
+  },
+  {
     "id": "cli.mcp.list.agent_weight",
     "description": "Ligne de poids de mcp list pour un agent, sommée sur les serveurs mesurés de son jeu",
     "other": "  poids de l'agent {{.Agent}} : {{.Tools}} outils, {{.Bytes}} octets, {{.Tokens}} jetons"

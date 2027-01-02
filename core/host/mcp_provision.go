@@ -47,16 +47,17 @@ func provisionedServers(servers []mcp.Server) []agent.MCPServer {
 	for idx := range servers {
 		server := &servers[idx]
 		provisioned = append(provisioned, agent.MCPServer{
-			Name:     server.Name,
-			Type:     server.Type,
-			URL:      server.URL,
-			Command:  server.Command,
-			Args:     server.Args,
-			Env:      server.Env,
-			Headers:  server.Headers,
-			Disabled: server.Disabled,
-			Unused:   server.Unused,
-			OAuth:    server.OAuth,
+			Name:       server.Name,
+			Type:       server.Type,
+			URL:        server.URL,
+			Command:    server.Command,
+			Args:       server.Args,
+			Env:        server.Env,
+			Headers:    server.Headers,
+			Disabled:   server.Disabled,
+			Unused:     server.Unused,
+			OAuth:      server.OAuth,
+			AlwaysLoad: server.AlwaysLoad,
 		})
 	}
 	return provisioned

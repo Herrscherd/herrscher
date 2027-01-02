@@ -36,6 +36,7 @@ func addChoices(reg *cli.Registry) {
 	setChoices(reg, clitext.ParamChoices, connection.LevelNames(), clitext.CmdParamConnectionAccess)
 	setChoices(reg, clitext.ParamChoices, sessionforge.IssueStates(), clitext.CmdParamSessionIssueState)
 	setChoices(reg, clitext.ParamChoices, mcpcmd.ToolRuleNames(), clitext.CmdParamMCPRule)
+	setChoices(reg, clitext.ParamChoices, mcpcmd.LoadingNames(), clitext.CmdParamMCPMode)
 	setChoices(reg, clitext.ParamChoices, mcp.Transports(), clitext.CmdParamMCPTransport)
 	setChoices(reg, clitext.ParamChoices, sessioncmd.HandoffWords(), clitext.CmdParamSessionSwitchHandoff)
 	setChoices(reg, clitext.ParamChoices, terminalcmd.SetupToneNames(), clitext.CommandHelpKey(terminalcmd.SetupCheckPath()))

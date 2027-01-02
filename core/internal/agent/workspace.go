@@ -94,10 +94,11 @@ func selfToolsServer(bin string, hookWait time.Duration) backend.MCPServer {
 
 func contractServer(server MCPServer, worktree string) backend.MCPServer {
 	converted := backend.MCPServer{
-		Name:     server.Name,
-		Env:      substituteValues(server.Env, worktree),
-		Headers:  substituteValues(server.Headers, worktree),
-		Disabled: server.Disabled,
+		Name:       server.Name,
+		Env:        substituteValues(server.Env, worktree),
+		Headers:    substituteValues(server.Headers, worktree),
+		Disabled:   server.Disabled,
+		AlwaysLoad: server.AlwaysLoad,
 	}
 	if server.Stdio() {
 		converted.Command = substituteWorktree(server.Command, worktree)

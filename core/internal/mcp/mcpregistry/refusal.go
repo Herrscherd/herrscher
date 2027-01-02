@@ -21,6 +21,7 @@ const (
 	RefusedNoTool           Refusal = "no tool is named"
 	RefusedTool             Refusal = "not a valid tool name"
 	RefusedToolRule         Refusal = "not a tool rule"
+	RefusedLoading          Refusal = "not a loading of an MCP server"
 	RefusedTargets          Refusal = "more than one of an agent, a session and the default is named"
 	RefusedReserved         Refusal = "the name is reserved for the self tools of the sessions"
 	RefusedSelfToolsScope   Refusal = "the self tools are switched for one session only"

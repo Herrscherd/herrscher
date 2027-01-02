@@ -24,6 +24,7 @@ type Store interface {
 	MCPListingSnapshot() mcp.Listing
 	SetMCPAgentUse(agent, server string, use bool) error
 	SetMCPDefaultUse(server string, use bool) error
+	SetMCPAlwaysLoad(server string, always bool) error
 	SetSessionMCPCut(session, server string, cut bool) error
 }
 

@@ -25,6 +25,7 @@ type catalogStore interface {
 	recordUpdater
 	SnapshotMCPServers() []mcp.Record
 	ActiveMCPNames(agent, parent, session string) []string
+	MCPAlwaysLoaded() []string
 }
 
 // Catalog reads the registered servers with the values the vault holds for them.
@@ -46,6 +47,7 @@ func (c *Catalog) Servers(ctx context.Context, scope Scope) ([]mcp.Server, error
 		return nil, fmt.Errorf("read the environment of the MCP servers: %w", err)
 	}
 	kept := c.store.ActiveMCPNames(scope.Agent, scope.Parent, scope.Session)
+	always := c.store.MCPAlwaysLoaded()
 	outcomes := make([]serverOutcome, len(records))
 	probeEach(len(records), func(idx int) {
 		outcomes[idx] = c.usableServer(ctx, records[idx], values)
@@ -59,6 +61,7 @@ func (c *Catalog) Servers(ctx context.Context, scope Scope) ([]mcp.Server, error
 			errs = append(errs, outcome.err)
 		case outcome.usable:
 			outcome.server.Unused = !slices.Contains(kept, outcome.server.Name)
+			outcome.server.AlwaysLoad = slices.Contains(always, outcome.server.Name)
 			servers = append(servers, outcome.server)
 		}
 	}
@@ -76,6 +79,7 @@ func (c *Catalog) Recorded(ctx context.Context, scope Scope) ([]mcp.Server, erro
 		return nil, fmt.Errorf("read the environment of the MCP servers: %w", err)
 	}
 	kept := c.store.ActiveMCPNames(scope.Agent, scope.Parent, scope.Session)
+	always := c.store.MCPAlwaysLoaded()
 	servers := make([]mcp.Server, 0, len(records))
 	for idx := range records {
 		if unconnectedRemote(records[idx]) || signedOut(records[idx], values) {
@@ -87,6 +91,7 @@ func (c *Catalog) Recorded(ctx context.Context, scope Scope) ([]mcp.Server, erro
 		}
 		server := recordedServer(records[idx], env)
 		server.Unused = !slices.Contains(kept, server.Name)
+		server.AlwaysLoad = slices.Contains(always, server.Name)
 		servers = append(servers, server)
 	}
 	return servers, nil
@@ -103,10 +108,12 @@ func signedOut(record mcp.Record, values map[string]string) bool {
 func (c *Catalog) Inventory(ctx context.Context, scope Scope) []mcp.Server {
 	records := c.store.SnapshotMCPServers()
 	kept := c.store.ActiveMCPNames(scope.Agent, scope.Parent, scope.Session)
+	always := c.store.MCPAlwaysLoaded()
 	servers := make([]mcp.Server, 0, len(records))
 	for idx := range records {
 		server := inventoryOf(ctx, c.keeper, records[idx])
 		server.Unused = !slices.Contains(kept, server.Name)
+		server.AlwaysLoad = slices.Contains(always, server.Name)
 		servers = append(servers, server)
 	}
 	return servers

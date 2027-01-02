@@ -12128,6 +12128,36 @@
     "other": "rule {{.Rule}} is not {{.Choices}}"
   },
   {
+    "id": "cli.help.cmd.mcp.loading",
+    "description": "Help of mcp loading",
+    "other": "set whether the tools of an MCP server load from the start of the session (always) or when the model asks for them (on_demand)"
+  },
+  {
+    "id": "cli.help.param.mcp.mode",
+    "description": "Help of the --mode parameter of mcp loading",
+    "other": "{{.Choices}}"
+  },
+  {
+    "id": "cli.mcp.loading.set",
+    "description": "Confirmation of mcp loading",
+    "other": "loading of MCP server {{.Name}} is now {{.Mode}}"
+  },
+  {
+    "id": "cli.mcp.loading.ignored",
+    "description": "Warning after mcp loading --mode=always when a backend reads its MCP servers from a file that does not honor it",
+    "other": "warning: {{.Names}} reads its MCP servers from a file that does not load them from the start, so this setting has no effect there"
+  },
+  {
+    "id": "cli.mcp.list.always",
+    "description": "Line of mcp list for a server whose tools load from the start",
+    "other": "  tools load from the start of the session"
+  },
+  {
+    "id": "cli.mcp.error.loading",
+    "description": "Refusal of mcp loading with a mode that names no loading",
+    "other": "loading {{.Mode}} is not {{.Choices}}"
+  },
+  {
     "id": "cli.mcp.list.agent_weight",
     "description": "Weight line of mcp list for an agent, summed over the measured servers of its set",
     "other": "  weight of agent {{.Agent}}: {{.Tools}} tools, {{.Bytes}} bytes, {{.Tokens}} tokens"

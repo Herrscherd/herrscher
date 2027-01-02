@@ -22,6 +22,7 @@ const (
 	verbForget = "forget"
 	verbList   = "list"
 	verbLocate = "locate"
+	verbRecall = "recall"
 	verbRecord = "record"
 	verbSearch = "search"
 	verbShow   = "show"
@@ -29,15 +30,17 @@ const (
 )
 
 const (
-	paramBody  = "body"
-	paramFrom  = "from"
-	paramKey   = "key"
-	paramKind  = "kind"
-	paramLimit = "limit"
-	paramRaw   = "raw"
-	paramText  = "text"
-	paramTitle = "title"
-	paramTo    = "to"
+	paramBody         = "body"
+	paramBudgetTokens = "budget-tokens"
+	paramFrom         = "from"
+	paramItems        = "items"
+	paramKey          = "key"
+	paramKind         = "kind"
+	paramLimit        = "limit"
+	paramRaw          = "raw"
+	paramText         = "text"
+	paramTitle        = "title"
+	paramTo           = "to"
 )
 
 const (
@@ -45,15 +48,18 @@ const (
 	searchLimit = 10
 )
 
-// Needs is everything the memory commands are built from. Language is the language of the operator. Lend opens the memory for one command and closes it after. MayRead and MayWrite refuse a caller the memory of its session is closed to. LedgerPath is where the warning about unreadable recall counts sends the operator.
+// Needs is everything the memory commands are built from. Language is the language of the operator. Lend opens the memory for one command and closes it after. MayRead and MayWrite refuse a caller the memory of its session is closed to. LedgerPath is where the warning about unreadable recall counts sends the operator. Settings holds the host recall settings, Ledger reads the recall counts and RecallFloor is the smallest budget in tokens the recall settings accept.
 type Needs struct {
-	Messages   *clitext.Messages
-	Language   func() i18n.Language
-	Lend       plugin.MemoryLender
-	MayRead    func(ctx context.Context) error
-	MayWrite   func(ctx context.Context) error
-	Shelf      *memory.Shelf
-	LedgerPath string
+	Messages    *clitext.Messages
+	Language    func() i18n.Language
+	Lend        plugin.MemoryLender
+	MayRead     func(ctx context.Context) error
+	MayWrite    func(ctx context.Context) error
+	Shelf       *memory.Shelf
+	LedgerPath  string
+	Settings    memory.SettingsStore
+	Ledger      func() (memory.Counts, error)
+	RecallFloor int
 }
 
 type commands struct {
@@ -93,6 +99,9 @@ func family(needs Needs) (command.FamilyNode, error) {
 			Param(paramBody, clitext.CmdParamMemoryRecordBody, false),
 		reads(verbList, verbs.list).Reach(contracts.UIReachAll()).
 			Param(paramLimit, clitext.CmdParamMemoryListLimit, false),
+		command.Leaf(cli.TreeName(verbRecall, &failures), contracts.EffectAdmin, verbs.recallSettings).Role(contracts.RoleOperator).Access(resource).Sessions(command.SessionNever).
+			Param(paramItems, clitext.CmdParamMemoryRecallItems, false).
+			Param(paramBudgetTokens, clitext.CmdParamMemoryRecallBudgetTokens, false),
 		writes(verbUnlink, verbs.unlink).
 			Param(paramFrom, clitext.CmdParamMemoryUnlinkFrom, true).
 			Param(paramTo, clitext.CmdParamMemoryUnlinkTo, true),

@@ -17840,5 +17840,65 @@
     "id": "cli.help.cmd.bot.duo",
     "description": "Aide de la commande bot duo",
     "other": "règle quand le relecteur par défaut lit le travail d'une session : turn, à la fin de chaque tour, pr, avant que la session ouvre sa pull request, ou request, sur demande"
+  },
+  {
+    "id": "cli.help.cmd.memory.recall",
+    "description": "Aide de la commande memory recall",
+    "other": "lire ou régler les réglages de rappel mémoire de l'hôte pour tous les agents, en JSON : items (souvenirs rappelés par tour, 50 au plus), budgettokens (budget en jetons du bloc de mémoire d'un tour) et usedtokens (taille du bloc de mémoire du dernier tour qui en a reçu un) ; sans drapeau, la commande ne fait que lire, et 0 retire un réglage"
+  },
+  {
+    "id": "cli.help.param.memory.recall.items",
+    "description": "Aide du paramètre --items de la commande memory recall",
+    "other": "souvenirs rappelés par tour, de 0 à 50 (0 retire le réglage)"
+  },
+  {
+    "id": "cli.help.param.memory.recall.budget-tokens",
+    "description": "Aide du paramètre --budget-tokens de la commande memory recall",
+    "other": "budget en jetons du bloc de mémoire d'un tour, au moins le minimum de l'avis de coupe (0 retire le réglage)"
+  },
+  {
+    "id": "cli.host.memory.recall_items",
+    "description": "Réponse d'une commande hôte, un réglage de rappel posé : les items",
+    "other": "items : {{.Value}}"
+  },
+  {
+    "id": "cli.host.memory.recall_budget",
+    "description": "Réponse d'une commande hôte, un réglage de rappel posé : le budget en jetons",
+    "other": "budget en jetons : {{.Value}}"
+  },
+  {
+    "id": "cli.host.memory.recall_used",
+    "description": "Réponse d'une commande hôte, la taille du dernier bloc de mémoire",
+    "other": "jetons utilisés : {{.Value}}"
+  },
+  {
+    "id": "cli.host.memory.recall_none",
+    "description": "Réponse d'une commande hôte quand aucun réglage de rappel n'est posé",
+    "other": "aucun réglage de rappel n'est posé : le rappel suit le budget de l'agent, ou n'est pas borné"
+  },
+  {
+    "id": "cli.host.fault.memory_recall_items_invalid",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (items de rappel qui n'est pas un compte)",
+    "other": "le nombre d'items doit être un entier égal ou supérieur à zéro, pas {{.Value}}"
+  },
+  {
+    "id": "cli.host.fault.memory_recall_items_max",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (items de rappel au-dessus du maximum)",
+    "other": "le nombre d'items est de 50 au plus, pas {{.Value}}"
+  },
+  {
+    "id": "cli.host.fault.memory_recall_budget_invalid",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (budget de rappel qui n'est pas un compte)",
+    "other": "le budget en jetons doit être un entier égal ou supérieur à zéro, pas {{.Value}}"
+  },
+  {
+    "id": "cli.host.fault.memory_recall_budget_min",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (budget de rappel sous le minimum de l'avis)",
+    "other": "un budget de {{.Value}} jetons est sous les {{.Min}} jetons de l'avis de coupe, il ne tient donc pas dans le bloc : prenez au moins {{.Min}}, ou 0 pour retirer le réglage"
+  },
+  {
+    "id": "cli.host.fault.memory_recall_settings_unreadable",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (fichier de réglages de rappel illisible)",
+    "other": "le fichier de réglages du rappel mémoire {{.Path}} ne se lit pas ou contient une valeur fausse : corrigez-le ou supprimez-le"
   }
 ]

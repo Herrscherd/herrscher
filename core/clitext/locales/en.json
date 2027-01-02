@@ -17840,5 +17840,65 @@
     "id": "cli.help.cmd.bot.duo",
     "description": "Help of the command bot duo",
     "other": "sets when the default reviewer reads the work of a session: turn, at the end of each turn, pr, before the session opens its pull request, or request, when it is asked for"
+  },
+  {
+    "id": "cli.help.cmd.memory.recall",
+    "description": "Help of the command memory recall",
+    "other": "read or set the host recall settings of every agent, as JSON: items (memories a turn recalls, at most 50), budgettokens (token budget of the memory block of a turn) and usedtokens (size of the memory block of the last turn that received one); without a flag it only reads them, and 0 removes a setting"
+  },
+  {
+    "id": "cli.help.param.memory.recall.items",
+    "description": "Help of the --items param of the command memory recall",
+    "other": "memories a turn recalls, from 0 to 50 (0 removes the setting)"
+  },
+  {
+    "id": "cli.help.param.memory.recall.budget-tokens",
+    "description": "Help of the --budget-tokens param of the command memory recall",
+    "other": "token budget of the memory block of a turn, at least the minimum of the cut notice (0 removes the setting)"
+  },
+  {
+    "id": "cli.host.memory.recall_items",
+    "description": "Reply of a host command, one set recall setting: the items",
+    "other": "items: {{.Value}}"
+  },
+  {
+    "id": "cli.host.memory.recall_budget",
+    "description": "Reply of a host command, one set recall setting: the token budget",
+    "other": "budget tokens: {{.Value}}"
+  },
+  {
+    "id": "cli.host.memory.recall_used",
+    "description": "Reply of a host command, the size of the last memory block",
+    "other": "used tokens: {{.Value}}"
+  },
+  {
+    "id": "cli.host.memory.recall_none",
+    "description": "Reply of a host command when no recall setting is set",
+    "other": "no recall setting is set: recall follows the agent budget, or is unbounded"
+  },
+  {
+    "id": "cli.host.fault.memory_recall_items_invalid",
+    "description": "Host command error shown to the operator (recall items not a count)",
+    "other": "the number of items must be a whole number of zero or more, not {{.Value}}"
+  },
+  {
+    "id": "cli.host.fault.memory_recall_items_max",
+    "description": "Host command error shown to the operator (recall items above the maximum)",
+    "other": "the number of items is at most {{.Max}}, not {{.Value}}"
+  },
+  {
+    "id": "cli.host.fault.memory_recall_budget_invalid",
+    "description": "Host command error shown to the operator (recall budget not a count)",
+    "other": "the budget in tokens must be a whole number of zero or more, not {{.Value}}"
+  },
+  {
+    "id": "cli.host.fault.memory_recall_budget_min",
+    "description": "Host command error shown to the operator (recall budget under the notice minimum)",
+    "other": "a budget of {{.Value}} tokens is under the {{.Min}} tokens of the cut notice, so it cannot fit the block: use at least {{.Min}}, or 0 to remove the setting"
+  },
+  {
+    "id": "cli.host.fault.memory_recall_settings_unreadable",
+    "description": "Host command error shown to the operator (recall settings file unreadable)",
+    "other": "the memory recall settings file {{.Path}} cannot be read or holds a wrong value: fix or remove it"
   }
 ]

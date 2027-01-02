@@ -13,6 +13,7 @@ import (
 
 type limitedRecallOrch struct {
 	countingRecallOrch
+
 	calls *int
 	seen  *memory.RecallLimit
 }

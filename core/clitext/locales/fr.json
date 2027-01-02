@@ -17884,7 +17884,7 @@
   {
     "id": "cli.host.fault.memory_recall_items_max",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (items de rappel au-dessus du maximum)",
-    "other": "le nombre d'items est de 50 au plus, pas {{.Value}}"
+    "other": "le nombre d'items est de {{.Max}} au plus, pas {{.Value}}"
   },
   {
     "id": "cli.host.fault.memory_recall_budget_invalid",

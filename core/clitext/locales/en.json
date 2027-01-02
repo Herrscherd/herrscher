@@ -1952,12 +1952,17 @@
   {
     "id": "cli.help.cmd.memory.list",
     "description": "Help of the command memory list",
-    "other": "list the agent and project memories of the memory vault, as JSON: memories (id, scope, title or excerpt, last seen), total, and truncated when --limit cuts the list"
+    "other": "list the agent and project memories of the memory vault, as JSON: memories (id, scope, kind, title or excerpt, summary, last seen), total, globals (those of no project), recalledToday (memories and turns recalled since midnight, absent when unknown), and truncated when --limit cuts the list"
   },
   {
     "id": "cli.help.cmd.memory.search",
     "description": "Help of the command memory search",
     "other": "full-text search the memory vault; --raw also searches the raw per-turn transcript tier (G7)"
+  },
+  {
+    "id": "cli.help.cmd.memory.show",
+    "description": "Help of the command memory show",
+    "other": "print the text of one memory by key; --json gives its key, kind, title and body"
   },
   {
     "id": "cli.help.cmd.whoami",
@@ -14521,6 +14526,11 @@
     "id": "cli.memory.unknown_kind",
     "description": "`memory record` refuses a kind that is not one of a memory, Kind carries it",
     "other": "unknown memory kind \"{{.Kind}}\""
+  },
+  {
+    "id": "cli.memory.not_found",
+    "description": "`memory show` has no memory under the key asked for, or the node there is not a memory",
+    "other": "no memory under this key"
   },
   {
     "id": "cli.memory.wrap",

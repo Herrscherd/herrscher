@@ -59,6 +59,7 @@ func governedReads() []string {
 		"memory list",
 		"memory locate",
 		"memory search",
+		"memory show",
 		"models list",
 		"notice list",
 		"notice routes",

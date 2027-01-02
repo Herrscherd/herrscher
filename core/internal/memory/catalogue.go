@@ -45,10 +45,12 @@ func IsKind(kind memory.NodeKind) bool {
 
 // Entry is one memory of the catalogue.
 type Entry struct {
-	Key   string
-	Scope Scope
-	Title string
-	Date  string
+	Key     string
+	Scope   Scope
+	Kind    memory.NodeKind
+	Title   string
+	Summary string
+	Date    string
 }
 
 // Catalogue returns the memories of an agent or a project among nodes, sorted by key.
@@ -60,7 +62,7 @@ func Catalogue(nodes []memory.Node) []Entry {
 		if !ok || !IsKind(node.Kind) {
 			continue
 		}
-		entries = append(entries, Entry{Key: node.Key, Scope: scope, Title: titleOf(node), Date: node.Meta[memory.MetaLastSeen]})
+		entries = append(entries, Entry{Key: node.Key, Scope: scope, Kind: node.Kind, Title: titleOf(node), Summary: summaryOf(node), Date: node.Meta[memory.MetaLastSeen]})
 	}
 	slices.SortFunc(entries, func(left, right Entry) int {
 		return cmp.Compare(left.Key, right.Key)
@@ -98,6 +100,23 @@ func titleOf(node *memory.Node) string {
 		return node.Title
 	}
 	return excerptOf(node.Body)
+}
+
+func summaryOf(node *memory.Node) string {
+	summary := excerptOf(bodyUnderTitle(node))
+	if summary == titleOf(node) {
+		return ""
+	}
+	return summary
+}
+
+func bodyUnderTitle(node *memory.Node) string {
+	first, rest, _ := strings.Cut(node.Body, "\n")
+	heading := strings.TrimSpace(first)
+	if node.Title != "" && strings.HasPrefix(heading, "#") && strings.TrimSpace(strings.TrimLeft(heading, "#")) == strings.TrimSpace(node.Title) {
+		return rest
+	}
+	return node.Body
 }
 
 func excerptOf(body string) string {

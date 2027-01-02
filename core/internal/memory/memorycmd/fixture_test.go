@@ -3,6 +3,8 @@ package memorycmd_test
 import (
 	"context"
 	"errors"
+	"fmt"
+	"io/fs"
 	"log/slog"
 	"testing"
 	"time"
@@ -25,13 +27,18 @@ const ledgerPath = "/state/memory-recalls.json"
 
 type plainMemory struct {
 	found    []contractsmemory.Node
+	nodes    map[string]contractsmemory.Node
 	recorded []contractsmemory.Node
 	query    contractsmemory.Query
 	unlinked [2]string
 }
 
-func (*plainMemory) Recall(context.Context, string, int) (contractsmemory.Subgraph, error) {
-	return contractsmemory.Subgraph{}, nil
+func (m *plainMemory) Recall(_ context.Context, key string, _ int) (contractsmemory.Subgraph, error) {
+	node, ok := m.nodes[key]
+	if !ok {
+		return contractsmemory.Subgraph{}, fmt.Errorf("no node at %q: %w", key, fs.ErrNotExist)
+	}
+	return contractsmemory.Subgraph{Root: node}, nil
 }
 
 func (m *plainMemory) Record(_ context.Context, node contractsmemory.Node) error {

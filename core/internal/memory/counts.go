@@ -13,12 +13,18 @@ type Tally struct {
 	Last    time.Time
 }
 
+// CountedTurn is a turn that recalled memories, and when it did.
+type CountedTurn struct {
+	ID string
+	At time.Time
+}
+
 // Counts is what the ledger holds. Counted reports whether the orchestrator says which memories it recalls: without it no count is known. Forgotten holds when a memory was forgotten since the last recalls were added, and Turns the last turns already counted.
 type Counts struct {
 	Counted   bool
 	Memories  map[string]Tally
 	Forgotten map[string]time.Time
-	Turns     []string
+	Turns     []CountedTurn
 }
 
 // Of returns the tally of the memory at key, and whether recalls are counted at all: a memory never recalled then has an empty tally.

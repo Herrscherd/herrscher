@@ -2,6 +2,8 @@ package memory
 
 import (
 	"context"
+	"errors"
+	"io/fs"
 
 	"github.com/Herrscherd/herrscher-contracts/memory"
 )
@@ -23,11 +25,21 @@ type Listed struct {
 	Recalled *Tally
 }
 
-// Listing is the first memories of the catalogue. Total counts them all, and Uncounted says that the recall counts could not be read.
+// Listing is the first memories of the catalogue. Total counts them all, Globals those that belong to no project, and Recalled what was recalled today, nil when the recall counts are not known.
 type Listing struct {
 	Memories  []Listed
 	Total     int
+	Globals   int
 	Uncounted bool
+	Recalled  *Today
+}
+
+// Shown is one memory read whole, its Title falling back on its body as in a listing.
+type Shown struct {
+	Key   string
+	Kind  memory.NodeKind
+	Title string
+	Body  string
 }
 
 // Truncated reports whether the catalogue holds more memories than the listing.
@@ -42,19 +54,54 @@ func (s *Shelf) List(ctx context.Context, held memory.Memory, limit int) (Listin
 		return Listing{}, err
 	}
 	entries := Catalogue(nodes)
-	counts, err := s.needs.Ledger.Read()
-	if err != nil {
-		s.needs.Log.Warn("memory recall ledger unreadable: memory list shows no recall counts", "err", err)
-		counts = Counts{}
-	}
-	listing := Listing{Memories: make([]Listed, min(limit, len(entries))), Total: len(entries), Uncounted: err != nil}
+	counts, readable := s.counts()
+	listing := Listing{Memories: make([]Listed, min(limit, len(entries))), Total: len(entries), Globals: globalsOf(entries), Uncounted: !readable}
 	for index := range listing.Memories {
 		listing.Memories[index].Entry = entries[index]
 		if tally, known := counts.Of(entries[index].Key); known {
 			listing.Memories[index].Recalled = &tally
 		}
 	}
+	if counts.Counted {
+		today := counts.today(entries, s.needs.Now())
+		listing.Recalled = &today
+	}
 	return listing, nil
+}
+
+func (s *Shelf) counts() (Counts, bool) {
+	counts, err := s.needs.Ledger.Read()
+	if err != nil {
+		s.needs.Log.Warn("memory recall ledger unreadable: memory list shows no recall counts", "err", err)
+		return Counts{}, false
+	}
+	return counts, true
+}
+
+// Show returns the memory at key of held, or ErrNoMemory when no memory lies under it, which a node of another kind never does.
+func (*Shelf) Show(ctx context.Context, held memory.Memory, key string) (Shown, error) {
+	subgraph, err := held.Recall(ctx, key, 0)
+	if errors.Is(err, fs.ErrNotExist) {
+		return Shown{}, ErrNoMemory
+	}
+	if err != nil {
+		return Shown{}, err
+	}
+	node := &subgraph.Root
+	if !IsKind(node.Kind) {
+		return Shown{}, ErrNoMemory
+	}
+	return Shown{Key: node.Key, Kind: node.Kind, Title: titleOf(node), Body: node.Body}, nil
+}
+
+func globalsOf(entries []Entry) int {
+	globals := 0
+	for index := range entries {
+		if entries[index].Scope != ScopeProject {
+			globals++
+		}
+	}
+	return globals
 }
 
 // Record keeps node in held, or answers ErrUnknownKind when nodes of its kind are not memories.

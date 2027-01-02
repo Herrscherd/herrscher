@@ -2015,9 +2015,14 @@
     "other": "nombre maximal de souvenirs (défaut 50)"
   },
   {
+    "id": "cli.help.cmd.memory.show",
+    "description": "Help of the command memory show",
+    "other": "afficher le texte d'un souvenir par sa clé ; --json donne sa clé, son genre, son titre et son corps"
+  },
+  {
     "id": "cli.help.cmd.memory.list",
     "description": "Help of the command memory list",
-    "other": "lister les souvenirs d'agent et de projet du dépôt de mémoire, en JSON : souvenirs (identifiant, portée, titre ou extrait, dernière consultation), total, et troncature quand --limit coupe la liste"
+    "other": "lister les souvenirs d'agent et de projet du dépôt de mémoire, en JSON : souvenirs (identifiant, portée, genre, titre ou extrait, résumé, dernière consultation), total, globals (ceux d'aucun projet), recalledToday (souvenirs et tours rappelés depuis minuit, absent quand on ne le sait pas), et troncature quand --limit coupe la liste"
   },
   {
     "id": "cli.help.param.memory.search.limit",
@@ -14521,6 +14526,11 @@
     "id": "cli.memory.unknown_kind",
     "description": "`memory record` refuses a kind that is not one of a memory, Kind carries it",
     "other": "type de mémoire inconnu : « {{.Kind}} »"
+  },
+  {
+    "id": "cli.memory.not_found",
+    "description": "`memory show` has no memory under the key asked for, or the node there is not a memory",
+    "other": "aucun souvenir sous cette clé"
   },
   {
     "id": "cli.memory.wrap",

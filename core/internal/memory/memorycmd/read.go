@@ -59,19 +59,35 @@ func (c commands) search(ctx context.Context, held contractsmemory.Memory, input
 }
 
 type listedMemory struct {
-	ID             string       `json:"id"`
-	Scope          memory.Scope `json:"scope"`
-	Title          string       `json:"title"`
-	Date           string       `json:"date,omitempty"`
-	Recalls        *int         `json:"recalls,omitempty"`
-	LastRecalledAt time.Time    `json:"lastRecalledAt,omitzero"`
+	ID             string                   `json:"id"`
+	Scope          memory.Scope             `json:"scope"`
+	Kind           contractsmemory.NodeKind `json:"kind"`
+	Title          string                   `json:"title"`
+	Summary        string                   `json:"summary,omitempty"`
+	Date           string                   `json:"date,omitempty"`
+	Recalls        *int                     `json:"recalls,omitempty"`
+	LastRecalledAt time.Time                `json:"lastRecalledAt,omitzero"`
+}
+
+type recalledToday struct {
+	Memories int `json:"memories"`
+	Turns    int `json:"turns"`
 }
 
 type listing struct {
 	Memories       []listedMemory `json:"memories"`
 	Total          int            `json:"total"`
 	Truncated      bool           `json:"truncated"`
+	Globals        int            `json:"globals"`
+	RecalledToday  *recalledToday `json:"recalledToday,omitempty"`
 	RecallsWarning string         `json:"recallsWarning,omitempty"`
+}
+
+type shownMemory struct {
+	Key   string                   `json:"key"`
+	Kind  contractsmemory.NodeKind `json:"kind"`
+	Title string                   `json:"title"`
+	Body  string                   `json:"body"`
 }
 
 func (c commands) list(ctx context.Context, held contractsmemory.Memory, input command.Input) (contracts.Result, error) {
@@ -83,15 +99,29 @@ func (c commands) list(ctx context.Context, held contractsmemory.Memory, input c
 	for index := range found.Memories {
 		rows[index] = listed(&found.Memories[index])
 	}
-	shown := listing{Memories: rows, Total: found.Total, Truncated: found.Truncated()}
+	shown := listing{Memories: rows, Total: found.Total, Truncated: found.Truncated(), Globals: found.Globals}
+	if found.Recalled != nil {
+		shown.RecalledToday = &recalledToday{Memories: found.Recalled.Memories, Turns: found.Recalled.Turns}
+	}
 	if found.Uncounted {
 		shown.RecallsWarning = c.Messages.For(c.Language()).Text(clitext.HostFaultMemoryRecallsUnreadable, clitext.Params{clitext.ParamPath: c.LedgerPath})
 	}
 	return cli.JSONText(shown), nil
 }
 
+func (c commands) show(ctx context.Context, held contractsmemory.Memory, input command.Input) (contracts.Result, error) {
+	found, err := c.Shelf.Show(ctx, held, input.Get(paramKey))
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	shown := shownMemory(found)
+	return cli.Rendered(shown, func(*clitext.Messages, i18n.Language) (string, error) {
+		return shown.Body, nil
+	}), nil
+}
+
 func listed(found *memory.Listed) listedMemory {
-	row := listedMemory{ID: found.Key, Scope: found.Scope, Title: found.Title, Date: found.Date}
+	row := listedMemory{ID: found.Key, Scope: found.Scope, Kind: found.Kind, Title: found.Title, Summary: found.Summary, Date: found.Date}
 	if found.Recalled != nil {
 		row.Recalls = &found.Recalled.Recalls
 		row.LastRecalledAt = found.Recalled.Last

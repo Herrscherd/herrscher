@@ -186,7 +186,6 @@ func TestSlowReadWithTheOldTokenDoesNotRefuseTheRenewedOne(t *testing.T) {
 	fx.declareWithToken(t, "testbackend:work")
 	const renewed = "herrscher-sentinel-testbackend-oauth-renewed"
 	release := make(chan struct{})
-	defer close(release)
 	started := make(chan string, 4)
 	reader := func(ctx context.Context, access contracts.ProbeAccess) (contracts.LimitReport, error) {
 		token := access.Getenv(backendfixture.TokenEnv)
@@ -204,6 +203,10 @@ func TestSlowReadWithTheOldTokenDoesNotRefuseTheRenewedOne(t *testing.T) {
 	declared := fixturePlugin(reader)
 
 	slow := make(chan error, 1)
+	defer func() {
+		close(release)
+		<-slow
+	}()
 	go func() { slow <- tokenRefusal(t.Context(), req, declared) }()
 	if got := nextLimitRead(t, started); got != tokenSentinel {
 		t.Fatalf("the first read ran with %q, want the old token", got)

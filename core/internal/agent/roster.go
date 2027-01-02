@@ -10,12 +10,13 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/gateway"
 )
 
-// RosterNeeds is everything a Roster is built from. Gateways names the running gateways, KnowsHost says whether sessions can run on a host, FallbackVendor names the vendor that serves a fallback model and refuses a model no vendor has, SessionsOf names the sessions that run an agent, SoulSessionsOf names those that kept a soul other than the one of the given fingerprint, and PullRequestAgentsOf names the agents that run a session holding a pull request. Tokens holds the bot tokens of the vault and LiveBots renames the running bots; a rename moves bot tokens only when Tokens is set. Voices, Tokens and LiveBots may be nil.
+// RosterNeeds is everything a Roster is built from. Gateways names the running gateways, KnowsHost says whether sessions can run on a host, FallbackVendor names the vendor that serves a fallback model and refuses a model no vendor has, SessionsOf names the sessions that run an agent, SoulSessionsOf names those that kept a soul other than the one of the given fingerprint, and PullRequestAgentsOf names the agents that run a session holding a pull request. Tokens holds the bot tokens of the vault and LiveBots renames the running bots; a rename moves bot tokens only when Tokens is set. Names renames the agent in the daemon state and may be nil, as may Voices, Tokens and LiveBots.
 type RosterNeeds struct {
 	Store               *Store
 	Voices              *Directory
 	Tokens              TokenVault
 	LiveBots            LiveBots
+	Names               Names
 	Gateways            func() []string
 	KnowsHost           func(host string) bool
 	FallbackVendor      func(modelID string) (string, error)

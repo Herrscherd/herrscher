@@ -78,6 +78,7 @@ func mountAgents(ctx context.Context, reg *cli.Registry, host agentHost) error {
 			Voices:              host.voices,
 			Tokens:              vaultTokens{},
 			LiveBots:            host,
+			Names:               host.store,
 			Gateways:            func() []string { return host.gateways },
 			KnowsHost:           host.knowsHost,
 			FallbackVendor:      func(modelID string) (string, error) { return host.fallbackVendor(ctx, modelID) },

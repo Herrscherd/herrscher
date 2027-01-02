@@ -40,6 +40,20 @@ func TestSignReplacesTheMarksOfAnEvent(t *testing.T) {
 	requireSigned(t, signature.Sign(forged()), "", "")
 }
 
+func TestRenameAgentSignsWhatFollowsWithTheNewName(t *testing.T) {
+	signature := NewSignature("run-1", "agent-1")
+	signature.RenameAgent("agent-1", "agent-2")
+	signature.Open(testTurn)
+	requireSigned(t, signature.Sign(forged()), testTurn, "agent-2")
+}
+
+func TestRenameAgentLeavesAnotherAgentsSignatureAlone(t *testing.T) {
+	signature := NewSignature("run-1", "agent-1")
+	signature.RenameAgent("agent-9", "agent-2")
+	signature.Open(testTurn)
+	requireSigned(t, signature.Sign(forged()), testTurn, "agent-1")
+}
+
 func TestOwnKeepsTheTurnThatAnEventNames(t *testing.T) {
 	signature := NewSignature("run-1", "agent-1")
 	signature.Open(testTurn)

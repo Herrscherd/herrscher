@@ -50,6 +50,7 @@ func newBench(t *testing.T, profiles string) *bench {
 			Gated:   approval.Gates(func(string) error { return nil }).Gated,
 		},
 		Source:   foldertest.Source(t, store),
+		Recorded: foldertest.Source(t, store),
 		Messages: clitext.NewMessages(),
 		Log:      slog.New(slog.DiscardHandler),
 	}}

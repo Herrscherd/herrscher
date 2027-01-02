@@ -39,7 +39,7 @@ func (d *Desk) refresh(ctx context.Context, name string) error {
 		return err
 	}
 	profile.Launched = launch.Kind
-	profile, _, err = d.serve(ctx, profile, session, scope)
+	profile, _, err = d.serve(ctx, d.needs.Source, profile, session, scope)
 	if err != nil {
 		return err
 	}
@@ -47,7 +47,7 @@ func (d *Desk) refresh(ctx context.Context, name string) error {
 }
 
 func (d *Desk) refreshBare(ctx context.Context, session Session, scope Scope) error {
-	selection, err := d.selectBare(ctx, session, scope)
+	selection, err := d.selectBare(ctx, d.needs.Source, session, scope)
 	if err != nil {
 		return err
 	}

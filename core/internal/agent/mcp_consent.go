@@ -160,6 +160,17 @@ func (q *TrackedQuestions) begin(key trackedQuestionKey, asked, wanted string) (
 	return pending, true
 }
 
+// Pending reports whether the operator still has to answer about the file name of worktree.
+func (q *TrackedQuestions) Pending(worktree, name string) bool {
+	if q == nil {
+		return false
+	}
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	_, open := q.open[trackedQuestionKey{worktree: worktree, name: name}]
+	return open
+}
+
 func (q *TrackedQuestions) finish(key trackedQuestionKey, pending *trackedQuestion, outcome trackedOutcome) {
 	q.mu.Lock()
 	delete(q.open, key)

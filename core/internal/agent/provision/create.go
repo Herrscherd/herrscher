@@ -47,7 +47,7 @@ func (d *Desk) provisionAgent(ctx context.Context, request Request) (Outcome, er
 		return Outcome{}, agentRefusal(session.Agent, err)
 	}
 	profile.Launched = launch.Kind
-	profile, selection, err := d.serve(ctx, profile, session, Scope{Agent: session.Agent, Parent: session.Parent})
+	profile, selection, err := d.serve(ctx, d.needs.Source, profile, session, Scope{Agent: session.Agent, Parent: session.Parent})
 	if err != nil {
 		return Outcome{}, agentRefusal(session.Agent, err)
 	}
@@ -62,9 +62,9 @@ func (d *Desk) provisionAgent(ctx context.Context, request Request) (Outcome, er
 	return Outcome{Selection: selection, SoulFingerprint: fingerprint}, nil
 }
 
-func (d *Desk) serve(ctx context.Context, profile agent.Agent, session Session, scope Scope) (agent.Agent, agent.MCPSelection, error) {
+func (d *Desk) serve(ctx context.Context, source SourceOf, profile agent.Agent, session Session, scope Scope) (agent.Agent, agent.MCPSelection, error) {
 	profile.Role = agent.DelegationRole(session.Parent)
-	profile.MCPSource = d.needs.Source(ctx, scope).Once()
+	profile.MCPSource = source(ctx, scope).Once()
 	profile.SelfToolsOff = d.needs.Sessions.SelfToolsCut(session.Name)
 	selection, err := profile.SelectMCP(profile.Role)
 	if err != nil {
@@ -76,7 +76,7 @@ func (d *Desk) serve(ctx context.Context, profile agent.Agent, session Session, 
 
 func (d *Desk) provisionBare(ctx context.Context, request Request) (Outcome, error) {
 	session := request.Session
-	selection, err := d.selectBare(ctx, session, Scope{Parent: session.Parent})
+	selection, err := d.selectBare(ctx, d.needs.Source, session, Scope{Parent: session.Parent})
 	if err != nil {
 		return Outcome{}, sessionRefusal(session.Name, err)
 	}
@@ -99,8 +99,8 @@ func (d *Desk) provisionBare(ctx context.Context, request Request) (Outcome, err
 	return Outcome{Selection: selection}, nil
 }
 
-func (d *Desk) selectBare(ctx context.Context, session Session, scope Scope) (agent.MCPSelection, error) {
-	return agent.Agent{MCPSource: d.needs.Source(ctx, scope), SelfToolsOff: d.needs.Sessions.SelfToolsCut(session.Name)}.SelectMCP(agent.DelegationRole(session.Parent))
+func (d *Desk) selectBare(ctx context.Context, source SourceOf, session Session, scope Scope) (agent.MCPSelection, error) {
+	return agent.Agent{MCPSource: source(ctx, scope), SelfToolsOff: d.needs.Sessions.SelfToolsCut(session.Name)}.SelectMCP(agent.DelegationRole(session.Parent))
 }
 
 func (d *Desk) hookFailure(session string, err error) error {

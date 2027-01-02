@@ -14,9 +14,17 @@ import (
 )
 
 func sessionMCPSource(catalog *mcpregistry.Catalog) provision.SourceOf {
+	return mcpSourceOver(catalog.Servers)
+}
+
+func recordedMCPSource(catalog *mcpregistry.Catalog) provision.SourceOf {
+	return mcpSourceOver(catalog.Recorded)
+}
+
+func mcpSourceOver(serversOf func(ctx context.Context, scope mcpregistry.Scope) ([]mcp.Server, error)) provision.SourceOf {
 	return func(ctx context.Context, scope provision.Scope) agent.MCPSource {
 		return func() ([]agent.MCPServer, error) {
-			servers, err := catalog.Servers(ctx, mcpregistry.Scope(scope))
+			servers, err := serversOf(ctx, mcpregistry.Scope(scope))
 			if err != nil {
 				return nil, provisionFailure(err)
 			}

@@ -44,6 +44,21 @@ const (
 	MCPRestarted             = "cli.mcp.restarted"
 	MCPImported              = "cli.mcp.imported"
 	MCPListNone              = "cli.mcp.list.none"
+	MCPDiscoverLine          = "cli.mcp.discover.line"
+	MCPDiscoverNone          = "cli.mcp.discover.none"
+	MCPDiscoverRead          = "cli.mcp.discover.read"
+	MCPDiscoverLink          = "cli.mcp.discover.link"
+	MCPDiscoverNotFile       = "cli.mcp.discover.not_file"
+	MCPDiscoverTooLarge      = "cli.mcp.discover.too_large"
+	MCPDiscoverParse         = "cli.mcp.discover.parse"
+	MCPDiscoverRefused       = "cli.mcp.discover.refused"
+	MCPProvidersLine         = "cli.mcp.providers.line"
+	MCPProvidersNone         = "cli.mcp.providers.none"
+	MCPProvidersTracked      = "cli.mcp.providers.tracked"
+	MCPProvidersCurrentState = "cli.mcp.providers.state.current"
+	MCPProvidersStaleState   = "cli.mcp.providers.state.stale"
+	MCPProvidersConsentState = "cli.mcp.providers.state.consent"
+	MCPProvidersFailedState  = "cli.mcp.providers.state.failed"
 	MCPListLine              = "cli.mcp.list.line"
 	MCPListEnv               = "cli.mcp.list.env"
 	MCPListCause             = "cli.mcp.list.cause"
@@ -175,6 +190,21 @@ func mcpKeys() map[Key][]string {
 		MCPRestarted:              {ParamName, ParamStatus},
 		MCPImported:               {ParamCount, ParamFrom},
 		MCPListNone:               nil,
+		MCPDiscoverLine:           {ParamLabel, ParamNames},
+		MCPDiscoverNone:           nil,
+		MCPDiscoverRead:           {ParamLabel},
+		MCPDiscoverLink:           {ParamLabel},
+		MCPDiscoverNotFile:        {ParamLabel},
+		MCPDiscoverTooLarge:       {ParamLabel},
+		MCPProvidersLine:          {ParamName, ParamLabel, ParamState},
+		MCPProvidersNone:          nil,
+		MCPProvidersTracked:       nil,
+		MCPProvidersCurrentState:  nil,
+		MCPProvidersStaleState:    nil,
+		MCPProvidersConsentState:  nil,
+		MCPProvidersFailedState:   nil,
+		MCPDiscoverParse:          {ParamLabel},
+		MCPDiscoverRefused:        {ParamLabel},
 		MCPListLine:               {ParamName, ParamTransport, ParamStatus},
 		MCPListEnv:                {ParamNames},
 		MCPListCause:              nil,

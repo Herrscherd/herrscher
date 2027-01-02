@@ -31,15 +31,23 @@ func (r *Registry) Import(ctx context.Context, from string, trusted bool) (int, 
 	if err != nil {
 		return 0, refuseFor(err, RefusedImportParse, from)
 	}
+	added, err := registrationsOf(servers, from)
+	if err != nil {
+		return 0, err
+	}
+	return len(added), r.persist(ctx, added)
+}
+
+func registrationsOf(servers []mcp.Server, from string) ([]registration, error) {
 	added := make([]registration, 0, len(servers))
 	for idx := range servers {
 		imported, err := register(declarationOf(servers[idx]), from)
 		if err != nil {
-			return 0, err
+			return nil, err
 		}
 		added = append(added, imported)
 	}
-	return len(added), r.persist(ctx, added)
+	return added, nil
 }
 
 func declarationOf(server mcp.Server) Declaration {

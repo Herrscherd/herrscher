@@ -70,12 +70,13 @@ type Hosts interface {
 	MaterializeMCP(ctx context.Context, host, kind string, selection agent.MCPSelection, folder string) error
 }
 
-// Needs is what a Desk works with. Consent answers for the operator when git tracks a file about to be written: without it such a file is refused. A zero Budget is OperationTimeout, and without Language the texts are English.
+// Needs is what a Desk works with. Consent answers for the operator when git tracks a file about to be written: without it such a file is refused. Source may call the servers to serve a session, Recorded gives the same servers as the registry records them and calls none. A zero Budget is OperationTimeout, and without Language the texts are English.
 type Needs struct {
 	Agents     Agents
 	Sessions   Sessions
 	Hosts      Hosts
 	Source     SourceOf
+	Recorded   SourceOf
 	Workspaces agent.Workspaces
 	Consent    func(ctx context.Context, session, rel string, ask bool) bool
 	Messages   *clitext.Messages

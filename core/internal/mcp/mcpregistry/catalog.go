@@ -68,6 +68,37 @@ func (c *Catalog) Servers(ctx context.Context, scope Scope) ([]mcp.Server, error
 	return servers, nil
 }
 
+// Recorded returns the servers Servers would, as the registry and the vault hold them: no server is called, no token is renewed and no record is marked. An OAuth server is left out when it has no token or when its last resolution failed.
+func (c *Catalog) Recorded(ctx context.Context, scope Scope) ([]mcp.Server, error) {
+	records := c.store.SnapshotMCPServers()
+	values, err := c.keeper.read(ctx, c.keeper.Dir, vaultNames(records))
+	if err != nil {
+		return nil, fmt.Errorf("read the environment of the MCP servers: %w", err)
+	}
+	kept := c.store.ActiveMCPNames(scope.Agent, scope.Parent, scope.Session)
+	servers := make([]mcp.Server, 0, len(records))
+	for idx := range records {
+		if unconnectedRemote(records[idx]) || signedOut(records[idx], values) {
+			continue
+		}
+		env, missing := envOf(records[idx], values)
+		if missing != nil {
+			return nil, missing
+		}
+		server := recordedServer(records[idx], env)
+		server.Unused = !slices.Contains(kept, server.Name)
+		servers = append(servers, server)
+	}
+	return servers, nil
+}
+
+func signedOut(record mcp.Record, values map[string]string) bool {
+	if record.OAuth == nil || record.Status == mcp.StatusDisabled {
+		return false
+	}
+	return record.Cause == CauseOAuthExpired || record.Cause == CauseOAuthUnavailable || !heldOf(values, record).ok
+}
+
 // Inventory returns every server of the registry sorted by name, each flagged unused when the scope does not keep it. Nothing is marked, held or left out: a server that cannot be resolved is described from its record.
 func (c *Catalog) Inventory(ctx context.Context, scope Scope) []mcp.Server {
 	records := c.store.SnapshotMCPServers()
@@ -87,15 +118,7 @@ func inventoryOf(ctx context.Context, keeper *Keeper, record mcp.Record) mcp.Ser
 			return server
 		}
 	}
-	return mcp.Server{
-		Name:     record.Name,
-		Type:     record.Transport,
-		URL:      record.URL,
-		Command:  record.Command,
-		Args:     record.Args,
-		Disabled: record.Status == mcp.StatusDisabled,
-		OAuth:    record.OAuth != nil,
-	}
+	return recordedServer(record, nil)
 }
 
 func unconnectedRemote(record mcp.Record) bool {

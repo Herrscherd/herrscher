@@ -6,6 +6,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/agent/provision"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -19,12 +20,41 @@ import (
 // MCPWeightDeadline is how long the operator waits for the daemon's mcp weight report: the whole measure budget plus the margin for the servers still stopping.
 const MCPWeightDeadline = mcpweight.DefaultBudget + mcpweight.ReplyMargin
 
-func mountMCPFamily(reg *cli.Registry, messages *clitext.Messages, lang languageSource, registry *mcpregistry.Registry) error {
-	node, err := mcpcmd.Family(mcpcmd.Needs{Registry: registry, Messages: messages, Lang: lang, ChangeLimit: provision.OperationTimeout, Links: os.Stderr})
+func mountMCPFamily(reg *cli.Registry, messages *clitext.Messages, lang languageSource, registry *mcpregistry.Registry, folders *provision.Desk) error {
+	node, err := mcpcmd.Family(mcpcmd.Needs{Registry: registry, Messages: messages, Lang: lang, ChangeLimit: provision.OperationTimeout, Links: os.Stderr, Home: os.UserHomeDir, Engines: declaration.MCPEngines, Providers: providerLooks(folders)})
 	if err != nil {
 		return err
 	}
 	return reg.MountNative(node)
+}
+
+func providerLooks(folders *provision.Desk) func(context.Context, func(kind string) (string, bool)) []mcpcmd.ProviderLook {
+	return func(ctx context.Context, relOf func(kind string) (string, bool)) []mcpcmd.ProviderLook {
+		files := folders.LookFiles(ctx, relOf)
+		looks := make([]mcpcmd.ProviderLook, 0, len(files))
+		for idx := range files {
+			looks = append(looks, providerLook(files[idx]))
+		}
+		return looks
+	}
+}
+
+func providerLook(file agent.SessionFile) mcpcmd.ProviderLook {
+	return mcpcmd.ProviderLook{Kind: file.Kind, Tracked: file.Look.Tracked, State: providerState(file.Look.State)}
+}
+
+func providerState(state agent.FileState) mcpcmd.ProviderState {
+	switch state {
+	case agent.FileStale:
+		return mcpcmd.ProviderStale
+	case agent.FileConsent:
+		return mcpcmd.ProviderConsent
+	case agent.FileFailed:
+		return mcpcmd.ProviderFailed
+	case agent.FileCurrent:
+		return mcpcmd.ProviderCurrent
+	}
+	return mcpcmd.ProviderCurrent
 }
 
 func newMCPRegistry(agents mcpAgents, sessions mcpSessions, keeper *mcpregistry.Keeper, measurer mcpregistry.Measurer, selfToolsOff func() bool) *mcpregistry.Registry {

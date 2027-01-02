@@ -20,8 +20,8 @@ github.com/Herrscherd/herrscher-claude-backend v0.38.0 h1:mhLl10alPD6NEjQ+MaGNRB
 github.com/Herrscherd/herrscher-claude-backend v0.38.0/go.mod h1:XeiM+d+3hb48lnCeXw7o6xvTFgqGYZ3fHCn2yczscnQ=
 github.com/Herrscherd/herrscher-codex-backend v0.25.0 h1:0ifA/gNa8lM9kVVFsg1aLzpKLjlDh16WImOyD01MB3U=
 github.com/Herrscherd/herrscher-codex-backend v0.25.0/go.mod h1:W6Tl10iKPmsXfKW8z5l6Jc8p3zGtK7ManBNptLxq6n0=
-github.com/Herrscherd/herrscher-contracts v0.149.0 h1:xKmaxCo7PvdDg4iUQ7EFV1q91q4bVeivRtMEXx4NZbo=
-github.com/Herrscherd/herrscher-contracts v0.149.0/go.mod h1:PBkn9zC/t1c6VMo7BvsbUZJODrI2aSPrOa3e4XymUfI=
+github.com/Herrscherd/herrscher-contracts v0.150.0 h1:l34wf4rcog/WQpBFEpDJ4bCaAhBq/7X6ojoY4UnYKtc=
+github.com/Herrscherd/herrscher-contracts v0.150.0/go.mod h1:PBkn9zC/t1c6VMo7BvsbUZJODrI2aSPrOa3e4XymUfI=
 github.com/Herrscherd/herrscher-cursor-backend v0.19.0 h1:og4RBUe698lIZvQt00Ej7ieT2PeYxRuqFgHpAMGF3Sg=
 github.com/Herrscherd/herrscher-cursor-backend v0.19.0/go.mod h1:Mq0jnosI9+AaTjOEKne1PKkM6x6P6mS4B0bPKv/A+JE=
 github.com/Herrscherd/herrscher-discord-gateway v0.60.0 h1:7CMsGih7eMb4ED8z4ZJOzKEqEg25dmo+iTCdXfwtNsw=
@@ -42,8 +42,8 @@ github.com/Herrscherd/herrscher-mail/mailapi v0.1.0 h1:LjsWB+5+aWPgTHWzohrBfLjpF
 github.com/Herrscherd/herrscher-mail/mailapi v0.1.0/go.mod h1:mTMXUhmPCxZOgW8CCIPIVraf9nl55IT+XrLFN2fxadM=
 github.com/Herrscherd/herrscher-obsidian-memory v0.10.0 h1:85Bv0pFBOMk5BxXalHYaqy65kvqEMCutHuVe1IfpWu8=
 github.com/Herrscherd/herrscher-obsidian-memory v0.10.0/go.mod h1:oPbphAZzEp0PoqARw5DxR9kYpeALrJPs2MUCsIhq8PY=
-github.com/Herrscherd/herrscher-orchestrator v0.13.0 h1:zd2s7rB64N4FQUr+DJEt4rGVudnsWVaOnFi/m0xzGzw=
-github.com/Herrscherd/herrscher-orchestrator v0.13.0/go.mod h1:QqbLQqSav1t7Sl9ehe9EIyyv/+O6VTdHvwz2pjOdc0o=
+github.com/Herrscherd/herrscher-orchestrator v0.14.0 h1:hp34olKsYNAqoPFqxGm8kO0D9Xhj2iUkPaJqckaucJ0=
+github.com/Herrscherd/herrscher-orchestrator v0.14.0/go.mod h1:XcN52evL7c/beeReIiQBbxwFX7PbXM2flQAdtMqixvU=
 github.com/Herrscherd/herrscher-pixellab-backend v0.4.0 h1:kV/vROeK82GRVe6bTR2M1uVJFMF1Wy+fvTu/rTV+6ss=
 github.com/Herrscherd/herrscher-pixellab-backend v0.4.0/go.mod h1:pKIvUPeS5UlqQBlIQL8Ek91D9qhDmBHRtQd63vzjFXU=
 github.com/Herrscherd/herrscher-rclone-drive v0.8.0 h1:CBUClNPn5gfggxNBJdho2F1LTSFdXvZqlQcyWaxqzM0=

@@ -46,7 +46,7 @@ func groups() []group {
 		{PullRequest, []contracts.Code{contracts.CodeSessionPRMerged, contracts.CodeSessionPRClosed, contracts.CodeSessionChecksRed}, false},
 		{Host, []contracts.Code{contracts.CodeHostOffline, contracts.CodeDaemonRestartResumed, contracts.CodeHostKeyMismatch}, true},
 		{Quota, []contracts.Code{contracts.CodeAccountNoQuota, contracts.CodeAccountFallback, contracts.CodeAccountTokenExhausted}, false},
-		{Skill, []contracts.Code{contracts.CodeSkillPending, contracts.CodeSkillApproved, contracts.CodeSkillRevoked}, true},
+		{Skill, []contracts.Code{contracts.CodeSkillPending, contracts.CodeSkillApproved, contracts.CodeSkillRevoked, contracts.CodeSkillRejected}, true},
 	}
 }
 

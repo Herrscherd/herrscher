@@ -75,6 +75,7 @@ func TestAgentMayWorkAndMayNotDisarmItself(t *testing.T) {
 	}
 	refused := [][]string{
 		{"skill", "approve"},
+		{"skill", "reject"},
 		{"session", "set-budget"},
 		{"session", "set-compact"},
 	}

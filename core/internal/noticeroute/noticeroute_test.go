@@ -19,6 +19,7 @@ func TestEachCodeBelongsToItsEvent(t *testing.T) {
 		{contracts.CodeHostKeyMismatch, Host},
 		{contracts.CodeAccountFallback, Quota},
 		{contracts.CodeSkillRevoked, Skill},
+		{contracts.CodeSkillRejected, Skill},
 	}
 	for _, tc := range cases {
 		got, known := Of(contracts.Notice{Code: tc.code})

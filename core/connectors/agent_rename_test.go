@@ -23,11 +23,11 @@ func renameCatalogue(t *testing.T, instances ...Instance) (string, Catalog) {
 	return partDir, catalog
 }
 
-func loadedInstance(t *testing.T, catalog Catalog, name string) Instance {
+func loadedBox(t *testing.T, catalog Catalog) Instance {
 	t.Helper()
-	instance, err := catalog.Find(name)
+	instance, err := catalog.Find("box")
 	if err != nil {
-		t.Fatalf("find %s: %v", name, err)
+		t.Fatalf("find box: %v", err)
 	}
 	return instance
 }
@@ -50,7 +50,7 @@ func TestRenameAgentMovesItsAccessAndKeepsTheRest(t *testing.T) {
 		t.Fatalf("RenameAgent: %v", err)
 	}
 
-	got := loadedInstance(t, catalog, "box")
+	got := loadedBox(t, catalog)
 	if got.AccessOf("ren") != AccessNone {
 		t.Fatalf("ren holds %v, want the restricted access rin held", got.AccessOf("ren"))
 	}
@@ -77,7 +77,7 @@ func TestRenameAgentReplacesAStaleEntryUnderTheNewName(t *testing.T) {
 		t.Fatalf("RenameAgent: %v", err)
 	}
 
-	got := loadedInstance(t, catalog, "box")
+	got := loadedBox(t, catalog)
 	if got.AccessOf("ren") != AccessRead || len(got.Agents) != 1 {
 		t.Fatalf("agents = %+v, want ren to hold read and nothing else", got.Agents)
 	}
@@ -95,7 +95,7 @@ func TestRenameAgentDropsAStaleEntryWhenTheAgentHasNone(t *testing.T) {
 		t.Fatalf("RenameAgent: %v", err)
 	}
 
-	got := loadedInstance(t, catalog, "box")
+	got := loadedBox(t, catalog)
 	if len(got.Agents) != 0 || got.AccessOf("ren") != AccessWrite {
 		t.Fatalf("ren = %+v, want the default write and no entry", got.Agents)
 	}
@@ -108,11 +108,13 @@ func TestRenameAgentWritesNothingWhenNothingNamesTheAgent(t *testing.T) {
 		t.Fatal(err)
 	}
 	old := time.Now().Add(-time.Hour).Truncate(time.Second)
-	if err := os.Chtimes(catalog.file(), old, old); err != nil {
+	err = os.Chtimes(catalog.file(), old, old)
+	if err != nil {
 		t.Fatal(err)
 	}
 
-	if err := renamer(partDir, renameFamily).RenameAgent(t.Context(), "rin", "ren"); err != nil {
+	err = renamer(partDir, renameFamily).RenameAgent(t.Context(), "rin", "ren")
+	if err != nil {
 		t.Fatalf("RenameAgent: %v", err)
 	}
 
@@ -135,7 +137,7 @@ func TestRenameAgentNeverTouchesTheAllAgentsName(t *testing.T) {
 	if err := renamer(partDir, renameFamily).RenameAgent(t.Context(), AllAgents, "ren"); err != nil {
 		t.Fatalf("RenameAgent: %v", err)
 	}
-	got := loadedInstance(t, catalog, "box")
+	got := loadedBox(t, catalog)
 	if got.Default != AccessRead || got.Agents[AllAgents] != AccessWrite || len(got.Agents) != 1 {
 		t.Fatalf("instance = %+v, want the default and the all-agents entry untouched", got)
 	}
@@ -159,10 +161,12 @@ func TestRenameAgentRestoresTheFamiliesAlreadyWritten(t *testing.T) {
 		t.Fatal(err)
 	}
 	broken := Open(partDir, "drive")
-	if err := os.MkdirAll(broken.Dir(), 0o700); err != nil {
+	err = os.MkdirAll(broken.Dir(), 0o700)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(broken.file(), []byte("{"), 0o600); err != nil {
+	err = os.WriteFile(broken.file(), []byte("{"), 0o600)
+	if err != nil {
 		t.Fatal(err)
 	}
 
@@ -185,7 +189,8 @@ func TestRestoreRunsEvenWhenTheContextIsCancelled(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := renamer(partDir, renameFamily).RenameAgent(t.Context(), "rin", "ren"); err != nil {
+	err = renamer(partDir, renameFamily).RenameAgent(t.Context(), "rin", "ren")
+	if err != nil {
 		t.Fatalf("RenameAgent: %v", err)
 	}
 	written := snapshot{catalog: catalog, before: before, changed: true}
@@ -199,13 +204,14 @@ func TestRestoreRunsEvenWhenTheContextIsCancelled(t *testing.T) {
 	done := make(chan error, 1)
 	go func() { done <- restoreAll(cancelled, []snapshot{written}) }()
 	select {
-	case err := <-done:
+	case early := <-done:
 		release()
-		t.Fatalf("restore gave up while another holder kept the lock: %v", err)
+		t.Fatalf("restore gave up while another holder kept the lock: %v", early)
 	case <-time.After(restoreContention):
 	}
 	release()
-	if err := <-done; err != nil {
+	err = <-done
+	if err != nil {
 		t.Fatalf("restoreAll: %v", err)
 	}
 	restored, err := os.ReadFile(catalog.file())

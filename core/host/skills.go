@@ -58,7 +58,8 @@ func agentEngines() []skillcmd.AgentEngine {
 
 func engineList(plugins []plugin.Plugin) []skillcmd.AgentEngine {
 	var engines []skillcmd.AgentEngine
-	for _, registered := range plugins {
+	for idx := range plugins {
+		registered := &plugins[idx]
 		if registered.Declaration == nil {
 			continue
 		}
@@ -80,7 +81,8 @@ func localFolders(root string, list []projects.Project) []skillcmd.ProjectFolder
 		return nil
 	}
 	var folders []skillcmd.ProjectFolder
-	for _, project := range list {
+	for idx := range list {
+		project := &list[idx]
 		if len(project.Hosts) != 0 {
 			continue
 		}

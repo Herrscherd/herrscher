@@ -2,11 +2,13 @@ package mcpcmd
 
 import (
 	"context"
+	"log/slog"
 	"maps"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/dayfiles"
 	"github.com/Herrscherd/herrscher/core/internal/mcp"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpcalls"
 )
@@ -29,13 +31,22 @@ func (c commands) callsOf(ctx context.Context, listing mcp.Listing) callsReport 
 	now := c.now()
 	calls, unreadable, err := c.Calls(now.Add(-mcpcalls.Retention), now)
 	if err != nil {
+		slog.WarnContext(ctx, "the MCP call log could not be read", "err", err)
 		return callsReport{incomplete: true, visible: visible}
 	}
 	names := make([]string, 0, len(listing.Servers))
 	for idx := range listing.Servers {
 		names = append(names, listing.Servers[idx].Name)
 	}
-	return callsReport{usages: mcpcalls.UsagesOf(calls, names, now), unreadable: unreadable, visible: visible}
+	return callsReport{usages: mcpcalls.UsagesOf(calls, names, now), unreadable: daysOf(unreadable), visible: visible}
+}
+
+func daysOf(files []string) []string {
+	days := make([]string, 0, len(files))
+	for _, file := range files {
+		days = append(days, strings.TrimSuffix(file, dayfiles.Ext))
+	}
+	return days
 }
 
 func (c commands) now() time.Time {

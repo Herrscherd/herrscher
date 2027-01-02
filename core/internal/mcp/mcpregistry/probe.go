@@ -14,16 +14,49 @@ const (
 )
 
 func recordProbe(stored *mcp.Record, result mcpweight.Result, env map[string]string) {
-	stored.Cause, stored.Journal, stored.Description = "", "", ""
-	if result.Measured {
-		stored.Status = mcp.StatusConnected
-		stored.Weight = &mcp.Weight{Tools: result.Tools, Bytes: result.Bytes, Tokens: result.Tokens, ToolNames: result.ToolNames}
-		stored.Description = result.Description
+	stored.Cause, stored.Journal = "", ""
+	if !result.Measured {
+		stored.Status = mcp.StatusFailed
+		stored.Cause = string(result.Cause)
+		stored.Journal = lastLine(journalOf(result.Stderr, env))
 		return
 	}
-	stored.Status = mcp.StatusFailed
-	stored.Cause = string(result.Cause)
-	stored.Journal = lastLine(journalOf(result.Stderr, env))
+	stored.Status = mcp.StatusConnected
+	stored.Weight = &mcp.Weight{Tools: result.Tools, Bytes: result.Bytes, Tokens: result.Tokens}
+	stored.Description = fitText(result.Description, env)
+	stored.Display = displayOf(result, env)
+	stored.Tools = toolsOf(result.ToolInfos, env)
+}
+
+func displayOf(result mcpweight.Result, env map[string]string) *mcp.Display {
+	display := mcp.Display{Name: fitText(result.Title, env), Icon: result.Icon}
+	if display == (mcp.Display{}) {
+		return nil
+	}
+	return &display
+}
+
+func toolsOf(infos []mcp.ToolInfo, env map[string]string) []mcp.ToolInfo {
+	if len(infos) == 0 {
+		return nil
+	}
+	tools := make([]mcp.ToolInfo, 0, len(infos))
+	for _, info := range infos {
+		tools = append(tools, mcp.ToolInfo{Name: info.Name, Description: fitText(info.Description, env), Icon: info.Icon})
+	}
+	return tools
+}
+
+func fitText(text string, env map[string]string) string {
+	return cutRunes(mcpweight.CleanText(maskValues(text, env)), mcpweight.MaxTextRunes)
+}
+
+func cutRunes(text string, limit int) string {
+	runes := []rune(text)
+	if len(runes) <= limit {
+		return text
+	}
+	return string(runes[:limit])
 }
 
 func journalOf(output string, env map[string]string) string {

@@ -36,7 +36,7 @@ func toolRuleText(text *clitext.Translator, server mcp.Record, tool string) stri
 	switch {
 	case server.Weight == nil:
 		return reply + "\n" + text.Text(clitext.MCPToolRuleUnverified, params)
-	case len(server.Weight.ToolNames) > 0 && !slices.Contains(server.Weight.ToolNames, tool):
+	case len(server.Tools) > 0 && !slices.ContainsFunc(server.Tools, func(info mcp.ToolInfo) bool { return info.Name == tool }):
 		return reply + "\n" + text.Text(clitext.MCPToolRuleUndeclared, params)
 	}
 	return reply

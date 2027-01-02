@@ -75,6 +75,8 @@ type Record struct {
 	Journal     string              `json:"journal,omitempty"`
 	Weight      *Weight             `json:"weight,omitempty"`
 	Description string              `json:"description,omitempty"`
+	Display     *Display            `json:"display,omitempty"`
+	Tools       []ToolInfo          `json:"tools,omitempty"`
 	ToolRules   map[string]ToolRule `json:"tool_rules,omitempty"`
 	OAuth       *OAuth              `json:"oauth,omitempty"`
 	Owner       string              `json:"owner,omitempty"`
@@ -89,12 +91,24 @@ type OAuth struct {
 	Scopes   []string `json:"scopes,omitempty"`
 }
 
+// Display is the title and the icon an MCP server gives itself, as its last successful start reported them.
+type Display struct {
+	Name string `json:"name,omitempty"`
+	Icon string `json:"icon,omitempty"`
+}
+
+// ToolInfo is one tool of an MCP server as its last successful start listed it.
+type ToolInfo struct {
+	Name        string `json:"name"`
+	Description string `json:"description,omitempty"`
+	Icon        string `json:"icon,omitempty"`
+}
+
 // Weight is the size of the tool definitions of an MCP server, as its last successful start measured them.
 type Weight struct {
-	Tools     int      `json:"tools"`
-	Bytes     int      `json:"bytes"`
-	Tokens    int      `json:"tokens"`
-	ToolNames []string `json:"tool_names,omitempty"`
+	Tools  int `json:"tools"`
+	Bytes  int `json:"bytes"`
+	Tokens int `json:"tokens"`
 }
 
 // Listing is the registry with the sets that decide its use, read together.

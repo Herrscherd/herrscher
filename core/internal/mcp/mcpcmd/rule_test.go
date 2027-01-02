@@ -172,7 +172,8 @@ func TestMCPRuleWarnsWhenTheToolIsNotExposed(t *testing.T) {
 	store := desk.store
 	desk.addDocs(t)
 	if _, err := store.UpdateMCPServer("docs", func(s *mcp.Record) {
-		s.Weight = &mcp.Weight{Tools: 1, ToolNames: []string{"read_file"}}
+		s.Weight = &mcp.Weight{Tools: 1}
+		s.Tools = []mcp.ToolInfo{{Name: "read_file"}}
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -212,7 +213,8 @@ func TestMCPRuleDoesNotWarnUnverifiedOnceMeasured(t *testing.T) {
 	store := desk.store
 	desk.addDocs(t)
 	if _, err := store.UpdateMCPServer("docs", func(s *mcp.Record) {
-		s.Weight = &mcp.Weight{Tools: 1, ToolNames: []string{"write_file"}}
+		s.Weight = &mcp.Weight{Tools: 1}
+		s.Tools = []mcp.ToolInfo{{Name: "write_file"}}
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -242,7 +244,8 @@ func TestMCPListSaysRulesAreUncheckedUntilMeasured(t *testing.T) {
 		t.Fatalf("list = %q, want the unmeasured rules flagged", list)
 	}
 	if _, err = store.UpdateMCPServer("docs", func(s *mcp.Record) {
-		s.Weight = &mcp.Weight{Tools: 1, ToolNames: []string{"write_file"}}
+		s.Weight = &mcp.Weight{Tools: 1}
+		s.Tools = []mcp.ToolInfo{{Name: "write_file"}}
 	}); err != nil {
 		t.Fatal(err)
 	}

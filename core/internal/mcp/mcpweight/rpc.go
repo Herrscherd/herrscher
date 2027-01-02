@@ -221,7 +221,7 @@ func listTools(ctx context.Context, session *session) (listing, error) {
 		}
 		tools = append(tools, listed.Tools...)
 		if listed.NextCursor == "" {
-			return listing{tools: tools, description: describeServer(initialized)}, nil
+			return listing{tools: tools, info: parseServerInfo(initialized)}, nil
 		}
 		cursor = listed.NextCursor
 	}

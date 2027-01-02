@@ -38,7 +38,7 @@ func (c commands) promote(ctx context.Context, input command.Input) (contracts.R
 		if err != nil {
 			return contracts.Result{}, c.promotionFault(promotion, err)
 		}
-		return c.written(clitext.HostSkillLibPromoted, clitext.Params{clitext.ParamKey: key, clitext.ParamName: promoted.Skill.Name(), clitext.ParamVersion: promoted.Skill.Current().Number}, promoted), nil
+		return c.written(actor, clitext.HostSkillLibPromoted, clitext.Params{clitext.ParamKey: key, clitext.ParamName: promoted.Skill.Name(), clitext.ParamVersion: promoted.Skill.Current().Number}, promoted), nil
 	})
 }
 

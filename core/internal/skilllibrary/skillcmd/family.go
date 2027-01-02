@@ -94,6 +94,7 @@ type Needs struct {
 	Openings OpeningsReader
 	Budgets  BudgetReader
 	Clock    func() time.Time
+	Hostname func() (string, error)
 }
 
 type commands struct {

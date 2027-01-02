@@ -153,7 +153,7 @@ func (c commands) validOwner(kind skilllibrary.OwnerKind, id string) (skilllibra
 	return owner, nil
 }
 
-func (c commands) ownerLabel(owner skilllibrary.Owner) string {
+func (c commands) ownerLabel(actor authz.Actor, owner skilllibrary.Owner) string {
 	switch owner.Kind() {
 	case skilllibrary.OwnerProject:
 		if name, ok := c.Projects.ProjectName(owner.ID()); ok {
@@ -163,6 +163,9 @@ func (c commands) ownerLabel(owner skilllibrary.Owner) string {
 	case skilllibrary.OwnerOrg:
 		return ownerOrg + owner.ID()
 	case skilllibrary.OwnerPerson:
+		if owner.ID() == actor.Person {
+			return ownerMe
+		}
 		return ownerPerson + owner.ID()
 	}
 	return ""

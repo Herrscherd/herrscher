@@ -9,6 +9,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/skilllibrary"
 	"github.com/Herrscherd/herrscher/core/internal/skillrepo"
 	"github.com/Herrscherd/herrscher/core/skills"
@@ -136,13 +137,13 @@ func refusalKey(name string, err error) (clitext.Key, clitext.Params) {
 	return clitext.HostFaultSkillStorage, nil
 }
 
-func (c commands) repoViewOf(follow skilllibrary.Follow) repoView {
+func (c commands) repoViewOf(actor authz.Actor, follow skilllibrary.Follow) repoView {
 	view := repoView{
 		ID:      follow.ID,
 		Origin:  follow.Origin,
 		Ref:     follow.Ref,
 		Path:    follow.Path,
-		Owner:   c.ownerLabel(follow.Owner),
+		Owner:   c.ownerLabel(actor, follow.Owner),
 		Checked: repoInstant(follow.Checked),
 		Commit:  follow.Commit,
 		Error:   follow.Error,

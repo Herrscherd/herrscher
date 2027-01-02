@@ -13,6 +13,7 @@ type copyView struct {
 	Root  string `json:"root"`
 	Path  string `json:"path"`
 	State string `json:"state"`
+	Host  string `json:"host,omitempty"`
 	key   clitext.Key
 	cause string
 }
@@ -30,18 +31,18 @@ func setViews(uses []skilllibrary.SkillUse) []setView {
 	return views
 }
 
-func copyViews(found []skilllibrary.FoundCopy, name string) []copyView {
+func copyViews(found []skilllibrary.FoundCopy, name, host string) []copyView {
 	var views []copyView
 	for _, copied := range found {
 		if copied.Name == name {
-			views = append(views, copyViewOf(copied))
+			views = append(views, copyViewOf(copied, host))
 		}
 	}
 	return views
 }
 
-func copyViewOf(copied skilllibrary.FoundCopy) copyView {
-	view := copyView{Name: copied.Name, Root: copied.Root, Path: copied.Dir}
+func copyViewOf(copied skilllibrary.FoundCopy, host string) copyView {
+	view := copyView{Name: copied.Name, Root: copied.Root, Path: copied.Dir, Host: host}
 	if copied.Err != nil {
 		view.State, view.key, view.cause = "unreadable", clitext.HostSkillImportUnreadable, copied.Err.Error()
 		return view

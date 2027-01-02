@@ -36,6 +36,7 @@ const (
 	leadSession = authz.SessionPrefix + "lead"
 	opsSession  = authz.SessionPrefix + "ops"
 	acme        = "acme"
+	benchHost   = "daemon-host"
 )
 
 type circle struct {
@@ -193,6 +194,7 @@ type bench struct {
 	budgets        map[string]skills.Budget
 	budgetErrs     map[string]error
 	now            time.Time
+	hostErr        error
 }
 
 func (b *bench) ProjectID(name string) (string, bool) {
@@ -241,6 +243,7 @@ func newBench(t *testing.T) *bench {
 		Openings: b.openingsBetween,
 		Budgets:  func(agent string) (skills.Budget, error) { return b.budgets[agent], b.budgetErrs[agent] },
 		Clock:    func() time.Time { return b.now },
+		Hostname: func() (string, error) { return benchHost, b.hostErr },
 	})
 	if err != nil {
 		t.Fatal(err)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"os"
 	"strings"
 	"time"
 
@@ -42,7 +43,8 @@ func skillFamily(messages *clitext.Messages, lang languageSource, store *state.S
 		Budgets: func(agent string) (skills.Budget, error) {
 			return agentlaunch.SkillBudget(statedir.DefaultAgents(), agent)
 		},
-		Clock: time.Now,
+		Clock:    time.Now,
+		Hostname: os.Hostname,
 	})
 }
 

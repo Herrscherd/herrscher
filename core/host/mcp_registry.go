@@ -68,8 +68,8 @@ func providerLook(file agent.SessionFile) mcpcmd.ProviderLook {
 	return mcpcmd.ProviderLook{Kind: file.Kind, Tracked: file.Look.Tracked, State: providerState(file.Look.State)}
 }
 
-func providerState(state agent.FileState) mcpcmd.ProviderState {
-	switch state {
+func providerState(found agent.FileState) mcpcmd.ProviderState {
+	switch found {
 	case agent.FileStale:
 		return mcpcmd.ProviderStale
 	case agent.FileConsent:

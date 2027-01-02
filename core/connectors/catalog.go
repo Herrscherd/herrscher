@@ -105,6 +105,10 @@ func (c Catalog) Load() ([]Instance, error) {
 	if err != nil {
 		return nil, err
 	}
+	return c.parse(raw)
+}
+
+func (c Catalog) parse(raw []byte) ([]Instance, error) {
 	var doc map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &doc); err != nil {
 		return nil, fmt.Errorf("%s: %w", filepath.Base(c.file()), err)

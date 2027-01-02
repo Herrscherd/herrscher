@@ -7,6 +7,8 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/gateway"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/slug"
@@ -43,7 +45,26 @@ func (c commands) rename(ctx context.Context, input command.Input) (contracts.Re
 	for _, kind := range renamed.Unsynced {
 		lines = append(lines, c.text(clitext.HostAgentRenamedStale, clitext.Params{clitext.ParamGateway: kind}))
 	}
-	return contracts.DataResult(strings.Join(lines, "\n")), nil
+	view := renamedView{Name: name, NewName: newName, Unsynced: renamed.Unsynced}
+	for _, repo := range renamed.Triggers {
+		lines = append(lines, c.text(clitext.HostAgentRenamedTrigger, clitext.Params{clitext.ParamRepo: repo, clitext.ParamName: name, clitext.ParamNewName: newName}))
+		view.Triggers = append(view.Triggers, staleTrigger{Repo: repo, Agent: name, NewAgent: newName})
+	}
+	reply := strings.Join(lines, "\n")
+	return cli.Rendered(view, func(*clitext.Messages, i18n.Language) (string, error) { return reply, nil }), nil
+}
+
+type renamedView struct {
+	Name     string         `json:"name"`
+	NewName  string         `json:"new_name"`
+	Unsynced []string       `json:"unsynced,omitempty"`
+	Triggers []staleTrigger `json:"stale_triggers,omitempty"`
+}
+
+type staleTrigger struct {
+	Repo     string `json:"repo"`
+	Agent    string `json:"agent"`
+	NewAgent string `json:"new_agent"`
 }
 
 func (c commands) remove(_ context.Context, input command.Input) (contracts.Result, error) {

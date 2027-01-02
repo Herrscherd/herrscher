@@ -12994,6 +12994,11 @@
     "other": "le bot de {{.Gateway}} garde son ancien nom jusqu'au prochain démarrage du démon."
   },
   {
+    "id": "cli.host.agent.renamed_trigger",
+    "description": "Ligne de réponse, le déclencheur d'issue d'un dépôt nomme encore l'ancien agent, Repo nomme le dépôt, Name l'ancien agent et NewName le nouveau",
+    "other": "le déclencheur d'issue de {{.Repo}} nomme encore l'agent {{.Name}} : mettez son agent à {{.NewName}} dans issueTriggers de config.json."
+  },
+  {
     "id": "cli.host.agent.deleted",
     "description": "Reply of a host command, agent deleted",
     "other": "agent {{.Name}} supprimé."

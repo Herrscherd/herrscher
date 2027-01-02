@@ -182,7 +182,7 @@ func (t commandTree) mountWork(ctx context.Context) error {
 	}
 	return errors.Join(
 		t.registry.MountNative(worktrees, forge, skills),
-		mountAgents(ctx, t.registry, agentHost{messages: t.messages, lang: t.options.languageSource(), warnings: t.options.Warnings, store: t.store, agents: t.agents, voices: t.voices, running: runningSessionOf(t.store, t.sessions), models: t.options.Models, gateways: t.options.gatewayKinds, deps: t.sessions.gateways, memory: t.sessions.memories, partDir: t.partDir, approvals: t.approvals, day: t.options.usage.DaySpend, mcpServers: agentMCPServers(mcpregistry.NewCatalog(t.store, t.sessions.keeper))}),
+		mountAgents(ctx, t.registry, agentHost{messages: t.messages, lang: t.options.languageSource(), warnings: t.options.Warnings, store: t.store, agents: t.agents, voices: t.voices, running: runningSessionOf(t.store, t.sessions), models: t.options.Models, gateways: t.options.gatewayKinds, deps: t.sessions.gateways, memory: t.sessions.memories, partDir: t.partDir, configPath: t.options.ConfigPath, families: t.connectors.families.Names, approvals: t.approvals, day: t.options.usage.DaySpend, mcpServers: agentMCPServers(mcpregistry.NewCatalog(t.store, t.sessions.keeper))}),
 		mountMemoryFamily(t.registry, t.messages, t.lang, t.store, t.sessions.memories),
 		mountScheduleFamily(t.registry, t.messages, t.lang, t.store, t.agents, t.serving.fireSchedule),
 		mountProjects(t.registry, projects),

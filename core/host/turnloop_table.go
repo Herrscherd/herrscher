@@ -126,10 +126,10 @@ func newSessionTable(needs tableNeeds) *sessionTable {
 	return table
 }
 
-func (t *sessionTable) renameAgent(from, to string) {
+func (t *sessionTable) renameAgent(previous, current string) {
 	for _, name := range t.Names() {
 		if driver := t.Lookup(name); driver != nil {
-			driver.RenameAgent(from, to)
+			driver.RenameAgent(previous, current)
 		}
 	}
 }

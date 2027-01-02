@@ -167,10 +167,11 @@ func (l *Library) createChange(ctx context.Context, spec Spec, author Author, co
 			return err
 		}
 		rec := record{
-			Name:     spec.Name,
-			Owner:    spec.Owner,
-			Source:   spec.Source,
-			Versions: []Version{l.newVersion(1, author, ins.digest, note, 0)},
+			Name:       spec.Name,
+			Owner:      spec.Owner,
+			Source:     spec.Source,
+			EverShared: spec.Owner.shared(),
+			Versions:   []Version{l.newVersion(1, author, ins.digest, note, 0)},
 		}
 		if err := writeRecord(root, rec); err != nil {
 			return err
@@ -305,6 +306,7 @@ func (l *Library) ownerChange(name string, owner Owner, permit Permit, out *outc
 			return fmt.Errorf("%s: %w", name, ErrReadOnly)
 		}
 		rec.Owner = owner
+		rec.EverShared = rec.EverShared || owner.shared()
 		if err := writeRecord(root, rec); err != nil {
 			return err
 		}

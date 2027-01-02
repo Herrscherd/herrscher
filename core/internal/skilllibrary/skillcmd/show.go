@@ -76,7 +76,7 @@ func (c commands) show(ctx context.Context, input command.Input) (contracts.Resu
 		return contracts.Result{}, c.fault(name, 0, err)
 	}
 	defer func() { obs.LogCleanup(content.Close()) }()
-	view, err := c.skillViewOf(skill, content.FS())
+	view, err := c.skillViewOf(actor, skill, content.FS())
 	if err != nil {
 		return contracts.Result{}, c.fault(name, 0, err)
 	}
@@ -89,7 +89,7 @@ func (c commands) show(ctx context.Context, input command.Input) (contracts.Resu
 	}), nil
 }
 
-func (c commands) skillViewOf(skill skilllibrary.Skill, content fs.FS) (skillView, error) {
+func (c commands) skillViewOf(actor authz.Actor, skill skilllibrary.Skill, content fs.FS) (skillView, error) {
 	current := skill.Current()
 	body, err := fs.ReadFile(content, skilllibrary.MarkdownFile)
 	if err != nil {
@@ -102,7 +102,7 @@ func (c commands) skillViewOf(skill skilllibrary.Skill, content fs.FS) (skillVie
 	}
 	return skillView{
 		Name:        skill.Name(),
-		Owner:       c.ownerLabel(skill.Owner()),
+		Owner:       c.ownerLabel(actor, skill.Owner()),
 		Source:      sourceLabel(skill.Source()),
 		Version:     current.Number,
 		Author:      current.Author.Person(),
@@ -122,7 +122,7 @@ func (c commands) placeSkill(actor authz.Actor, view *skillView, session skillli
 		return err
 	}
 	view.Uses = setViews(c.Desk.UsesOf(actor, view.Name))
-	view.Copies = copyViews(copies.Found, view.Name)
+	view.Copies = copyViews(copies.Found, view.Name, c.hostName())
 	view.reasonFields = reasonsByName(session.Standings)[view.Name]
 	view.Edits = editViews(session.Edits, view.Name)
 	if session.Fault != nil {

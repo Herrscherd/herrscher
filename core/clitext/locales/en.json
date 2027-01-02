@@ -1945,6 +1945,11 @@
     "other": "list the skills agents wrote for themselves, with their state, approval and last use"
   },
   {
+    "id": "cli.help.cmd.skill.projections",
+    "description": "Help of the command skill projections",
+    "other": "list the agent engines compiled in, each with whether it loads skills from its own folder or through the host"
+  },
+  {
     "id": "cli.help.param.memory.list.limit",
     "description": "Help of the --limit param of the command memory list",
     "other": "max memories (default 50)"
@@ -16128,6 +16133,31 @@
     "id": "cli.host.skill_import.shipped",
     "description": "cli.host.skill_import.shipped",
     "other": "(delivered by a plugin)"
+  },
+  {
+    "id": "cli.host.skill_import.project",
+    "description": "cli.host.skill_import.project",
+    "other": "(project {{.Project}})"
+  },
+  {
+    "id": "cli.host.skill_projections.none",
+    "description": "cli.host.skill_projections.none",
+    "other": "no agent engine is compiled in"
+  },
+  {
+    "id": "cli.host.skill_projections.row",
+    "description": "cli.host.skill_projections.row",
+    "other": "{{.Name}} ({{.Kind}}) · {{.Mode}}"
+  },
+  {
+    "id": "cli.host.skill_projections.native",
+    "description": "cli.host.skill_projections.native",
+    "other": "native, loads its skills from its folder"
+  },
+  {
+    "id": "cli.host.skill_projections.relayed",
+    "description": "cli.host.skill_projections.relayed",
+    "other": "relayed, the host passes the menu and the body"
   },
   {
     "id": "cli.host.skill_import.absent",

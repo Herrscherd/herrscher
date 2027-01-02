@@ -9,6 +9,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/skilllibrary"
 	"github.com/Herrscherd/herrscher/core/skills"
@@ -46,7 +47,7 @@ func (c commands) create(ctx context.Context, input command.Input) (contracts.Re
 	if err != nil {
 		return contracts.Result{}, c.fault(name, 0, err)
 	}
-	return c.written(clitext.HostSkillLibCreated, clitext.Params{clitext.ParamName: created.Skill.Name(), clitext.ParamVersion: created.Skill.Current().Number}, created), nil
+	return c.written(actor, clitext.HostSkillLibCreated, clitext.Params{clitext.ParamName: created.Skill.Name(), clitext.ParamVersion: created.Skill.Current().Number}, created), nil
 }
 
 func (c commands) edit(ctx context.Context, input command.Input) (contracts.Result, error) {
@@ -67,7 +68,7 @@ func (c commands) edit(ctx context.Context, input command.Input) (contracts.Resu
 	if err != nil {
 		return contracts.Result{}, c.fault(name, 0, err)
 	}
-	return c.written(clitext.HostSkillLibEdited, clitext.Params{clitext.ParamName: edited.Skill.Name(), clitext.ParamVersion: edited.Skill.Current().Number}, edited), nil
+	return c.written(actor, clitext.HostSkillLibEdited, clitext.Params{clitext.ParamName: edited.Skill.Name(), clitext.ParamVersion: edited.Skill.Current().Number}, edited), nil
 }
 
 func (c commands) revert(ctx context.Context, input command.Input) (contracts.Result, error) {
@@ -87,7 +88,7 @@ func (c commands) revert(ctx context.Context, input command.Input) (contracts.Re
 	if err != nil {
 		return contracts.Result{}, c.fault(name, target, err)
 	}
-	return c.written(clitext.HostSkillLibReverted, clitext.Params{clitext.ParamFrom: target, clitext.ParamName: reverted.Skill.Name(), clitext.ParamVersion: reverted.Skill.Current().Number}, reverted), nil
+	return c.written(actor, clitext.HostSkillLibReverted, clitext.Params{clitext.ParamFrom: target, clitext.ParamName: reverted.Skill.Name(), clitext.ParamVersion: reverted.Skill.Current().Number}, reverted), nil
 }
 
 func (c commands) share(ctx context.Context, input command.Input) (contracts.Result, error) {
@@ -103,22 +104,22 @@ func (c commands) share(ctx context.Context, input command.Input) (contracts.Res
 	if err != nil {
 		return contracts.Result{}, c.fault(name, 0, err)
 	}
-	view := c.writeViewOf(skilllibrary.Written{Skill: shared})
+	view := c.writeViewOf(actor, skilllibrary.Written{Skill: shared})
 	params := clitext.Params{clitext.ParamName: view.Name, clitext.ParamOwner: view.Owner}
 	return c.confirmed(clitext.HostSkillLibShared, params, view.Findings, view), nil
 }
 
-func (c commands) writeViewOf(change skilllibrary.Written) writeView {
+func (c commands) writeViewOf(actor authz.Actor, change skilllibrary.Written) writeView {
 	return writeView{
 		Name:     change.Skill.Name(),
-		Owner:    c.ownerLabel(change.Skill.Owner()),
+		Owner:    c.ownerLabel(actor, change.Skill.Owner()),
 		Version:  change.Skill.Current().Number,
 		Findings: findingViews(change.Findings),
 	}
 }
 
-func (c commands) written(key clitext.Key, params clitext.Params, change skilllibrary.Written) contracts.Result {
-	view := c.writeViewOf(change)
+func (c commands) written(actor authz.Actor, key clitext.Key, params clitext.Params, change skilllibrary.Written) contracts.Result {
+	view := c.writeViewOf(actor, change)
 	return c.confirmed(key, params, view.Findings, view)
 }
 

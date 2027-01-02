@@ -81,3 +81,8 @@ func hasDiffLine(lines []DiffLine, change LineChange, text string) bool {
 	}
 	return false
 }
+
+func diffLines(before, after string) ([]DiffLine, bool) {
+	ops, cut := lineOps(before, after)
+	return keptLines(ops, cut)
+}

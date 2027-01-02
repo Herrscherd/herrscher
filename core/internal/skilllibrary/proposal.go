@@ -64,6 +64,8 @@ type Proposal struct {
 	Origin    Origin         `json:"origin"`
 	Follow    int            `json:"follow,omitempty"`
 	Commit    string         `json:"commit,omitempty"`
+	Session   string         `json:"session,omitempty"`
+	Agent     string         `json:"agent,omitempty"`
 	Status    ProposalStatus `json:"status"`
 	Decider   *Author        `json:"decider,omitempty"`
 	DecidedAt time.Time      `json:"decided_at,omitzero"`
@@ -79,7 +81,18 @@ func (p Proposal) check(proposalID int) error {
 	if err := p.checkFollowLink(); err != nil {
 		return err
 	}
+	if err := p.checkSender(); err != nil {
+		return err
+	}
 	return p.checkDecision()
+}
+
+func (p Proposal) checkSender() error {
+	fromAgent := p.Origin == OriginAgent
+	if !fromAgent && (p.Session != "" || p.Agent != "") || p.Agent != "" && p.Session == "" {
+		return errProposalShape
+	}
+	return nil
 }
 
 func (p Proposal) checkFollowLink() error {
@@ -115,6 +128,7 @@ var (
 	ErrTooManyProposals = errors.New("too many open proposals")
 	ErrMissingContent   = errors.New("a proposal recorded in proposal.json has no content in the library")
 	ErrInvalidOrigin    = errors.New("the origin must be agent or person")
+	ErrInvalidSender    = errors.New("only a proposal of an agent names its session, and an agent needs its session")
 	errProposalShape    = errors.New("proposal.json does not describe its directory")
 )
 
@@ -248,7 +262,7 @@ func checkProposalLimits(found []Proposal, author Author) error {
 }
 
 // Propose records content as a proposal beside the skill, without touching its current version, and returns the proposal as written.
-func (l *Library) Propose(ctx context.Context, name string, author Author, origin Origin, content fs.FS, note string, permit Permit) (Proposal, []skills.Finding, error) {
+func (l *Library) Propose(ctx context.Context, name string, author Author, origin Origin, sender Sender, content fs.FS, note string, permit Permit) (Proposal, []skills.Finding, error) {
 	if err := checkName(name); err != nil {
 		return Proposal{}, nil, err
 	}
@@ -258,11 +272,15 @@ func (l *Library) Propose(ctx context.Context, name string, author Author, origi
 	if !origin.valid() || origin == OriginRepo {
 		return Proposal{}, nil, ErrInvalidOrigin
 	}
+	link := Proposal{Origin: origin, Session: sender.Session, Agent: sender.Agent}
+	if err := link.checkSender(); err != nil {
+		return Proposal{}, nil, ErrInvalidSender
+	}
 	if err := checkNote(note); err != nil {
 		return Proposal{}, nil, err
 	}
 	var out proposalOutcome
-	request := proposeRequest{name: name, author: author, link: Proposal{Origin: origin}, content: content, note: note, permit: permit}
+	request := proposeRequest{name: name, author: author, link: link, content: content, note: note, permit: permit}
 	if err := l.mutate(ctx, l.proposeChange(ctx, request, &out)); err != nil {
 		return Proposal{}, nil, err
 	}
@@ -341,7 +359,7 @@ func (l *Library) stageAndCommit(ctx context.Context, root *os.Root, request pro
 		return err
 	}
 	link := request.link
-	out.proposal = Proposal{ID: proposalID, Base: rec.current().Number, Author: request.author, At: l.now().UTC(), Digest: ins.digest, Note: request.note, Origin: link.Origin, Follow: link.Follow, Commit: link.Commit, Status: StatusOpen}
+	out.proposal = Proposal{ID: proposalID, Base: rec.current().Number, Author: request.author, At: l.now().UTC(), Digest: ins.digest, Note: request.note, Origin: link.Origin, Follow: link.Follow, Commit: link.Commit, Session: link.Session, Agent: link.Agent, Status: StatusOpen}
 	out.notices = ins.notices
 	if link.Origin == OriginRepo {
 		if err := withdrawReplaced(root, request.name, link); err != nil {

@@ -23,23 +23,24 @@ const FamilyName = "skill"
 const resource = contracts.Resource(FamilyName)
 
 const (
-	verbList      = "list"
-	verbShow      = "show"
-	verbRead      = "read"
-	verbVersions  = "versions"
-	verbCreate    = "create"
-	verbEdit      = "edit"
-	verbRevert    = "revert"
-	verbShare     = "share"
-	verbImport    = "import"
-	verbPromote   = "promote"
-	verbPropose   = "propose"
-	verbProposals = "proposals"
-	verbProposal  = "proposal"
-	verbAccept    = "accept"
-	verbRefuse    = "refuse"
-	verbActivate  = "activate"
-	verbUsage     = "usage"
+	verbList        = "list"
+	verbProjections = "projections"
+	verbShow        = "show"
+	verbRead        = "read"
+	verbVersions    = "versions"
+	verbCreate      = "create"
+	verbEdit        = "edit"
+	verbRevert      = "revert"
+	verbShare       = "share"
+	verbImport      = "import"
+	verbPromote     = "promote"
+	verbPropose     = "propose"
+	verbProposals   = "proposals"
+	verbProposal    = "proposal"
+	verbAccept      = "accept"
+	verbRefuse      = "refuse"
+	verbActivate    = "activate"
+	verbUsage       = "usage"
 )
 
 const (
@@ -71,12 +72,26 @@ type Settings struct {
 // Sessions reads what the skills say in one session. The bool is false when the session is unknown.
 type Sessions interface {
 	SessionSkills(session string) (skilllibrary.SessionSkills, bool, error)
+	AgentOf(session string) (string, error)
 }
 
 // Projects names the projects that own skills.
 type Projects interface {
 	ProjectID(name string) (string, bool)
 	ProjectName(id string) (string, bool)
+}
+
+// ProjectFolder is the directory a local project keeps its repositories in, named by the project.
+type ProjectFolder struct {
+	Project string
+	Dir     string
+}
+
+// AgentEngine is a compiled agent engine: its provider kind, its display name, and the directory it loads skills from, empty when the host relays them.
+type AgentEngine struct {
+	Provider  string
+	Name      string
+	SkillsDir string
 }
 
 // Needs is everything the commands are built from. Language is the language of the operator. Acting says who runs a command. Lend opens the memory for one command and closes it after.
@@ -93,6 +108,9 @@ type Needs struct {
 	Openings OpeningsReader
 	Budgets  BudgetReader
 	Clock    func() time.Time
+	Hostname func() (string, error)
+	Folders  func() []ProjectFolder
+	Engines  func() []AgentEngine
 }
 
 type commands struct {
@@ -120,6 +138,7 @@ func Family(needs Needs) (command.FamilyNode, error) {
 		reads(verbList, verbs.list).Daemon(command.DaemonIfRunning).Reconciled(false).Core(true).Reach(contracts.UIReachAll()).
 			Param(paramLimit, clitext.CmdParamSkillListLimit, false).
 			ValueParam(paramSession, clitext.CmdParamSkillSession, false),
+		reads(verbProjections, verbs.projections),
 		reads(verbShow, verbs.show).Access(resource).
 			ValueParam(paramSession, clitext.CmdParamSkillSession, false),
 		reads(verbVersions, verbs.versions).Access(resource),

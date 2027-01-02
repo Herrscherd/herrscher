@@ -25,6 +25,7 @@ type importRow struct {
 	State   string `json:"state"`
 	Shipped bool   `json:"shipped"`
 	Reason  string `json:"reason,omitempty"`
+	Project string `json:"project,omitempty"`
 	text    clitext.Key
 }
 
@@ -70,7 +71,7 @@ func (c commands) importNamed(ctx context.Context, actor authz.Actor, name, from
 	if err != nil {
 		return contracts.Result{}, c.fault(name, 0, err)
 	}
-	return c.written(clitext.HostSkillLibImported, clitext.Params{clitext.ParamName: imported.Skill.Name(), clitext.ParamVersion: imported.Skill.Current().Number}, imported), nil
+	return c.written(actor, clitext.HostSkillLibImported, clitext.Params{clitext.ParamName: imported.Skill.Name(), clitext.ParamVersion: imported.Skill.Current().Number}, imported), nil
 }
 
 func (c commands) searchFault(name string, err error) error {
@@ -87,8 +88,14 @@ func (c commands) importables(actor authz.Actor, from string) contracts.Result {
 		roots = append(roots, from)
 	}
 	rows := make([]importRow, 0)
+	seen := make(map[string]bool)
 	for _, root := range roots {
-		rows = append(rows, c.importRowsOf(actor, root)...)
+		rows = c.appendImportRows(rows, seen, actor, root, "")
+	}
+	for _, folder := range c.projectFolders() {
+		for _, root := range skills.ProjectionRoots(folder.Dir) {
+			rows = c.appendImportRows(rows, seen, actor, root, folder.Project)
+		}
 	}
 	lang := c.Language()
 	return cli.Rendered(cli.Rows(rows), func(*clitext.Messages, i18n.Language) (string, error) {
@@ -96,17 +103,32 @@ func (c commands) importables(actor authz.Actor, from string) contracts.Result {
 	})
 }
 
-func (c commands) importRowsOf(actor authz.Actor, root string) []importRow {
+func (c commands) projectFolders() []ProjectFolder {
+	if c.Folders == nil {
+		return nil
+	}
+	return c.Folders()
+}
+
+func (c commands) appendImportRows(rows []importRow, seen map[string]bool, actor authz.Actor, root, project string) []importRow {
+	if seen[root] {
+		return rows
+	}
+	seen[root] = true
+	return append(rows, c.importRowsOf(actor, root, project)...)
+}
+
+func (c commands) importRowsOf(actor authz.Actor, root, project string) []importRow {
 	candidates, err := skilllibrary.ImportablesIn(root)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
 	if err != nil {
-		return []importRow{importRow{Root: root}.unreadable(err)}
+		return []importRow{importRow{Root: root, Project: project}.unreadable(err)}
 	}
 	rows := make([]importRow, 0, len(candidates))
 	for _, candidate := range candidates {
-		found := importRow{Name: candidate.Name, Root: candidate.Root, Shipped: candidate.Shipped}
+		found := importRow{Name: candidate.Name, Root: candidate.Root, Shipped: candidate.Shipped, Project: project}
 		standing, err := c.Desk.Compare(actor, candidate)
 		if err != nil {
 			rows = append(rows, found.unreadable(err))
@@ -153,6 +175,9 @@ func (c commands) importablesText(lang i18n.Language, rows []importRow) string {
 		})
 		if found.Shipped {
 			line += " " + texts.Text(clitext.HostSkillImportShipped, nil)
+		}
+		if found.Project != "" {
+			line += " " + texts.Text(clitext.HostSkillImportProject, clitext.Params{clitext.ParamProject: found.Project})
 		}
 		lines = append(lines, line)
 	}

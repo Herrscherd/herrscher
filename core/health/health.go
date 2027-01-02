@@ -171,6 +171,9 @@ type SelfTools struct {
 	Exposure            string
 	Tools               int
 	SchemaBytes         int
+	Tokens              int
+	Agents              []string
+	DefaultUse          bool
 	Missing             []string
 }
 

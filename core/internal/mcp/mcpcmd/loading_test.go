@@ -62,7 +62,8 @@ func TestMCPListShowsTheAlwaysLoadLineOnlyForAlwaysLoadedServers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := desk.run(t, "loading", args{"name": "docs", "mode": "always"}); err != nil {
+	_, err = desk.run(t, "loading", args{"name": "docs", "mode": "always"})
+	if err != nil {
 		t.Fatal(err)
 	}
 	after, err := desk.run(t, "list", nil)

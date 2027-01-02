@@ -22,7 +22,7 @@ import (
 
 const renameBoxFamily = "notes"
 
-func renameConnectorsDesk(t *testing.T, configBody string) (*cli.Registry, *state.State, string, string) {
+func renameConnectorsDesk(t *testing.T, configBody string) (*cli.Registry, *state.State, string) {
 	t.Helper()
 	useVaultState(t)
 	partDir := t.TempDir()
@@ -63,7 +63,7 @@ func renameConnectorsDesk(t *testing.T, configBody string) (*cli.Registry, *stat
 	if err := mountAgents(context.Background(), registry, host); err != nil {
 		t.Fatal(err)
 	}
-	return registry, store, partDir, configPath
+	return registry, store, partDir
 }
 
 const renameTriggersConfig = `{"issueTriggers": {
@@ -72,7 +72,7 @@ const renameTriggersConfig = `{"issueTriggers": {
 }}`
 
 func TestAgentRenameFollowsTheConnectorAccessAndNamesTheStaleTriggers(t *testing.T) {
-	registry, _, partDir, _ := renameConnectorsDesk(t, renameTriggersConfig)
+	registry, _, partDir := renameConnectorsDesk(t, renameTriggersConfig)
 
 	result, err := registry.Dispatch(WithLocalOperator(context.Background()), []string{"agent", "rename", "--name=rin", "--new-name=ren", "--json"})
 	if err != nil {
@@ -99,7 +99,7 @@ func TestAgentRenameFollowsTheConnectorAccessAndNamesTheStaleTriggers(t *testing
 }
 
 func TestAgentRenameRefusedWhenAConnectorCatalogueCannotBeRead(t *testing.T) {
-	registry, store, partDir, _ := renameConnectorsDesk(t, renameTriggersConfig)
+	registry, store, partDir := renameConnectorsDesk(t, renameTriggersConfig)
 	if err := os.WriteFile(filepath.Join(connectors.DirOf(partDir, renameBoxFamily), renameBoxFamily+"s.json"), []byte("{"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +116,7 @@ func TestAgentRenameRefusedWhenAConnectorCatalogueCannotBeRead(t *testing.T) {
 }
 
 func TestAgentRenameSucceedsAndNamesNothingWhenTheConfigIsUnreadable(t *testing.T) {
-	registry, _, partDir, _ := renameConnectorsDesk(t, "{")
+	registry, _, partDir := renameConnectorsDesk(t, "{")
 
 	result, err := registry.Dispatch(WithLocalOperator(context.Background()), []string{"agent", "rename", "--name=rin", "--new-name=ren", "--json"})
 	if err != nil {

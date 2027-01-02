@@ -43,13 +43,13 @@ func (r *Registry) weighStarted(ctx context.Context, servers []mcp.Server, deep 
 		}
 		return results
 	}
-	envs := make(map[string]map[string]string, len(servers))
+	secrets := make(map[string][]string, len(servers))
 	for idx := range servers {
-		envs[servers[idx].Name] = servers[idx].Env
+		secrets[servers[idx].Name] = secretsOf(servers[idx])
 	}
 	results := r.needs.Measurer.MeasureAll(ctx, servers, mcpweight.DefaultBudget)
 	for idx := range results {
-		results[idx].Stderr = journalOf(results[idx].Stderr, envs[results[idx].Name])
+		results[idx].Stderr = journalOf(results[idx].Stderr, secrets[results[idx].Name])
 	}
 	return results
 }

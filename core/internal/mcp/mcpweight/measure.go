@@ -84,17 +84,19 @@ var (
 
 // Result is the weight of one server's tool definitions, or the reason it has none. Cause is set when the server was not measured, and also when it was measured but did not stop cleanly, in which case Measured stays true. Detail is the Go error text, a machine field for --json only, and Stderr is the raw tail of the server's own stderr, up to StderrTailBytes, which is data from a third party: the caller masks and cuts it before it is shown.
 type Result struct {
-	Name        string   `json:"name"`
-	Transport   string   `json:"transport"`
-	Measured    bool     `json:"measured"`
-	Tools       int      `json:"tools"`
-	Bytes       int      `json:"bytes"`
-	Tokens      int      `json:"tokens"`
-	ToolNames   []string `json:"tool_names,omitempty"`
-	Description string   `json:"description,omitempty"`
-	Cause       Cause    `json:"cause,omitempty"`
-	Detail      string   `json:"detail,omitempty"`
-	Stderr      string   `json:"stderr,omitempty"`
+	Name        string         `json:"name"`
+	Transport   string         `json:"transport"`
+	Measured    bool           `json:"measured"`
+	Tools       int            `json:"tools"`
+	Bytes       int            `json:"bytes"`
+	Tokens      int            `json:"tokens"`
+	ToolInfos   []mcp.ToolInfo `json:"tool_infos,omitempty"`
+	Title       string         `json:"title,omitempty"`
+	Icon        string         `json:"icon,omitempty"`
+	Description string         `json:"description,omitempty"`
+	Cause       Cause          `json:"cause,omitempty"`
+	Detail      string         `json:"detail,omitempty"`
+	Stderr      string         `json:"stderr,omitempty"`
 }
 
 type failure struct {
@@ -174,7 +176,9 @@ func Measure(ctx context.Context, server mcp.Server, timeout time.Duration, opts
 		return result
 	}
 	fillWeight(&result, outcome.tools)
-	result.Description = outcome.description
+	result.Title = titleOf(outcome.info, server.Name)
+	result.Icon = iconOf(outcome.info.Icons)
+	result.Description = outcome.info.Description
 	if outcome.stop != nil {
 		result.Cause = CauseStop
 		result.Detail = outcome.stop.Error()
@@ -241,18 +245,15 @@ func (m *Measurer) release() {
 func fillWeight(result *Result, tools []json.RawMessage) {
 	var definitions strings.Builder
 	definitions.Grow(totalBytes(tools))
-	names := make([]string, 0, len(tools))
+	infos := make([]mcp.ToolInfo, 0, len(tools))
 	for _, tool := range tools {
 		definitions.Write(tool)
-		var named struct {
-			Name string `json:"name"`
-		}
-		if json.Unmarshal(tool, &named) == nil && named.Name != "" {
-			names = append(names, named.Name)
+		if info, ok := toolInfoOf(tool); ok {
+			infos = append(infos, info)
 		}
 	}
 	result.Measured = true
-	result.ToolNames = names
+	result.ToolInfos = infos
 	result.Tools = len(tools)
 	result.Bytes = definitions.Len()
 	result.Tokens = contextwindow.EstimateTokens(definitions.String())
@@ -266,11 +267,11 @@ func causeOf(err error) Cause {
 }
 
 type outcome struct {
-	tools       []json.RawMessage
-	description string
-	stderr      string
-	err         error
-	stop        error
+	tools  []json.RawMessage
+	info   serverInfo
+	stderr string
+	err    error
+	stop   error
 }
 
 func serve(ctx context.Context, server mcp.Server, timeout time.Duration, cfg settings) outcome {
@@ -288,7 +289,7 @@ func serve(ctx context.Context, server mcp.Server, timeout time.Duration, cfg se
 	served, listErr := listTools(runCtx, session)
 	cancel()
 	stopErr := session.stop()
-	return outcome{tools: served.tools, description: served.description, stderr: session.stderrTail(), err: listErr, stop: stopErr}
+	return outcome{tools: served.tools, info: served.info, stderr: session.stderrTail(), err: listErr, stop: stopErr}
 }
 
 func startFailure(ctx context.Context, err error) error {

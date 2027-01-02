@@ -376,7 +376,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 		keys:       keys,
 		gateways:   gws,
 		forges:     forges,
-		selfTools:  selfTools,
+		selfTools:  agenttools.WithAgents(selfTools, deps.agents.List),
 		interfaces: rejectedInterfaces(deps.ui.Interfaces),
 		connectors: deps.connectors.families,
 		compaction: settings.compaction,

@@ -37,7 +37,7 @@ func finishedSkillToolCall(id string, state contracts.ToolCallState) *contracts.
 func TestNativeSkillCallRecordsItsOpeningOnceItSucceeds(t *testing.T) {
 	sink := &openingSinkSpy{}
 	aff := affordancesWithOpeningSink(sink)
-	opened := newOpenedSkills(map[string]int{"deploy": 4})
+	opened := newOpenedSkills(map[string]int{"deploy": 4}, nil)
 	observeToolCall(opened, startedSkillToolCall("c1", "deploy"))
 	observeToolCall(opened, finishedSkillToolCall("c1", contracts.ToolCallSucceeded))
 	recordOpenings(context.Background(), aff, contracts.Event{Agent: "builder", TurnID: "t1"}, opened)
@@ -53,7 +53,7 @@ func TestNativeSkillCallRecordsItsOpeningOnceItSucceeds(t *testing.T) {
 func TestFailedSkillCallRecordsNothing(t *testing.T) {
 	sink := &openingSinkSpy{}
 	aff := affordancesWithOpeningSink(sink)
-	opened := newOpenedSkills(map[string]int{"deploy": 4})
+	opened := newOpenedSkills(map[string]int{"deploy": 4}, nil)
 	observeToolCall(opened, startedSkillToolCall("c1", "deploy"))
 	observeToolCall(opened, finishedSkillToolCall("c1", contracts.ToolCallFailed))
 	recordOpenings(context.Background(), aff, contracts.Event{Agent: "builder", TurnID: "t1"}, opened)
@@ -65,7 +65,7 @@ func TestFailedSkillCallRecordsNothing(t *testing.T) {
 func TestSinkFailureDoesNotStopTheTurn(t *testing.T) {
 	sink := &openingSinkSpy{failWith: errors.New("disk full")}
 	aff := affordancesWithOpeningSink(sink)
-	opened := newOpenedSkills(map[string]int{"review": 1})
+	opened := newOpenedSkills(map[string]int{"review": 1}, nil)
 	opened.marked([]string{"review"})
 	recordOpenings(context.Background(), aff, contracts.Event{TurnID: "t2"}, opened)
 	if len(sink.calls) != 1 {
@@ -74,7 +74,7 @@ func TestSinkFailureDoesNotStopTheTurn(t *testing.T) {
 }
 
 func TestNoSinkRecordsNothingAndDoesNotPanic(_ *testing.T) {
-	opened := newOpenedSkills(map[string]int{"review": 1})
+	opened := newOpenedSkills(map[string]int{"review": 1}, nil)
 	opened.marked([]string{"review"})
 	recordOpenings(context.Background(), affordances{log: slog.New(slog.DiscardHandler)}, contracts.Event{TurnID: "t3"}, opened)
 }

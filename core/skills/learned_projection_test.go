@@ -364,3 +364,21 @@ func TestLearnedProjectionPrunesLegacyFoldersWhenReadFails(t *testing.T) {
 		t.Fatalf("current folder removed on a failed read: %v", err)
 	}
 }
+
+func TestProjectLearnedOffersEachProjectedSkillByItsKeyAndLeavesOutTheRepositoryOnes(t *testing.T) {
+	cwd := t.TempDir()
+	for _, dir := range ProjectionRoots(cwd)[:1] {
+		writeSkill(t, dir, "deploy", "name: deploy\ndescription: repo deploy\n", "Repo body.\n")
+	}
+	orch := &learnedOrch{nodes: []memory.Node{
+		learnedNode("projects/p/skills/deploy", "Shared", "Run make ship."),
+		learnedNode("agents/a/skills/retry-http", "wait out a 429", "Read Retry-After."),
+		learnedNode("agents/a/skills/empty", "Empty", " \n"),
+	}}
+
+	offered := ProjectLearned(context.Background(), testLogger(), orch, cwd)
+
+	if len(offered) != 1 || offered["retry-http"] != "agents/a/skills/retry-http" {
+		t.Fatalf("ProjectLearned offered %v, want only retry-http by its key", offered)
+	}
+}

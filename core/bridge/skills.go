@@ -60,6 +60,7 @@ type skillSession struct {
 	offered       Skills
 	projectionErr string
 	provided      map[string]int
+	learned       map[string]string
 	diverged      string
 	setAside      string
 	unseen        string

@@ -120,7 +120,7 @@ type Session struct {
 // RunUntilClosed serves the compaction requests, the history reads and prunes, and the input turns of session until input closes or ctx ends.
 func RunUntilClosed(ctx context.Context, log *slog.Logger, session Session, newBackend BackendFactory, orch memory.Orchestrator, input <-chan contracts.Event, out chan<- contracts.Event) error {
 	log = orStderr(log)
-	session.Skills.projectLearned(ctx, log, orch, session.Dir)
+	learned := session.Skills.projectLearned(ctx, log, orch, session.Dir)
 	resp, err := newBackend(session.Channel)
 	if err != nil {
 		return fmt.Errorf("backend: %w", err)
@@ -129,6 +129,7 @@ func RunUntilClosed(ctx context.Context, log *slog.Logger, session Session, newB
 
 	var lang i18n.Language
 	skill := newSkillSession(log, resp, session.Dir, session.Budgets, session.Skills)
+	skill.learned = learned
 	aff := affordances{log: log, skillSess: skill, messages: skill.messages, memoryBudget: session.Budgets.recallReader(skill.messages), lastTurn: &turnSizes{}}
 	for {
 		select {

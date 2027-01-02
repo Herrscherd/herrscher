@@ -32,11 +32,11 @@ func (a affordances) recallBudget() (RecallSettings, error) {
 	return a.memoryBudget()
 }
 
-func (a affordances) providedSkills() map[string]int {
+func (a affordances) skillOpenings() *openedSkills {
 	if a.skillSess == nil {
-		return nil
+		return newOpenedSkills(nil, nil)
 	}
-	return a.skillSess.provided
+	return newOpenedSkills(a.skillSess.provided, a.skillSess.learned)
 }
 
 func (a affordances) openingSink() SkillOpeningSink {

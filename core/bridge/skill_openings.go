@@ -54,13 +54,14 @@ func recordOpenings(ctx context.Context, aff affordances, event contracts.Event,
 
 type openedSkills struct {
 	provided map[string]int
+	learned  map[string]string
 	pending  map[string]string
 	seen     map[string]bool
 	opened   []SkillOpening
 }
 
-func newOpenedSkills(provided map[string]int) *openedSkills {
-	return &openedSkills{provided: provided, pending: make(map[string]string), seen: make(map[string]bool)}
+func newOpenedSkills(provided map[string]int, learned map[string]string) *openedSkills {
+	return &openedSkills{provided: provided, learned: learned, pending: make(map[string]string), seen: make(map[string]bool)}
 }
 
 func (o *openedSkills) started(callID, skill string) {
@@ -85,12 +86,21 @@ func (o *openedSkills) marked(names []string) {
 }
 
 func (o *openedSkills) open(name string) {
-	version, provided := o.provided[name]
-	if !provided || o.seen[name] {
+	if version, provided := o.provided[name]; provided {
+		o.record(name, version)
 		return
 	}
-	o.seen[name] = true
-	o.opened = append(o.opened, SkillOpening{Skill: name, Version: version})
+	if key, learned := o.learned[name]; learned {
+		o.record(key, 0)
+	}
+}
+
+func (o *openedSkills) record(skill string, version int) {
+	if o.seen[skill] {
+		return
+	}
+	o.seen[skill] = true
+	o.opened = append(o.opened, SkillOpening{Skill: skill, Version: version})
 }
 
 func (o *openedSkills) openings(instant time.Time, agent, turn string) []SkillOpening {

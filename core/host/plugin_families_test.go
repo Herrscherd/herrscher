@@ -69,9 +69,36 @@ func skillApproveHub(t *testing.T, st *state.State) *hub {
 	if err := reg.MountNative(skills); err != nil {
 		t.Fatalf("mount skill family: %v", err)
 	}
-	approve := command.Family(mustName(t, "skill"), contracts.RoleOperator, command.Leaf(mustName(t, "approve"), contracts.EffectAdmin, noopRun).Access(contracts.ResourceConnection))
+	approve := command.Family(mustName(t, "skill"), contracts.RoleOperator,
+		command.Leaf(mustName(t, "approve"), contracts.EffectAdmin, noopRun).Access(contracts.ResourceConnection),
+		command.Leaf(mustName(t, "reject"), contracts.EffectAdmin, noopRun).Access(contracts.ResourceConnection))
 	mountPlugins(t, reg, plugincmd.Needs{Plugins: []plugin.Plugin{memoryPluginOf(approve)}, Lend: memorylink.Lend(memorylink.NewLocal(clitext.NewMessages()))})
 	return testHub(t, hubNeeds{store: st, reg: reg})
+}
+
+func TestAPluginSkillRejectIsRefusedToAStewardSession(t *testing.T) {
+	st := authzState(t, []state.Session{{Name: "revue"}}, map[string]string{"session:revue": "steward"})
+	h := skillApproveHub(t, st)
+	if _, err := h.door.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), []string{"skill", "reject"}); err == nil {
+		t.Fatal("a plugin skill reject ran for a steward session")
+	}
+}
+
+func TestAPluginSkillRejectIsRefusedToAnAgentSession(t *testing.T) {
+	st := authzState(t, []state.Session{{Name: "revue"}}, nil)
+	h := skillApproveHub(t, st)
+	if _, err := h.door.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), []string{"skill", "reject"}); err == nil {
+		t.Fatal("a plugin skill reject ran for an agent session")
+	}
+}
+
+func TestAPluginSkillRejectIsAdmittedToAnOperator(t *testing.T) {
+	st := authzState(t, nil, map[string]string{"chat:1": "operator"})
+	h := skillApproveHub(t, st)
+	ctx := authz.WithPrincipal(context.Background(), authz.Principal{ID: "chat:1"})
+	if _, err := h.door.authorize(ctx, []string{"skill", "reject"}); err != nil {
+		t.Fatalf("an operator was refused a plugin skill reject: %v", err)
+	}
 }
 
 func TestAPluginSkillApproveIsRefusedToAStewardSession(t *testing.T) {

@@ -85,6 +85,7 @@ func governedReads() []string {
 		"skill list",
 		"skill proposal",
 		"skill proposals",
+		"skill read",
 		"skill repo list",
 		"skill show",
 		"skill usage",

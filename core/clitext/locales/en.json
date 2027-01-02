@@ -15940,6 +15940,21 @@
     "other": "show a skill of the library: its header, description, other files and body"
   },
   {
+    "id": "cli.help.cmd.skill.read",
+    "description": "Help of the command skill read",
+    "other": "print the body of a skill of the memory at --key, learned or archived, without its header; with --json, the body in a JSON object"
+  },
+  {
+    "id": "cli.help.param.skill.read.key",
+    "description": "Help of the --key param of the command skill read",
+    "other": "memory key of the skill to read"
+  },
+  {
+    "id": "cli.host.fault.skill_read_not_skill",
+    "description": "Error of skill read for a memory that is not a skill",
+    "other": "the memory at {{.Key}} is not a skill; skill read shows only skills"
+  },
+  {
     "id": "cli.help.cmd.skill.versions",
     "description": "Help of the command skill versions",
     "other": "list the versions of a skill of the library, newest first"

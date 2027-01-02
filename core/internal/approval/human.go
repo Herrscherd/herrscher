@@ -11,6 +11,7 @@ import (
 const (
 	headWords   = 2
 	wordApprove = "approve"
+	wordReject  = "reject"
 	wordAdd     = "add"
 )
 
@@ -94,7 +95,7 @@ func writesHerrscher(args []string) bool {
 	}
 	family, verb := args[0], args[1]
 	if family == "skill" {
-		return verb == wordApprove
+		return verb == wordApprove || verb == wordReject
 	}
 	return verb == "grant" || verb == wordAdd && cli.HasFlag(args, "--default")
 }

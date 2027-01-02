@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 
 	"github.com/Herrscherd/herrscher-contracts/memory"
+	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
@@ -15,15 +16,15 @@ type skillSource interface {
 	LearnedSkills(ctx context.Context) ([]memory.Node, error)
 }
 
-// ProjectLearned writes the active learned skills under the learned roots of cwd.
-func ProjectLearned(ctx context.Context, log *slog.Logger, orch memory.Orchestrator, cwd string) {
+// ProjectLearned writes the active learned skills under the learned roots of cwd. It returns the name of each one the session is offered, mapped to its key, leaving out a name a skill of the repository already holds, which the session loads first.
+func ProjectLearned(ctx context.Context, log *slog.Logger, orch memory.Orchestrator, cwd string) map[string]string {
 	src, ok := orch.(skillSource)
 	if !ok {
-		return
+		return nil
 	}
 	if linked := LinkedLearnedDir(cwd); linked != "" {
 		log.Warn("learned skills not projected: a directory of the projection is a symbolic link", "path", linked)
-		return
+		return nil
 	}
 	nodes, err := src.LearnedSkills(ctx)
 	if err != nil {
@@ -31,11 +32,27 @@ func ProjectLearned(ctx context.Context, log *slog.Logger, orch memory.Orchestra
 		for _, root := range LearnedRoots(cwd) {
 			pruneProjection(log, root, keepCurrent)
 		}
-		return
+		return nil
 	}
 	for _, root := range LearnedRoots(cwd) {
 		projectSkills(log, root, nodes)
 	}
+	return offeredLearned(cwd, nodes)
+}
+
+func offeredLearned(cwd string, nodes []memory.Node) map[string]string {
+	repo := make(map[string]bool)
+	for _, found := range Discover(under(cwd, declaration.SkillsDirs())) {
+		repo[found.Name] = true
+	}
+	offered := make(map[string]string, len(nodes))
+	for _, node := range nodes {
+		name := LearnedName(node.Key)
+		if IsProjected(node) && !repo[name] {
+			offered[name] = node.Key
+		}
+	}
+	return offered
 }
 
 func projectSkills(log *slog.Logger, root string, nodes []memory.Node) {

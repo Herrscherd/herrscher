@@ -88,6 +88,7 @@ func TestUnmountedVerbsStayHumanWithTheMountedTree(t *testing.T) {
 		"herrscher approve mode s1 bypass",
 		"herrscher approve allow Bash(git push*)",
 		"herrscher skill approve brief",
+		"herrscher skill reject brief",
 	} {
 		if !approval.RequiresHuman(approval.Request{Tool: "Bash", Subject: subject}, reg.Index()) {
 			t.Errorf("%q is not mounted and must need a person", subject)

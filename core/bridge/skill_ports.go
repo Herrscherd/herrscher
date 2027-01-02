@@ -20,18 +20,19 @@ type SkillEngine interface {
 	Strip(reply string) string
 }
 
-// Skills is what a session is offered. The zero value offers no skill. Open returns the engine over the skills of dir, of the extra roots of the configuration and of the projected library: the bridge calls it once, on the first turn that needs it. Hidden and Projection are read on every turn. ProjectLearned writes the skills the orchestrator learned where Open finds them, once per session.
+// Skills is what a session is offered. The zero value offers no skill. Open returns the engine over the skills of dir, of the extra roots of the configuration and of the projected library: the bridge calls it once, on the first turn that needs it. Hidden and Projection are read on every turn. ProjectLearned writes the skills the orchestrator learned where Open finds them, once per session, and returns the name of each one it offers, mapped to its key.
 type Skills struct {
 	Open           func(dir string, extra []string, projected string) SkillEngine
 	Hidden         HiddenReader
 	Projection     Projection
-	ProjectLearned func(ctx context.Context, log *slog.Logger, orch memory.Orchestrator, dir string)
+	ProjectLearned func(ctx context.Context, log *slog.Logger, orch memory.Orchestrator, dir string) map[string]string
 }
 
-func (s Skills) projectLearned(ctx context.Context, log *slog.Logger, orch memory.Orchestrator, dir string) {
-	if s.ProjectLearned != nil {
-		s.ProjectLearned(ctx, log, orch, dir)
+func (s Skills) projectLearned(ctx context.Context, log *slog.Logger, orch memory.Orchestrator, dir string) map[string]string {
+	if s.ProjectLearned == nil {
+		return nil
 	}
+	return s.ProjectLearned(ctx, log, orch, dir)
 }
 
 // HiddenReader returns the skills a session must not offer. The bridge calls it on every turn, so an activation changed from the CLI applies from the next turn on. A nil map with an error means the state could not be read and the set in force stays; a map with an error means the set applies and the problem is reported.

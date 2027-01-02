@@ -9,6 +9,8 @@ const (
 	CmdParamSkillExpect                  = "cli.help.param.skill.expect"
 	CmdParamSkillTo                      = "cli.help.param.skill.to"
 	CmdParamSkillAs                      = "cli.help.param.skill.as"
+	CmdParamSkillReadKey                 = "cli.help.param.skill.read.key"
+	HostFaultSkillReadNotSkill           = "cli.host.fault.skill_read_not_skill"
 	HostSkillLibImported                 = "cli.host.skill_lib.imported"
 	HostSkillLibPromoted                 = "cli.host.skill_lib.promoted"
 	HostSkillImportNone                  = "cli.host.skill_import.none"
@@ -173,6 +175,7 @@ func skillLibraryKeys() map[Key][]string {
 		CmdParamSkillExpect:                  nil,
 		CmdParamSkillTo:                      nil,
 		CmdParamSkillAs:                      nil,
+		CmdParamSkillReadKey:                 nil,
 		HostSkillLibImported:                 {ParamName, ParamVersion},
 		HostSkillLibPromoted:                 {ParamName, ParamVersion, ParamKey},
 		HostSkillImportNone:                  nil,
@@ -189,6 +192,7 @@ func skillLibraryKeys() map[Key][]string {
 		HostFaultSkillKeyMissing:             nil,
 		HostFaultSkillKeyUnknown:             {ParamKey},
 		HostFaultSkillPromoteNotSkill:        {ParamKey},
+		HostFaultSkillReadNotSkill:           {ParamKey},
 		HostFaultSkillPromoteArchived:        {ParamKey},
 		HostFaultSkillPromoteEmpty:           {ParamKey},
 		HostFaultSkillPromoteName:            {ParamName},

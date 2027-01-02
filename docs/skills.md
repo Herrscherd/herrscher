@@ -365,7 +365,9 @@ Advisory, never blocking:
 The library is reached through the `skill` family: `skill show`, `skill versions`,
 `skill create`, `skill edit`, `skill revert`, `skill share`, `skill import` and `skill promote`.
 `skill list` also shows the library rows the caller may see, beside the skills agents wrote for
-themselves.
+themselves. `skill read --key <key>` prints the body of a learned skill by its memory key, active or
+archived; with `--json` it is the object `{"body": ...}`. A key with no memory under it is refused, and
+so is a memory that is not a skill.
 
 Owners are a person, a project or an organisation. `--owner` takes `me` (the caller, the
 default on create), `project:<name>` or `org:<name>`. A skill owned by a person is visible to
@@ -559,14 +561,20 @@ turn and per skill:
 - the marker a reply carries, when the engine detects it in the reply;
 - a native tool call naming the skill, counted only when that call reaches its success.
 
-Only a skill the library provided to the session counts, in the version it was provided. A copy that a
-person changed by hand does not count. The version is the one of the copy checked in place before the
+Only a skill the session was offered counts. A library skill counts in the version it was provided, and a
+copy that a person changed by hand does not count. A learned skill counts under its memory key, such as
+`agents/<agent>/skills/<name>`, at version 0; a learned skill whose name a repository skill already holds
+is not offered and does not count. The version is the one of the copy checked in place before the
 turn, not one recomputed from the standings: an unchanged copy whose condition cannot be checked stays
 in place and keeps counting, so one unknown condition never stops the other skills from counting. When
 the state itself cannot be read before a turn, no copy is checked and the openings of that turn are not
 counted. A name that is unknown or not provided is ignored without a message.
 
 A turn taken up again after a pause, the same day or the next one, counts its openings once.
+
+The openings of a learned skill are written under its key, and `skill usage` keeps listing the library
+rows only. `skill list --json` gives each learned row its `sessions` count, the distinct sessions that opened
+it in the retention window.
 
 Openings are written to daily files next to the usage ledger, in the `openings` directory, and kept
 for the same retention. The write happens after the reply has been emitted, so a slow registry never

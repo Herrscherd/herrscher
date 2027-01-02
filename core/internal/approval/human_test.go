@@ -411,6 +411,7 @@ func TestRequiresHumanCatchesMCPWritesAndApprovalChanges(t *testing.T) {
 		"herrscher approve mode s1 bypass",
 		"herrscher session set-mode s1 bypass",
 		"herrscher skill approve brief",
+		"herrscher skill reject brief",
 		"herrscher drive grant inst --agent a --access write",
 	} {
 		if !RequiresHuman(Request{Tool: "Bash", Subject: subject}, approveMounts{}) {

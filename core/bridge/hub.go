@@ -82,12 +82,13 @@ func runHub(parent context.Context, newBackend BackendFactory, orch memory.Orche
 	if err != nil {
 		return fmt.Errorf("working directory: %w", err)
 	}
-	opts.Skills.projectLearned(ctx, opts.Log, orch, cwd)
+	learned := opts.Skills.projectLearned(ctx, opts.Log, orch, cwd)
 	var pin *scopePin
 	if opts.Scope != nil && !opts.ProjectPinned {
 		pin = &scopePin{resolve: opts.Scope, current: opts.LaunchProject, agent: opts.MemoryAgent, orch: orch, allowed: opts.CanPin, governed: opts.Governed}
 	}
 	skill := newSkillSession(opts.Log, backend, cwd, opts.Budgets, opts.Skills)
+	skill.learned = learned
 	runHubTurnsCtl(ctx, events, conn, backend, orch, ctrl,
 		affordances{log: opts.Log, roster: opts.Roster, caps: opts.Capabilities, selfTools: opts.SelfToolsBytes, user: identity.FromDir(ctx, cwd, forgeport.IdentityKey()), outbox: outboundSettings{root: opts.OutboxRoot, session: opts.Channel, maxBytes: opts.OutboundMaxBytes}, approvals: approvals, ledger: newContextLedger(opts.ContextDelta), skillSess: skill, messages: skill.messages, memoryBudget: opts.Budgets.recallReader(skill.messages), stable: opts.StablePrefix, lastTurn: &turnSizes{}, workdir: cwd}, pin)
 	if err := parent.Err(); err != nil {

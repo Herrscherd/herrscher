@@ -128,7 +128,7 @@ func runOneTurn(ctx context.Context, sink gateway.EventSink, engine backend.Back
 	var streamed []string
 	calls := toolCallGuard{log: aff.log}
 	defer calls.report()
-	opened := newOpenedSkills(aff.providedSkills())
+	opened := aff.skillOpenings()
 	onEvent := func(event backend.Event) {
 		event = calls.receive(event)
 		observeToolCall(opened, event.ToolCall)

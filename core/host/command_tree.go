@@ -100,7 +100,7 @@ func (t commandTree) mountSessions() error {
 
 func (t commandTree) mountGateways() error {
 	plugins := settings.NewPlugins(plugin.Default.Plugins, settings.NewVariables(settings.Places{File: daemonEnvFile, Vault: vault.DefaultDir}))
-	return mountGatewayFamily(t.registry, gatewayFamily{store: t.store, sessions: t.sessions, boot: t.options.DefaultGateways, plugins: plugins, chatWait: chatReadWait, access: t.options.deviceAccess})
+	return mountGatewayFamily(t.registry, gatewayFamily{store: t.store, sessions: t.sessions, boot: t.options.DefaultGateways, plugins: plugins, chatWait: chatReadWait, access: t.options.deviceAccess, missing: t.options.InstallableGateways})
 }
 
 func (t commandTree) sessionLeaves(name func(string) command.Name) []command.Command {

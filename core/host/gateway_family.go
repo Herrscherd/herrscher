@@ -60,12 +60,21 @@ type gatewayFamily struct {
 	plugins  *settings.Plugins
 	chatWait time.Duration
 	access   *devicelink.Access
+	missing  []InstallableGateway
+}
+
+// InstallableGateway is a chat gateway that plugin add can compile into this host.
+type InstallableGateway struct {
+	Name        string `json:"name"`
+	Module      string `json:"module"`
+	DisplayName string `json:"displayName,omitempty"`
 }
 
 type gatewayListing struct {
-	Defaults gatewayDefaults `json:"defaults"`
-	Gateways []gatewayRow    `json:"gateways"`
-	Access   *gatewayAccess  `json:"access,omitempty"`
+	Defaults    gatewayDefaults      `json:"defaults"`
+	Gateways    []gatewayRow         `json:"gateways"`
+	Installable []InstallableGateway `json:"installable,omitempty"`
+	Access      *gatewayAccess       `json:"access,omitempty"`
 }
 
 type gatewayAccess struct {
@@ -363,6 +372,9 @@ func (f gatewayFamily) listing(ctx context.Context) (gatewayListing, error) {
 	person := people.Acting(principal)
 	policy := f.store.NoticePolicy()
 	listing := gatewayListing{Defaults: f.defaults(), Gateways: []gatewayRow{}}
+	if operator {
+		listing.Installable = f.missing
+	}
 	if operator && f.access != nil {
 		listing.Access = accessRowOf(f.access.Status())
 	}
@@ -510,7 +522,7 @@ func askNames() []string {
 
 func (l gatewayListing) RenderText(messages *clitext.Messages, lang i18n.Language) (string, error) {
 	translator := messages.For(lang)
-	lines := make([]string, 0, len(l.Gateways)+listingHeadLines)
+	lines := make([]string, 0, len(l.Gateways)+len(l.Installable)+listingHeadLines)
 	lines = append(lines, translator.Text(clitext.GatewayDefaultsLine, clitext.Params{
 		clitext.ParamSurfaces: surfacesText(translator, l.Defaults.Surfaces),
 		clitext.ParamAsk:      l.Defaults.Ask,
@@ -520,6 +532,9 @@ func (l gatewayListing) RenderText(messages *clitext.Messages, lang i18n.Languag
 	}
 	for _, row := range l.Gateways {
 		lines = append(lines, translator.Text(clitext.GatewayListRow, clitext.Params{clitext.ParamName: row.Name, clitext.ParamDisplay: row.DisplayName}))
+	}
+	for _, missing := range l.Installable {
+		lines = append(lines, translator.Text(clitext.GatewayInstallRow, clitext.Params{clitext.ParamName: missing.Name, clitext.ParamModule: missing.Module}))
 	}
 	return strings.Join(lines, "\n"), nil
 }

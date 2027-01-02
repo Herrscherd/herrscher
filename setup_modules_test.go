@@ -13,6 +13,7 @@ type installableModule struct {
 	Module      string `json:"module"`
 	Category    string `json:"category"`
 	Kind        string `json:"kind"`
+	Display     string `json:"display"`
 	Order       int    `json:"order"`
 	Recommended bool   `json:"recommended"`
 }
@@ -30,7 +31,7 @@ func TestTheInstallableModulesMatchWhatTheirPluginsDeclare(t *testing.T) {
 	plugins := plugin.Default.Plugins()
 	for index := range plugins {
 		if setup := plugins[index].Setup; setup != nil {
-			expected[setup.Module] = installableModule{Module: setup.Module, Category: string(plugins[index].Manifest.Category), Kind: plugins[index].Manifest.Kind, Order: setup.Order, Recommended: setup.Recommended}
+			expected[setup.Module] = installableModule{Module: setup.Module, Category: string(plugins[index].Manifest.Category), Kind: plugins[index].Manifest.Kind, Display: plugins[index].Manifest.DisplayName, Order: setup.Order, Recommended: setup.Recommended}
 		}
 	}
 	for _, module := range listed {

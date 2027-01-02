@@ -32,6 +32,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/plugincmd"
 	"github.com/Herrscherd/herrscher/core/scope"
 	"github.com/Herrscherd/herrscher/core/statedir"
+	"github.com/Herrscherd/herrscher/manage"
 	"github.com/Herrscherd/herrscher/platformtext"
 )
 
@@ -147,6 +148,8 @@ func serveWith(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 		RemoteMemory:    remoteMemory,
 		MemoryInstance:  memoryInstance(),
 		ConfigPath:      *parsed.config,
+
+		InstallableGateways: manage.InstallableGateways(),
 	})
 
 	withCompactionConfig(&opts, cfg)
@@ -312,6 +315,8 @@ func newOperatorRegistry(ctx context.Context, layout host.RuntimeLayout, message
 		Language:   lang,
 
 		RemoteMemory: commandRemoteMemory(messages, lang),
+
+		InstallableGateways: manage.InstallableGateways(),
 	}
 	withCompactionConfig(&opts, cfg)
 	return host.NewRegistry(ctx, messages, built.sets, opts)

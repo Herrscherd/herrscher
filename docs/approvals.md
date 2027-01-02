@@ -308,6 +308,10 @@ names the tailnet when the best open route crosses it and is left out for a dire
 `address` is the configured listen address while the access is off. `access` is left out when no
 device door is configured.
 
+For the operator alone, `installable` lists the chat gateways of the module catalog that this
+host was built without, as `{"name","module","displayName"}`. `plugin add <module>` compiles one
+in. The field is left out when the host holds them all.
+
 `gateway defaults --surfaces chat,other --ask everywhere|active|app` sets the gateways
 a new session is bound to and where an approval is asked. `--surfaces app` binds no
 gateway. Once saved, the choice replaces the boot defaults of the daemon, and a gateway

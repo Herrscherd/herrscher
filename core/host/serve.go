@@ -104,6 +104,8 @@ type Options struct {
 	// platform kinds), so the manager package never names a gateway itself.
 	DefaultGateways []string
 
+	InstallableGateways []InstallableGateway
+
 	// GatewayCommands is what plugincmd.Collect read from the gateways before the root wrapped them.
 	GatewayCommands plugincmd.Collected
 

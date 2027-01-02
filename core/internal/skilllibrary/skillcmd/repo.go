@@ -76,7 +76,7 @@ func (c commands) repoFollow(ctx context.Context, input command.Input) (contract
 		return contracts.Result{}, c.repoFault(outcome.Err, outcome.Follow.ID)
 	}
 	params := clitext.Params{clitext.ParamID: outcome.Follow.ID, clitext.ParamCommit: outcome.Report.Commit}
-	return c.reportResult(clitext.HostSkillRepoFollowed, params, c.repoWithReport(lang, c.repoViewOf(outcome.Follow), outcome.Report)), nil
+	return c.reportResult(clitext.HostSkillRepoFollowed, params, c.repoWithReport(lang, c.repoViewOf(actor, outcome.Follow), outcome.Report)), nil
 }
 
 func (c commands) repoFollowOf(actor authz.Actor, input command.Input) (skilllibrary.Follow, error) {
@@ -109,7 +109,8 @@ func (c commands) reportResult(header clitext.Key, params clitext.Params, view r
 }
 
 func (c commands) repoList(ctx context.Context, _ command.Input) (contracts.Result, error) {
-	if !c.reader(ctx).IsLocal() {
+	actor := c.reader(ctx)
+	if !actor.IsLocal() {
 		return contracts.Result{}, c.failure(nil, clitext.HostFaultSkillRepoLocal, nil)
 	}
 	follows, err := c.Repos.Follows()
@@ -118,7 +119,7 @@ func (c commands) repoList(ctx context.Context, _ command.Input) (contracts.Resu
 	}
 	views := make([]repoView, 0, len(follows))
 	for index := range follows {
-		views = append(views, c.repoViewOf(follows[index]))
+		views = append(views, c.repoViewOf(actor, follows[index]))
 	}
 	lang := c.Language()
 	return cli.Rendered(cli.Rows(views), func(*clitext.Messages, i18n.Language) (string, error) {
@@ -159,7 +160,7 @@ func (c commands) repoCheck(ctx context.Context, input command.Input) (contracts
 		if checkErr != nil {
 			return contracts.Result{}, c.repoFault(checkErr, 0)
 		}
-		views, texts := c.checkedAll(lang, outcomes)
+		views, texts := c.checkedAll(actor, lang, outcomes)
 		return cli.Rendered(cli.Rows(views), func(*clitext.Messages, i18n.Language) (string, error) {
 			if len(texts) == 0 {
 				return c.textIn(lang, clitext.HostSkillRepoNone, nil), nil
@@ -179,28 +180,28 @@ func (c commands) repoCheck(ctx context.Context, input command.Input) (contracts
 		return contracts.Result{}, c.repoFault(outcome.Err, followID)
 	}
 	params := clitext.Params{clitext.ParamID: followID, clitext.ParamCommit: outcome.Report.Commit}
-	return c.reportResult(clitext.HostSkillRepoChecked, params, c.repoWithReport(lang, c.repoViewOf(outcome.Follow), outcome.Report)), nil
+	return c.reportResult(clitext.HostSkillRepoChecked, params, c.repoWithReport(lang, c.repoViewOf(actor, outcome.Follow), outcome.Report)), nil
 }
 
-func (c commands) checkedAll(lang i18n.Language, outcomes []skillrepo.Outcome) ([]repoView, []string) {
+func (c commands) checkedAll(actor authz.Actor, lang i18n.Language, outcomes []skillrepo.Outcome) ([]repoView, []string) {
 	views := make([]repoView, 0, len(outcomes))
 	texts := make([]string, 0, len(outcomes))
 	for index := range outcomes {
-		view, text := c.checkedText(lang, outcomes[index])
+		view, text := c.checkedText(actor, lang, outcomes[index])
 		views = append(views, view)
 		texts = append(texts, text)
 	}
 	return views, texts
 }
 
-func (c commands) checkedText(lang i18n.Language, outcome skillrepo.Outcome) (repoView, string) {
+func (c commands) checkedText(actor authz.Actor, lang i18n.Language, outcome skillrepo.Outcome) (repoView, string) {
 	if outcome.Err != nil {
-		view := c.repoViewOf(outcome.Follow)
+		view := c.repoViewOf(actor, outcome.Follow)
 		view.Error = string(skillrepo.FaultOf(outcome.Err))
 		view.ErrorText = c.faultText(lang, view.Error, view.ID)
 		return view, c.repoLineText(lang, view)
 	}
-	view := c.repoWithReport(lang, c.repoViewOf(outcome.Follow), outcome.Report)
+	view := c.repoWithReport(lang, c.repoViewOf(actor, outcome.Follow), outcome.Report)
 	header := c.textIn(lang, clitext.HostSkillRepoChecked, clitext.Params{clitext.ParamID: outcome.Follow.ID, clitext.ParamCommit: outcome.Report.Commit})
 	return view, c.repoReportText(lang, header, view)
 }

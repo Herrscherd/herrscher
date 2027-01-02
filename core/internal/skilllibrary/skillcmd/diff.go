@@ -22,6 +22,7 @@ type fileDiffView struct {
 	AfterExec  bool           `json:"executable_after"`
 	Lines      []diffLineView `json:"lines"`
 	Truncated  bool           `json:"truncated"`
+	Section    string         `json:"section,omitempty"`
 	heading    clitext.Key
 }
 
@@ -44,6 +45,7 @@ func fileDiffViewOf(file *skilllibrary.FileDiff) fileDiffView {
 		BeforeExec: file.Before.Executable,
 		AfterExec:  file.After.Executable,
 		Truncated:  file.Truncated,
+		Section:    file.Section,
 		heading:    heading,
 	}
 	for _, line := range file.Lines {

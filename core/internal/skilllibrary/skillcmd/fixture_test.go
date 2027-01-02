@@ -36,6 +36,7 @@ const (
 	leadSession = authz.SessionPrefix + "lead"
 	opsSession  = authz.SessionPrefix + "ops"
 	acme        = "acme"
+	benchHost   = "daemon-host"
 )
 
 type circle struct {
@@ -127,7 +128,12 @@ func (a agents) Has(name string) bool {
 
 type sessions struct {
 	byName map[string]skilllibrary.SessionSkills
+	agents map[string]string
 	err    error
+}
+
+func (s *sessions) AgentOf(name string) (string, error) {
+	return s.agents[name], s.err
 }
 
 func (s *sessions) SessionSkills(name string) (skilllibrary.SessionSkills, bool, error) {
@@ -188,6 +194,9 @@ type bench struct {
 	budgets        map[string]skills.Budget
 	budgetErrs     map[string]error
 	now            time.Time
+	hostErr        error
+	folders        []ProjectFolder
+	engines        []AgentEngine
 }
 
 func (b *bench) ProjectID(name string) (string, bool) {
@@ -236,6 +245,9 @@ func newBench(t *testing.T) *bench {
 		Openings: b.openingsBetween,
 		Budgets:  func(agent string) (skills.Budget, error) { return b.budgets[agent], b.budgetErrs[agent] },
 		Clock:    func() time.Time { return b.now },
+		Hostname: func() (string, error) { return benchHost, b.hostErr },
+		Folders:  func() []ProjectFolder { return b.folders },
+		Engines:  func() []AgentEngine { return b.engines },
 	})
 	if err != nil {
 		t.Fatal(err)

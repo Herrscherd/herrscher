@@ -18,6 +18,7 @@ var ErrNoProposalFile = errors.New("the proposal holds no such file")
 type Submission struct {
 	Skill   string
 	Origin  Origin
+	Sender  Sender
 	Content fs.FS
 	Note    string
 }
@@ -52,6 +53,7 @@ type ProposalDetail struct {
 	Skill    Skill
 	Proposal Proposal
 	Files    []FileDiff
+	Checks   []string
 }
 
 // ProposalFile is one file of a proposal. A binary file has no Text.
@@ -67,7 +69,7 @@ func (d *Desk) Propose(ctx context.Context, actor authz.Actor, sub Submission) (
 	if err != nil {
 		return Submitted{}, err
 	}
-	prop, findings, err := d.needs.Library.Propose(ctx, sub.Skill, author, sub.Origin, sub.Content, sub.Note, d.rightsOf(actor).read)
+	prop, findings, err := d.needs.Library.Propose(ctx, sub.Skill, author, sub.Origin, sub.Sender, sub.Content, sub.Note, d.rightsOf(actor).read)
 	if err != nil {
 		return Submitted{}, veiled(actor, err)
 	}
@@ -169,25 +171,29 @@ func (d *Desk) Proposal(actor authz.Actor, name string, proposalID int) (Proposa
 	if err != nil {
 		return ProposalDetail{}, veiled(actor, err)
 	}
-	files, err := d.compared(skill, proposalID)
+	files, checks, err := d.compared(skill, proposalID)
 	if err != nil {
 		return ProposalDetail{}, veiled(actor, err)
 	}
-	return ProposalDetail{Skill: skill, Proposal: prop, Files: files}, nil
+	return ProposalDetail{Skill: skill, Proposal: prop, Files: files, Checks: checks}, nil
 }
 
-func (d *Desk) compared(skill Skill, proposalID int) ([]FileDiff, error) {
+func (d *Desk) compared(skill Skill, proposalID int) ([]FileDiff, []string, error) {
 	current, err := d.needs.Library.OpenVersion(skill.Name(), skill.Current().Number)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer func() { obs.LogCleanup(current.Close()) }()
 	proposed, err := d.needs.Library.OpenProposal(skill.Name(), proposalID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer func() { obs.LogCleanup(proposed.Close()) }()
-	return diffTrees(current.FS(), proposed.FS())
+	files, err := diffTrees(current.FS(), proposed.FS())
+	if err != nil {
+		return nil, nil, err
+	}
+	return files, passedChecks(skill.Name(), proposed.FS(), current.FS()), nil
 }
 
 // ProposalFile returns one file of the proposal, or an error wrapping ErrNoProposalFile.

@@ -26,7 +26,7 @@ func TestRepoListShowsEachFollowsStateAndItsCheck(t *testing.T) {
 	if err != nil || len(follows) != 1 {
 		t.Fatalf("follows = %v, %v", follows, err)
 	}
-	for _, want := range []string{"the default branch", "the whole repository", "owner person:local", "last check", follows[0].Owner.ID(), "commit "} {
+	for _, want := range []string{"the default branch", "the whole repository", "owner me", "last check", "commit "} {
 		if !strings.Contains(list, want) {
 			t.Fatalf("list lacks %q: %q", want, list)
 		}

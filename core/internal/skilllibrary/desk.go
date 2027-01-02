@@ -122,6 +122,14 @@ func (d *Desk) List(actor authz.Actor) (Listing, error) {
 	return listing, nil
 }
 
+// Follows returns the repositories the library follows, which only the local operator may see.
+func (d *Desk) Follows(actor authz.Actor) ([]Follow, error) {
+	if !actor.IsLocal() {
+		return nil, nil
+	}
+	return d.needs.Library.Follows()
+}
+
 func (d *Desk) usesByName() map[string][]SkillUse {
 	byName := d.needs.Uses.SkillUsesAll()
 	for name := range byName {

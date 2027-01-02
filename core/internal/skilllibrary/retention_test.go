@@ -224,7 +224,7 @@ func TestANoteOrReasonOverTheLimitIsRefusedByEveryWrite(t *testing.T) {
 	if _, _, err := lib.Revert(ctx, "demo", 1, 1, by, long, nil); !errors.Is(err, ErrNoteTooLong) {
 		t.Fatalf("revert with a long note = %v, want ErrNoteTooLong", err)
 	}
-	if _, _, err := lib.Propose(ctx, "demo", by, OriginAgent, body("three"), long, nil); !errors.Is(err, ErrNoteTooLong) {
+	if _, _, err := lib.Propose(ctx, "demo", by, OriginAgent, Sender{}, body("three"), long, nil); !errors.Is(err, ErrNoteTooLong) {
 		t.Fatalf("proposal with a long note = %v, want ErrNoteTooLong", err)
 	}
 	prop := proposeText(t, lib, by, OriginAgent, "four")
@@ -232,7 +232,7 @@ func TestANoteOrReasonOverTheLimitIsRefusedByEveryWrite(t *testing.T) {
 		t.Fatalf("refusal with a long reason = %v, want ErrNoteTooLong", err)
 	}
 	exact := strings.Repeat("n", MaxNoteBytes)
-	if _, _, err := lib.Propose(ctx, "demo", by, OriginAgent, body("five"), exact, nil); err != nil {
+	if _, _, err := lib.Propose(ctx, "demo", by, OriginAgent, Sender{}, body("five"), exact, nil); err != nil {
 		t.Fatalf("proposal with a note of exactly the limit: %v", err)
 	}
 }
@@ -252,7 +252,7 @@ func TestTheOpenProposalsOfOneSkillAreCapped(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, _, err = lib.Propose(t.Context(), "demo", fifth, OriginPerson, body("extra"), "", nil)
+	_, _, err = lib.Propose(t.Context(), "demo", fifth, OriginPerson, Sender{}, body("extra"), "", nil)
 	if !errors.Is(err, ErrTooManyProposals) || !strings.Contains(err.Error(), fmt.Sprintf("%d open proposals on this skill", MaxOpenProposals)) {
 		t.Fatalf("proposal beyond the skill cap = %v, want ErrTooManyProposals on the skill", err)
 	}

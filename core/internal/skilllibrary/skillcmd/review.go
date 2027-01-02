@@ -23,6 +23,8 @@ type proposalView struct {
 	At      time.Time `json:"at"`
 	Note    string    `json:"note"`
 	Origin  string    `json:"origin"`
+	Session string    `json:"session,omitempty"`
+	Agent   string    `json:"agent,omitempty"`
 	Follow  int       `json:"follow,omitempty"`
 	Commit  string    `json:"commit,omitempty"`
 	Status  string    `json:"status"`
@@ -53,6 +55,7 @@ type proposalDetailView struct {
 	Skill   string         `json:"skill"`
 	Current int            `json:"current"`
 	Files   []fileDiffView `json:"files"`
+	Checks  []string       `json:"checks"`
 }
 
 type proposalFileView struct {
@@ -80,6 +83,8 @@ func proposalViewOf(prop skilllibrary.Proposal) proposalView {
 		At:      prop.At,
 		Note:    prop.Note,
 		Origin:  string(prop.Origin),
+		Session: prop.Session,
+		Agent:   prop.Agent,
 		Follow:  prop.Follow,
 		Commit:  prop.Commit,
 		Status:  string(prop.Status),
@@ -99,6 +104,18 @@ func originOf(ctx context.Context) skilllibrary.Origin {
 	return skilllibrary.OriginPerson
 }
 
+func (c commands) senderOf(ctx context.Context) (skilllibrary.Sender, error) {
+	session := authz.PrincipalFrom(ctx).Session
+	if session == "" {
+		return skilllibrary.Sender{}, nil
+	}
+	agent, err := c.Sessions.AgentOf(session)
+	if err != nil {
+		return skilllibrary.Sender{}, err
+	}
+	return skilllibrary.Sender{Session: session, Agent: agent}, nil
+}
+
 func (c commands) propose(ctx context.Context, input command.Input) (contracts.Result, error) {
 	name, actor, err := c.nameAndWriter(ctx, input)
 	if err != nil {
@@ -109,7 +126,11 @@ func (c commands) propose(ctx context.Context, input command.Input) (contracts.R
 		return contracts.Result{}, err
 	}
 	defer func() { obs.LogCleanup(release()) }()
-	submitted, err := c.Desk.Propose(ctx, actor, skilllibrary.Submission{Skill: name, Origin: originOf(ctx), Content: content, Note: input.Get(paramNote)})
+	sender, err := c.senderOf(ctx)
+	if err != nil {
+		return contracts.Result{}, c.storageFault(name, err)
+	}
+	submitted, err := c.Desk.Propose(ctx, actor, skilllibrary.Submission{Skill: name, Origin: originOf(ctx), Sender: sender, Content: content, Note: input.Get(paramNote)})
 	if err != nil {
 		return contracts.Result{}, c.proposalFault(name, 0, err)
 	}
@@ -202,6 +223,7 @@ func (c commands) proposal(ctx context.Context, input command.Input) (contracts.
 		Skill:        name,
 		Current:      detail.Skill.Current().Number,
 		Files:        fileDiffViews(detail.Files),
+		Checks:       detail.Checks,
 		proposalView: proposalViewOf(detail.Proposal),
 	}
 	lang := c.Language()

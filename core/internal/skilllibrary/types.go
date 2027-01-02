@@ -195,3 +195,9 @@ func (s *Source) UnmarshalText(text []byte) error {
 	*s = parsed
 	return nil
 }
+
+// Sender is the session an agent proposed from, and the agent that session ran; both are empty for a person.
+type Sender struct {
+	Session string
+	Agent   string
+}

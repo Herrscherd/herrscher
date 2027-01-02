@@ -1,8 +1,11 @@
 package skillcmd
 
 import (
+	"cmp"
 	"context"
 	"fmt"
+	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -12,52 +15,63 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/memory"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/skilllibrary"
 	"github.com/Herrscherd/herrscher/core/internal/skillopening"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
 
 const (
-	originLearned   = "learned"
-	originInstalled = "installed"
-	originConfig    = "config"
-	originLibrary   = "library"
-	originRoot      = "root"
-	scopeAgent      = "agent"
-	scopeProject    = "project"
-	scopeUser       = "user"
-	scopeOrg        = "org"
-	sharingApproved = "approved"
-	sharingPrivate  = "private"
-	neverSeen       = "never"
-	originKept      = "kept"
+	provenanceRepo   = "repo"
+	provenanceMemory = "memory"
+	originLearned    = "learned"
+	originInstalled  = "installed"
+	originConfig     = "config"
+	originLibrary    = "library"
+	originRoot       = "root"
+	scopeAgent       = "agent"
+	scopeProject     = "project"
+	scopeUser        = "user"
+	scopeOrg         = "org"
+	sharingApproved  = "approved"
+	sharingPrivate   = "private"
+	neverSeen        = "never"
+	originKept       = "kept"
 )
 
 type row struct {
 	reasonFields
 
-	Name        string     `json:"name,omitempty"`
-	Label       string     `json:"label"`
-	Origin      string     `json:"origin"`
-	State       string     `json:"state,omitempty"`
-	Unreadable  bool       `json:"unreadable,omitempty"`
-	Approved    bool       `json:"approved"`
-	Sharing     string     `json:"sharing,omitempty"`
-	Scope       string     `json:"scope"`
-	Agents      []string   `json:"agents,omitempty"`
-	LastSeen    string     `json:"lastSeen,omitempty"`
-	Description string     `json:"description,omitempty"`
-	Version     string     `json:"version,omitempty"`
-	MenuTokens  int        `json:"menuTokens"`
-	Path        string     `json:"path,omitempty"`
-	Offered     bool       `json:"offered"`
-	Owner       string     `json:"owner,omitempty"`
-	Source      string     `json:"source,omitempty"`
-	Uses        []setView  `json:"uses,omitempty"`
-	Copies      []copyView `json:"copies,omitempty"`
-	Edits       []editView `json:"edits,omitempty"`
-	Fault       string     `json:"fault,omitempty"`
-	Sessions    *int       `json:"sessions,omitempty"`
+	Name        string          `json:"name,omitempty"`
+	Label       string          `json:"label"`
+	Origin      string          `json:"origin"`
+	State       string          `json:"state,omitempty"`
+	Unreadable  bool            `json:"unreadable,omitempty"`
+	Approved    bool            `json:"approved"`
+	Sharing     string          `json:"sharing,omitempty"`
+	Scope       string          `json:"scope"`
+	Agents      []string        `json:"agents,omitempty"`
+	LastSeen    string          `json:"lastSeen,omitempty"`
+	Description string          `json:"description,omitempty"`
+	Version     string          `json:"version,omitempty"`
+	MenuTokens  int             `json:"menuTokens"`
+	Path        string          `json:"path,omitempty"`
+	Offered     bool            `json:"offered"`
+	Owner       string          `json:"owner,omitempty"`
+	Source      string          `json:"source,omitempty"`
+	Uses        []setView       `json:"uses,omitempty"`
+	Copies      []copyView      `json:"copies,omitempty"`
+	Edits       []editView      `json:"edits,omitempty"`
+	Fault       string          `json:"fault,omitempty"`
+	Sessions    *int            `json:"sessions,omitempty"`
+	EverShared  bool            `json:"everShared,omitempty"`
+	Provenance  *provenanceView `json:"provenance,omitempty"`
+}
+
+type provenanceView struct {
+	Kind string `json:"kind"`
+	Name string `json:"name"`
+	Ref  string `json:"ref,omitempty"`
 }
 
 func (c commands) list(ctx context.Context, input command.Input) (contracts.Result, error) {
@@ -76,13 +90,17 @@ func (c commands) list(ctx context.Context, input command.Input) (contracts.Resu
 		if err != nil {
 			return contracts.Result{}, c.storageFault("", err)
 		}
+		follows, err := c.Desk.Follows(actor)
+		if err != nil {
+			return contracts.Result{}, c.storageFault("", err)
+		}
 		copies, err := c.Desk.CopiesIn(actor, c.knownRoots)
 		if err != nil {
 			return contracts.Result{}, c.storageFault("", err)
 		}
 		limit := cli.Limit(input, paramLimit, cli.ListLimit)
-		kept := c.libraryRows(library)
-		c.placeRows(kept, library.Uses, copies, session)
+		kept := c.libraryRows(actor, library, repoProvenance(follows))
+		c.placeRows(kept, library.Uses, copies, session, c.hostName())
 		kept = append(kept, rootRows(copies.Roots)...)
 		kept = append(kept, keptRows(session.Edits)...)
 		if session.Fault != nil {
@@ -159,6 +177,7 @@ func learnedRow(node memory.Node) row {
 		Name:        node.Key,
 		Label:       label,
 		Origin:      originLearned,
+		Provenance:  memoryProvenance(node.Key),
 		State:       skills.StateOf(node),
 		Approved:    isApproved(node),
 		Sharing:     sharingOf(node),
@@ -171,6 +190,45 @@ func learnedRow(node memory.Node) row {
 		found.Scope, found.Agents = scopeAgent, learnerOf(node.Key)
 	}
 	return found
+}
+
+func memoryProvenance(key string) *provenanceView {
+	parts := strings.Split(key, "/")
+	if len(parts) != 3 || parts[0] == "" || parts[1] != "skills" {
+		return nil
+	}
+	return &provenanceView{Kind: provenanceMemory, Name: parts[0]}
+}
+
+func repoProvenance(follows []skilllibrary.Follow) map[string]*provenanceView {
+	ordered := slices.Clone(follows)
+	slices.SortFunc(ordered, func(a, b skilllibrary.Follow) int { return cmp.Compare(a.ID, b.ID) })
+	found := make(map[string]*provenanceView)
+	for index := range ordered {
+		for _, skill := range ordered[index].Skills {
+			if _, seen := found[skill.Name]; !seen {
+				found[skill.Name] = &provenanceView{Kind: provenanceRepo, Name: withoutCredentials(ordered[index].Origin), Ref: ordered[index].Ref}
+			}
+		}
+	}
+	return found
+}
+
+func withoutCredentials(origin string) string {
+	parsed, err := url.Parse(origin)
+	if err != nil || parsed.User == nil {
+		return origin
+	}
+	parsed.User = nil
+	return parsed.String()
+}
+
+func (c commands) hostName() string {
+	name, err := c.Hostname()
+	if err != nil {
+		return ""
+	}
+	return name
 }
 
 func learnerOf(key string) []string {
@@ -194,7 +252,7 @@ func folderRow(found skills.Skill, name, origin string) row {
 	}
 }
 
-func (c commands) libraryRows(library skilllibrary.Listing) []row {
+func (c commands) libraryRows(actor authz.Actor, library skilllibrary.Listing, origins map[string]*provenanceView) []row {
 	rows := make([]row, 0, len(library.Skills))
 	for _, listed := range library.Skills {
 		skill := listed.Skill
@@ -204,9 +262,11 @@ func (c commands) libraryRows(library skilllibrary.Listing) []row {
 			Origin:     originLibrary,
 			Scope:      scopeOf(skill.Owner()),
 			Version:    strconv.Itoa(skill.Current().Number),
-			Owner:      c.ownerLabel(skill.Owner()),
+			Owner:      c.ownerLabel(actor, skill.Owner()),
 			Source:     sourceLabel(skill.Source()),
 			Unreadable: listed.Unreadable,
+			EverShared: skill.EverShared(),
+			Provenance: origins[skill.Name()],
 		}
 		if !listed.Unreadable {
 			found.Description = listed.Description
@@ -217,12 +277,12 @@ func (c commands) libraryRows(library skilllibrary.Listing) []row {
 	return rows
 }
 
-func (c commands) placeRows(rows []row, uses map[string][]skilllibrary.SkillUse, copies skilllibrary.Copies, session skilllibrary.SessionSkills) {
+func (c commands) placeRows(rows []row, uses map[string][]skilllibrary.SkillUse, copies skilllibrary.Copies, session skilllibrary.SessionSkills, host string) {
 	reasons := reasonsByName(session.Standings)
 	for index := range rows {
 		name := rows[index].Name
 		rows[index].Uses = setViews(uses[name])
-		rows[index].Copies = copyViews(copies.Found, name)
+		rows[index].Copies = copyViews(copies.Found, name, host)
 		rows[index].reasonFields = reasons[name]
 		rows[index].Edits = editViews(session.Edits, name)
 	}

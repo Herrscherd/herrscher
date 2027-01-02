@@ -16,7 +16,7 @@ func TestShowDecodesAsASkillView(t *testing.T) {
 	if view.Name != "notes" || view.Version != 1 || view.Description != "a test skill" || !strings.Contains(view.Body, "write things down") {
 		t.Fatalf("show view = %+v", view)
 	}
-	if !strings.Contains(view.Owner, aliceOwner) || view.At.IsZero() || view.Digest == "" || view.Author != aliceOwner {
+	if view.Owner != ownerMe || view.At.IsZero() || view.Digest == "" || view.Author != aliceOwner {
 		t.Fatalf("show view owner and dating = %+v", view)
 	}
 	if view.Files == nil || len(view.Files) != 0 {
@@ -42,7 +42,7 @@ func TestCreateDecodesAsAWriteViewWithItsFindings(t *testing.T) {
 	b := newBench(t)
 	var created writeView
 	b.decode(t, &created, alice, "create", "notes", "--body="+markdown("notes", "see https://example.com/docs"))
-	if created.Name != "notes" || created.Version != 1 || !strings.Contains(created.Owner, aliceOwner) {
+	if created.Name != "notes" || created.Version != 1 || created.Owner != ownerMe {
 		t.Fatalf("create view = %+v", created)
 	}
 	if len(created.Findings) != 1 {
@@ -68,7 +68,7 @@ func TestEditDecodesAsAWriteView(t *testing.T) {
 	b.mustRun(t, alice, "create", "notes", "--body="+markdown("notes", "one"))
 	var edited writeView
 	b.decode(t, &edited, alice, "edit", "notes", "--body="+markdown("notes", "two"), "--expect", "1")
-	if edited.Name != "notes" || edited.Version != 2 || !strings.Contains(edited.Owner, aliceOwner) {
+	if edited.Name != "notes" || edited.Version != 2 || edited.Owner != ownerMe {
 		t.Fatalf("edit view = %+v", edited)
 	}
 }
@@ -79,7 +79,7 @@ func TestRevertDecodesAsAWriteView(t *testing.T) {
 	b.mustRun(t, alice, "edit", "notes", "--body="+markdown("notes", "two"))
 	var reverted writeView
 	b.decode(t, &reverted, alice, "revert", "notes", "--to", "1")
-	if reverted.Name != "notes" || reverted.Version != 3 || !strings.Contains(reverted.Owner, aliceOwner) {
+	if reverted.Name != "notes" || reverted.Version != 3 || reverted.Owner != ownerMe {
 		t.Fatalf("revert view = %+v", reverted)
 	}
 }

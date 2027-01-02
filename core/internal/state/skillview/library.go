@@ -77,6 +77,19 @@ func (s Sessions) SessionSkills(session string) (skilllibrary.SessionSkills, boo
 	return sessionSkillsOf(s.statePath, session)
 }
 
+// AgentOf returns the agent the state gives the session named session, or an empty name when the session is unknown or has none.
+func (s Sessions) AgentOf(session string) (string, error) {
+	live, err := state.ReadState(s.statePath)
+	if err != nil {
+		return "", err
+	}
+	found, known := live.FindSession(session)
+	if !known {
+		return "", nil
+	}
+	return found.Agent, nil
+}
+
 // Circles tells who reads and changes the skills of a person, a project or an organisation.
 type Circles struct {
 	store *state.State

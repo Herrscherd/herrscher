@@ -77,6 +77,7 @@ func answers() map[mcpregistry.Refusal]answer {
 		mcpregistry.RefusedNoTool:           saying(clitext.MCPErrNoTool),
 		mcpregistry.RefusedTool:             naming(clitext.MCPErrTool, clitext.ParamTool),
 		mcpregistry.RefusedToolRule:         choosing(clitext.MCPErrToolRule, clitext.ParamRule, clitext.Choices(ToolRuleNames())),
+		mcpregistry.RefusedLoading:          choosing(clitext.MCPErrLoading, clitext.ParamMode, clitext.Choices(LoadingNames())),
 		mcpregistry.RefusedTargets:          saying(clitext.MCPErrScope),
 		mcpregistry.RefusedReserved:         naming(clitext.MCPErrReserved, clitext.ParamName),
 		mcpregistry.RefusedSelfToolsScope:   saying(clitext.MCPErrSelfToolsScope),

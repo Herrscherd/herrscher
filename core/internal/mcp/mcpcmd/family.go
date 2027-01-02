@@ -32,6 +32,7 @@ const (
 	verbHeader    = "header"
 	verbImport    = "import"
 	verbList      = "list"
+	verbLoading   = "loading"
 	verbProviders = "providers"
 	verbRemove    = "remove"
 	verbRestart   = "restart"
@@ -54,6 +55,7 @@ const (
 	paramTrust     = "trust-tracked"
 	paramTool      = "tool"
 	paramRule      = "rule"
+	paramMode      = "mode"
 	paramDeep      = "deep"
 	paramRole      = "role"
 )
@@ -90,6 +92,7 @@ func Family(needs Needs) (command.FamilyNode, error) {
 		verbs.header(cli.TreeName(verbHeader, &failures)),
 		verbs.importFile(cli.TreeName(verbImport, &failures)),
 		verbs.list(cli.TreeName(verbList, &failures)),
+		verbs.loading(cli.TreeName(verbLoading, &failures)),
 		verbs.providers(cli.TreeName(verbProviders, &failures)),
 		verbs.remove(cli.TreeName(verbRemove, &failures)),
 		verbs.restart(cli.TreeName(verbRestart, &failures)),
@@ -115,6 +118,16 @@ func HeaderArgs(session, server string, renew bool) []string {
 		args = append(args, cli.FlagArg(paramRenew, renewRequested)...)
 	}
 	return args
+}
+
+// LoadingNames lists the words of the loadings an MCP server can carry.
+func LoadingNames() []string {
+	loadings := mcp.Loadings()
+	names := make([]string, 0, len(loadings))
+	for _, loading := range loadings {
+		names = append(names, string(loading))
+	}
+	return names
 }
 
 // ToolRuleNames lists the words of the rules a tool can carry.
@@ -228,6 +241,16 @@ func (c commands) rule(name command.Name) command.LeafNode {
 		ValueParam(paramName, clitext.CmdParamMCPName, false).
 		ValueParam(paramTool, clitext.CmdParamMCPTool, false).
 		ValueParam(paramRule, clitext.CmdParamMCPRule, false)
+}
+
+func (c commands) loading(name command.Name) command.LeafNode {
+	return ownerDecides(command.Leaf(name, contracts.EffectAdmin, func(ctx context.Context, input command.Input) (contracts.Result, error) {
+		mode := trimmed(input, paramMode)
+		server, err := c.Registry.SetLoading(ctx, serverOf(input), mode)
+		return c.reply(c.loadingText(server, mode), err)
+	})).
+		ValueParam(paramName, clitext.CmdParamMCPName, false).
+		ValueParam(paramMode, clitext.CmdParamMCPMode, false)
 }
 
 func (c commands) weight(name command.Name) command.LeafNode {

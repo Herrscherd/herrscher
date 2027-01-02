@@ -14,15 +14,24 @@ import (
 type listEntry struct {
 	mcp.Record
 
-	DefaultUse bool `json:"default_use"`
+	DefaultUse bool   `json:"default_use"`
+	Loading    string `json:"loading"`
 }
 
 func entriesOf(listing mcp.Listing) []listEntry {
 	var entries []listEntry
 	for idx := range listing.Servers {
-		entries = append(entries, listEntry{Record: listing.Servers[idx], DefaultUse: slices.Contains(listing.Defaults, listing.Servers[idx].Name)})
+		name := listing.Servers[idx].Name
+		entries = append(entries, listEntry{Record: listing.Servers[idx], DefaultUse: slices.Contains(listing.Defaults, name), Loading: string(loadingOf(listing.AlwaysLoad, name))})
 	}
 	return entries
+}
+
+func loadingOf(always []string, name string) mcp.Loading {
+	if slices.Contains(always, name) {
+		return mcp.LoadAlways
+	}
+	return mcp.LoadOnDemand
 }
 
 func listingText(text *clitext.Translator, listing mcp.Listing) string {
@@ -32,13 +41,14 @@ func listingText(text *clitext.Translator, listing mcp.Listing) string {
 	}
 	var body strings.Builder
 	for idx := range servers {
-		writeServer(&body, text, servers[idx], listing.AgentUse, listing.Defaults)
+		writeServer(&body, text, servers[idx], listing)
 	}
 	_, _ = body.WriteString(weightTotals(text, servers, listing.AgentUse, listing.Defaults))
 	return strings.TrimSuffix(body.String(), "\n")
 }
 
-func writeServer(body *strings.Builder, text *clitext.Translator, server mcp.Record, agentUses map[string][]string, defaults []string) {
+func writeServer(body *strings.Builder, text *clitext.Translator, server mcp.Record, listing mcp.Listing) {
+	agentUses, defaults := listing.AgentUse, listing.Defaults
 	_, _ = body.WriteString(text.Text(clitext.MCPListLine, clitext.Params{
 		clitext.ParamName:      server.Name,
 		clitext.ParamTransport: server.Transport,
@@ -61,6 +71,9 @@ func writeServer(body *strings.Builder, text *clitext.Translator, server mcp.Rec
 	}
 	if slices.Contains(defaults, server.Name) {
 		_, _ = body.WriteString(text.Text(clitext.MCPListDefault, nil) + "\n")
+	}
+	if loadingOf(listing.AlwaysLoad, server.Name) == mcp.LoadAlways {
+		_, _ = body.WriteString(text.Text(clitext.MCPListAlways, nil) + "\n")
 	}
 	if len(server.EnvKeys) > 0 {
 		_, _ = body.WriteString(text.Text(clitext.MCPListEnv, clitext.Params{clitext.ParamNames: strings.Join(server.EnvKeys, ", ")}) + "\n")

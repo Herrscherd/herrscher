@@ -467,6 +467,17 @@ or a `recallTokens` of zero, means no budget, and so does an agent without a dir
   and the `windows-lock` job of CI runs it as a targeted step on `windows-latest`,
   which is the proof for Windows.
 
+**Host setting, for every agent.** `herrscher memory recall` (operator only) sets `items`, the
+most memories a turn recalls, and `budgetTokens`, a cap on the memory block, in
+`memory-recall-settings.json` beside the state file. Each field is optional and the file is read
+on every turn. Per turn, the agent's `memory-budget` cap wins when it is set, and otherwise the
+host's `budgetTokens` gives the cap; `items` always comes from the host. When either is set and
+the orchestrator implements `memory.LimitedContext`, the host calls `ContextForWithin` with both
+limits. Without it, a cap follows the path above, and `items` alone keeps the fixed digest and
+logs a warning, since the host cannot limit the count. When nothing is set, the turn is as before.
+A session with no agent gets the host setting too. An unreadable or invalid settings file refuses
+the turn, as an unreadable agent budget does.
+
 **Cost and risk.**
 
 - The cut notice is 68 tokens in English and 76 in French, so the floor is 76. A cap below

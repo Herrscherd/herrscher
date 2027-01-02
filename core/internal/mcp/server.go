@@ -26,16 +26,17 @@ func ParseTransport(word string) (string, bool) {
 
 // Server is a registered MCP server ready to be reached: its record with the values of its environment and, for an OAuth server, its token.
 type Server struct {
-	Name     string
-	Type     string
-	URL      string
-	Command  string
-	Args     []string
-	Env      map[string]string
-	Headers  map[string]string
-	Disabled bool
-	Unused   bool
-	OAuth    bool
+	Name       string
+	Type       string
+	URL        string
+	Command    string
+	Args       []string
+	Env        map[string]string
+	Headers    map[string]string
+	Disabled   bool
+	Unused     bool
+	OAuth      bool
+	AlwaysLoad bool
 }
 
 // Transport names how the server is reached: its declared type, else stdio for a command, else url for a URL.

@@ -323,6 +323,7 @@ type WorkspaceServer struct {
 	Disabled    bool              `json:"disabled,omitempty"`
 	OAuth       bool              `json:"oauth,omitempty"`
 	ToolTimeout time.Duration     `json:"toolTimeout,omitempty"`
+	AlwaysLoad  bool              `json:"alwaysLoad,omitempty"`
 }
 
 // WorkspaceHook is one hook of a Workspace document.
@@ -425,7 +426,7 @@ func workspaceDocument(workspace backend.Workspace) Workspace {
 		server := &workspace.Servers[idx]
 		document.Servers = append(document.Servers, WorkspaceServer{
 			Name: server.Name, URL: server.URL, Command: server.Command, Args: server.Args,
-			Env: server.Env, EnvForward: server.EnvForward, Headers: server.Headers, Disabled: server.Disabled, OAuth: server.OAuth, ToolTimeout: server.ToolTimeout,
+			Env: server.Env, EnvForward: server.EnvForward, Headers: server.Headers, Disabled: server.Disabled, OAuth: server.OAuth, ToolTimeout: server.ToolTimeout, AlwaysLoad: server.AlwaysLoad,
 		})
 	}
 	for _, hook := range workspace.Hooks {

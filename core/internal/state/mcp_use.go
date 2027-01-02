@@ -12,6 +12,7 @@ import (
 type MCPUseCapture struct {
 	agents   map[string][]string
 	defaults []string
+	always   []string
 	cuts     map[string][]string
 }
 
@@ -33,11 +34,12 @@ func (s *State) snapshotMCPUse() MCPUseCapture {
 		cuts[s.Sessions[idx].Name] = slices.Clone(s.Sessions[idx].MCPOff)
 	}
 	sets := s.mcpUse().capture()
-	return MCPUseCapture{agents: sets.agents, defaults: sets.defaults, cuts: cuts}
+	return MCPUseCapture{agents: sets.agents, defaults: sets.defaults, always: slices.Clone(s.MCPAlwaysLoad), cuts: cuts}
 }
 
 func (s *State) restoreMCPUse(previous MCPUseCapture) {
 	s.mcpUse().restore(useCapture[string]{agents: previous.agents, defaults: previous.defaults})
+	s.MCPAlwaysLoad = slices.Clone(previous.always)
 	for idx := range s.Sessions {
 		if cut, found := previous.cuts[s.Sessions[idx].Name]; found {
 			s.Sessions[idx].MCPOff = slices.Clone(cut)
@@ -62,6 +64,7 @@ func (s *State) RestoreMCPUse(previous MCPUseCapture) error {
 
 func (s *State) pruneMCPUse(name string) {
 	s.mcpUse().prune(name)
+	s.MCPAlwaysLoad = withoutEntry(s.MCPAlwaysLoad, name, identityName)
 	for idx := range s.Sessions {
 		s.Sessions[idx].MCPOff = withoutEntry(s.Sessions[idx].MCPOff, name, identityName)
 	}
@@ -97,6 +100,29 @@ func (s *State) SetMCPDefaultUse(server string, use bool) error {
 	previous := s.snapshotMCPUse()
 	s.mcpUse().setDefault(server, use)
 	return s.commitUseLocked(func() { s.restoreMCPUse(previous) })
+}
+
+// SetMCPAlwaysLoad asks the CLI to load the tools of server from the start of every session that keeps it, or lets the CLI decide.
+func (s *State) SetMCPAlwaysLoad(server string, always bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.registeredLocked(server) {
+		return fmt.Errorf("%w: %q", mcp.ErrUnknownServer, server)
+	}
+	previous := s.snapshotMCPUse()
+	if always {
+		s.MCPAlwaysLoad = withEntry(s.MCPAlwaysLoad, server, identityName)
+	} else {
+		s.MCPAlwaysLoad = withoutEntry(s.MCPAlwaysLoad, server, identityName)
+	}
+	return s.commitUseLocked(func() { s.restoreMCPUse(previous) })
+}
+
+// MCPAlwaysLoaded returns the names of the servers whose tools load from the start, as a copy.
+func (s *State) MCPAlwaysLoaded() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.MCPAlwaysLoad)
 }
 
 // SetSessionMCPCut cuts server for the session named session, or lets it back in. The agent's set is left as it is.
@@ -155,9 +181,10 @@ func (s *State) MCPListingSnapshot() mcp.Listing {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return mcp.Listing{
-		Servers:  s.sortedMCPServersLocked(),
-		AgentUse: cloneUses(s.MCPAgentUse),
-		Defaults: slices.Clone(s.MCPDefaultUse),
+		Servers:    s.sortedMCPServersLocked(),
+		AgentUse:   cloneUses(s.MCPAgentUse),
+		Defaults:   slices.Clone(s.MCPDefaultUse),
+		AlwaysLoad: slices.Clone(s.MCPAlwaysLoad),
 	}
 }
 

@@ -244,3 +244,87 @@ func TestParentLoopDoesNotHangTheResolution(t *testing.T) {
 		t.Fatalf("names of a parent loop = %v, want none", got)
 	}
 }
+
+func TestAlwaysLoadSurvivesAReload(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	s := NewState(path)
+	registerDocsAndMail(t, s)
+	if err := s.SetMCPAlwaysLoad("docs", true); err != nil {
+		t.Fatal(err)
+	}
+	back, err := LoadState(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := back.MCPAlwaysLoaded(); !slices.Equal(got, []string{"docs"}) {
+		t.Fatalf("reloaded always load = %v, want docs", got)
+	}
+}
+
+func TestAlwaysLoadCanBeLiftedAgain(t *testing.T) {
+	s := NewState(filepath.Join(t.TempDir(), "state.json"))
+	registerDocsAndMail(t, s)
+	if err := s.SetMCPAlwaysLoad("docs", true); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetMCPAlwaysLoad("docs", false); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.MCPAlwaysLoaded(); len(got) != 0 {
+		t.Fatalf("always load after lifting = %v, want none", got)
+	}
+}
+
+func TestAlwaysLoadOfAnUnknownServerIsRefused(t *testing.T) {
+	s := NewState(filepath.Join(t.TempDir(), "state.json"))
+	registerDocsAndMail(t, s)
+	if err := s.SetMCPAlwaysLoad("ghost", true); !errors.Is(err, mcp.ErrUnknownServer) {
+		t.Fatalf("always load of an unknown server = %v, want ErrUnknownServer", err)
+	}
+	if got := s.MCPAlwaysLoaded(); len(got) != 0 {
+		t.Fatalf("always load after a refusal = %v, want none", got)
+	}
+}
+
+func TestRemovingAServerForgetsItsAlwaysLoad(t *testing.T) {
+	s := NewState(filepath.Join(t.TempDir(), "state.json"))
+	registerDocsAndMail(t, s)
+	if err := s.SetMCPAlwaysLoad("docs", true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.RemoveMCPServer("docs"); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.MCPAlwaysLoaded(); len(got) != 0 {
+		t.Fatalf("always load of a removed server = %v, want none", got)
+	}
+}
+
+func TestAlwaysLoadIsRestoredWhenTheSaveFails(t *testing.T) {
+	s, saving := stateWithFailingSave(t)
+	*saving = false
+	if err := s.SetMCPAlwaysLoad("docs", true); !errors.Is(err, errSave) {
+		t.Fatalf("always load with a failing save = %v, want the save error", err)
+	}
+	if got := s.MCPAlwaysLoaded(); len(got) != 0 {
+		t.Fatalf("always load after a failed save = %v, want none", got)
+	}
+}
+
+func TestCapturedAlwaysLoadIsBroughtBackByRestore(t *testing.T) {
+	s := NewState(filepath.Join(t.TempDir(), "state.json"))
+	registerDocsAndMail(t, s)
+	if err := s.SetMCPAlwaysLoad("docs", true); err != nil {
+		t.Fatal(err)
+	}
+	previous := s.CaptureMCPUse()
+	if err := s.SetMCPAlwaysLoad("docs", false); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.RestoreMCPUse(previous); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.MCPAlwaysLoaded(); !slices.Equal(got, []string{"docs"}) {
+		t.Fatalf("always load after restore = %v, want docs", got)
+	}
+}

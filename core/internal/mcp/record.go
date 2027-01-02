@@ -22,6 +22,26 @@ var ErrInvalidTool = localized.NewSentinel(clitext.StateFaultInvalidMCPTool, "in
 // ErrInvalidToolRule reports a rule word that names no MCP tool rule.
 var ErrInvalidToolRule = localized.NewSentinel(clitext.StateFaultInvalidMCPToolRule, "invalid MCP tool rule")
 
+// Loading is how the CLI loads the tools of an MCP server: from the start of the session (always) or when the model asks for them (on_demand).
+type Loading string
+
+// The loadings an MCP server can carry.
+const (
+	LoadAlways   Loading = "always"
+	LoadOnDemand Loading = "on_demand"
+)
+
+// Loadings lists every loading an MCP server can carry, in the order they are declared.
+func Loadings() []Loading {
+	return []Loading{LoadAlways, LoadOnDemand}
+}
+
+// ParseLoading reads a loading word and reports false for a word that names no loading.
+func ParseLoading(word string) (Loading, bool) {
+	loading := Loading(word)
+	return loading, slices.Contains(Loadings(), loading)
+}
+
 // ToolRule is what herrscher does with one tool of an MCP server: run it without asking, ask first, or refuse it before it runs.
 type ToolRule string
 
@@ -113,7 +133,8 @@ type Weight struct {
 
 // Listing is the registry with the sets that decide its use, read together.
 type Listing struct {
-	Servers  []Record
-	AgentUse map[string][]string
-	Defaults []string
+	Servers    []Record
+	AgentUse   map[string][]string
+	Defaults   []string
+	AlwaysLoad []string
 }

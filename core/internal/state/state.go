@@ -277,6 +277,7 @@ type State struct {
 	MCPServers      []mcp.Record                         `json:"mcpServers,omitempty"`
 	MCPAgentUse     map[string][]string                  `json:"mcpAgentUse,omitempty"`
 	MCPDefaultUse   []string                             `json:"mcpDefaultUse,omitempty"`
+	MCPAlwaysLoad   []string                             `json:"mcp_always_load,omitempty"`
 	MCPPending      []string                             `json:"mcpPending,omitempty"`
 	SkillAgentUse   map[string][]skilllibrary.Activation `json:"skillAgentUse,omitempty"`
 	SkillDefaultUse []skilllibrary.Activation            `json:"skillDefaultUse,omitempty"`

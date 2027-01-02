@@ -31,7 +31,7 @@ func Source(tb testing.TB, store *state.State) provision.SourceOf {
 			registered, err := catalog.Servers(ctx, mcpregistry.Scope(scope))
 			servers := make([]agent.MCPServer, 0, len(registered))
 			for _, server := range registered {
-				servers = append(servers, agent.MCPServer{Name: server.Name, Type: server.Type, URL: server.URL, Command: server.Command, Args: server.Args, Env: server.Env, Headers: server.Headers, Disabled: server.Disabled, Unused: server.Unused, OAuth: server.OAuth})
+				servers = append(servers, agent.MCPServer{Name: server.Name, Type: server.Type, URL: server.URL, Command: server.Command, Args: server.Args, Env: server.Env, Headers: server.Headers, Disabled: server.Disabled, Unused: server.Unused, OAuth: server.OAuth, AlwaysLoad: server.AlwaysLoad})
 			}
 			return servers, err
 		}

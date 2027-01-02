@@ -21,10 +21,11 @@ type Version struct {
 
 // Skill is a skill of the library as recorded in its skill.json.
 type Skill struct {
-	name     string
-	owner    Owner
-	source   Source
-	versions []Version
+	name       string
+	owner      Owner
+	source     Source
+	everShared bool
+	versions   []Version
 }
 
 // Name returns the name of the skill, which is also its directory.
@@ -40,6 +41,11 @@ func (s Skill) Owner() Owner {
 // Source returns how the skill entered the library.
 func (s Skill) Source() Source {
 	return s.source
+}
+
+// EverShared reports whether the skill has once belonged to a project or an organization, even if it belongs to a person again.
+func (s Skill) EverShared() bool {
+	return s.everShared
 }
 
 // Versions returns a copy of the history of the skill, oldest first.
@@ -76,14 +82,19 @@ func (s Spec) check() error {
 }
 
 type record struct {
-	Name     string    `json:"name"`
-	Owner    Owner     `json:"owner"`
-	Source   Source    `json:"source"`
-	Versions []Version `json:"versions"`
+	Name       string    `json:"name"`
+	Owner      Owner     `json:"owner"`
+	Source     Source    `json:"source"`
+	EverShared bool      `json:"ever_shared,omitempty"`
+	Versions   []Version `json:"versions"`
 }
 
 func (r record) skill() Skill {
-	return Skill{name: r.Name, owner: r.Owner, source: r.Source, versions: slices.Clone(r.Versions)}
+	return Skill{name: r.Name, owner: r.Owner, source: r.Source, everShared: r.EverShared, versions: slices.Clone(r.Versions)}
+}
+
+func (o Owner) shared() bool {
+	return o.kind == OwnerProject || o.kind == OwnerOrg
 }
 
 func (r record) check(name string) error {

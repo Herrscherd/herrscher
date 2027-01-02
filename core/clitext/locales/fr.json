@@ -10708,6 +10708,11 @@
     "other": "importer les serveurs MCP du fichier de configuration d'un backend"
   },
   {
+    "id": "cli.help.cmd.mcp.discover",
+    "description": "Aide de la commande mcp discover",
+    "other": "liste les serveurs MCP déclarés par les fichiers de config des providers, sans les enregistrer"
+  },
+  {
     "id": "cli.help.param.mcp.name",
     "description": "Help of the --name param of the MCP commands",
     "other": "le nom du serveur MCP"
@@ -10772,6 +10777,41 @@
     "id": "cli.mcp.list.none",
     "description": "Output of mcp list when the registry is empty",
     "other": "aucun serveur MCP enregistré"
+  },
+  {
+    "id": "cli.mcp.discover.line",
+    "description": "Une ligne de mcp discover par fichier, Label est son chemin sous ~, Names les noms de ses serveurs séparés par des virgules",
+    "other": "{{.Label}} : {{.Names}}"
+  },
+  {
+    "id": "cli.mcp.discover.none",
+    "description": "Sortie de mcp discover quand aucun fichier de provider ne déclare de serveur",
+    "other": "aucun serveur MCP déclaré par les fichiers de config des providers"
+  },
+  {
+    "id": "cli.mcp.discover.read",
+    "description": "Ligne de mcp discover pour un fichier de provider illisible, Label est son chemin sous ~",
+    "other": "{{.Label}} : le fichier ne peut pas être lu, ses serveurs ne sont pas listés"
+  },
+  {
+    "id": "cli.mcp.discover.link",
+    "description": "Ligne de mcp discover pour un fichier de provider qui est un lien symbolique, Label est son chemin sous ~",
+    "other": "{{.Label}} : le fichier est un lien symbolique, ses serveurs ne sont pas listés"
+  },
+  {
+    "id": "cli.mcp.discover.not_file",
+    "description": "Ligne de mcp discover pour un chemin de provider qui n'est pas un fichier ordinaire, Label est son chemin sous ~",
+    "other": "{{.Label}} : ce n'est pas un fichier ordinaire, ses serveurs ne sont pas listés"
+  },
+  {
+    "id": "cli.mcp.discover.too_large",
+    "description": "Ligne de mcp discover pour un fichier de provider trop gros, Label est son chemin sous ~",
+    "other": "{{.Label}} : le fichier est trop gros, ses serveurs ne sont pas listés"
+  },
+  {
+    "id": "cli.mcp.discover.parse",
+    "description": "Ligne de mcp discover pour un fichier de provider qui ne déclare aucun serveur valide, Label est son chemin sous ~",
+    "other": "{{.Label}} : le fichier ne déclare aucun serveur valide, aucun n'est listé"
   },
   {
     "id": "cli.mcp.list.line",

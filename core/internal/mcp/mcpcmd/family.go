@@ -15,6 +15,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/internal/mcp"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 )
@@ -23,17 +24,18 @@ import (
 const FamilyName = "mcp"
 
 const (
-	verbAdd     = "add"
-	verbConnect = "connect"
-	verbDisable = "disable"
-	verbEnable  = "enable"
-	verbHeader  = "header"
-	verbImport  = "import"
-	verbList    = "list"
-	verbRemove  = "remove"
-	verbRestart = "restart"
-	verbRule    = "rule"
-	verbWeight  = "weight"
+	verbAdd      = "add"
+	verbConnect  = "connect"
+	verbDiscover = "discover"
+	verbDisable  = "disable"
+	verbEnable   = "enable"
+	verbHeader   = "header"
+	verbImport   = "import"
+	verbList     = "list"
+	verbRemove   = "remove"
+	verbRestart  = "restart"
+	verbRule     = "rule"
+	verbWeight   = "weight"
 )
 
 const (
@@ -64,6 +66,8 @@ type Needs struct {
 	Lang        func() i18n.Language
 	ChangeLimit time.Duration
 	Links       io.Writer
+	Home        func() (string, error)
+	Engines     func() []declaration.MCPEngine
 }
 
 type commands struct {
@@ -78,6 +82,7 @@ func Family(needs Needs) (command.FamilyNode, error) {
 		cli.TreeName(FamilyName, &failures), contracts.RoleOperator,
 		verbs.add(cli.TreeName(verbAdd, &failures)),
 		verbs.connect(cli.TreeName(verbConnect, &failures)),
+		verbs.discover(cli.TreeName(verbDiscover, &failures)),
 		verbs.use(cli.TreeName(verbDisable, &failures), needs.Registry.Disable, disabledText),
 		verbs.use(cli.TreeName(verbEnable, &failures), needs.Registry.Enable, enabledText),
 		verbs.header(cli.TreeName(verbHeader, &failures)),

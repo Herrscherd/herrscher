@@ -10723,6 +10723,11 @@
     "other": "import the MCP servers of a backend's config file"
   },
   {
+    "id": "cli.help.cmd.mcp.discover",
+    "description": "Help of the command mcp discover",
+    "other": "list the MCP servers the providers' config files declare, without registering them"
+  },
+  {
     "id": "cli.help.param.mcp.name",
     "description": "Help of the --name param of the MCP commands",
     "other": "the name of the MCP server"
@@ -10787,6 +10792,41 @@
     "id": "cli.mcp.list.none",
     "description": "Output of mcp list when the registry is empty",
     "other": "no MCP server registered"
+  },
+  {
+    "id": "cli.mcp.discover.line",
+    "description": "One file of mcp discover, Label is its path under ~, Names the comma-separated names of its servers",
+    "other": "{{.Label}}: {{.Names}}"
+  },
+  {
+    "id": "cli.mcp.discover.none",
+    "description": "Output of mcp discover when no provider file declares a server",
+    "other": "no MCP server declared by the providers' config files"
+  },
+  {
+    "id": "cli.mcp.discover.read",
+    "description": "Line of mcp discover for a provider file that cannot be read, Label is its path under ~",
+    "other": "{{.Label}}: the file cannot be read, so its servers are not listed"
+  },
+  {
+    "id": "cli.mcp.discover.link",
+    "description": "Line of mcp discover for a provider file that is a symbolic link, Label is its path under ~",
+    "other": "{{.Label}}: the file is a symbolic link, so its servers are not listed"
+  },
+  {
+    "id": "cli.mcp.discover.not_file",
+    "description": "Line of mcp discover for a provider path that is not a regular file, Label is its path under ~",
+    "other": "{{.Label}}: not a regular file, so its servers are not listed"
+  },
+  {
+    "id": "cli.mcp.discover.too_large",
+    "description": "Line of mcp discover for a provider file that is too large, Label is its path under ~",
+    "other": "{{.Label}}: the file is too large, so its servers are not listed"
+  },
+  {
+    "id": "cli.mcp.discover.parse",
+    "description": "Line of mcp discover for a provider file that declares no valid server, Label is its path under ~",
+    "other": "{{.Label}}: the file declares no valid server, so none is listed"
   },
   {
     "id": "cli.mcp.list.line",

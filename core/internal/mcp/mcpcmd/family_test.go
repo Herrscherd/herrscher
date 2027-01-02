@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/mcp"
@@ -130,11 +131,14 @@ type setup struct {
 	keeper    *mcpregistry.Keeper
 	links     io.Writer
 	lang      i18n.Language
+	home      string
+	engines   []declaration.MCPEngine
 }
 
 type desk struct {
 	store     *state.State
 	statePath string
+	home      string
 	vaultDir  string
 	lang      i18n.Language
 	sessions  *storedSessions
@@ -151,6 +155,7 @@ func newDesk(t *testing.T, given setup) *desk {
 	opened := &desk{
 		store:     given.store,
 		statePath: filepath.Join(t.TempDir(), "state.json"),
+		home:      homeOf(t, given.home),
 		vaultDir:  given.keeper.Dir,
 		lang:      i18n.Resolve(given.lang),
 		measurer:  &scriptedMeasurer{probe: given.probe, results: given.results},
@@ -184,6 +189,8 @@ func (d *desk) mount(t *testing.T, given setup) *cli.Registry {
 		Lang:        func() i18n.Language { return d.lang },
 		ChangeLimit: changeLimit,
 		Links:       given.links,
+		Home:        func() (string, error) { return d.home, nil },
+		Engines:     func() []declaration.MCPEngine { return given.engines },
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -246,4 +253,12 @@ func (d *desk) secretOf(t *testing.T, server, key string) string {
 		t.Fatal(err)
 	}
 	return value
+}
+
+func homeOf(t *testing.T, home string) string {
+	t.Helper()
+	if home != "" {
+		return home
+	}
+	return t.TempDir()
 }

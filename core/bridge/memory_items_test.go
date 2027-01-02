@@ -44,7 +44,7 @@ func TestMemoryContextCountsEachInjectedRecall(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			orch := countingRecallOrch{recall: recall, count: 3}
-			got, items := memoryContext(context.Background(), testLogger(), orch, "deploy", tc.budget, i18n.English)
+			got, items := memoryContext(context.Background(), testLogger(), orch, "deploy", RecallSettings{Tokens: tc.budget}, i18n.English)
 			if got != recall {
 				t.Fatalf("memoryContext() text = %q, want the recall unchanged", got)
 			}
@@ -57,7 +57,7 @@ func TestMemoryContextCountsEachInjectedRecall(t *testing.T) {
 
 func TestMemoryContextCountsZeroWhenNothingIsRecalled(t *testing.T) {
 	orch := countingRecallOrch{recall: "", count: 0}
-	got, items := memoryContext(context.Background(), testLogger(), orch, "hello", 300, i18n.English)
+	got, items := memoryContext(context.Background(), testLogger(), orch, "hello", RecallSettings{Tokens: 300}, i18n.English)
 	if got != "" {
 		t.Fatalf("memoryContext() text = %q, want empty", got)
 	}
@@ -69,7 +69,7 @@ func TestMemoryContextCountsZeroWhenNothingIsRecalled(t *testing.T) {
 func TestMemoryContextDropsTheCountWhenTheRecallIsCut(t *testing.T) {
 	recall := strings.Repeat("remembered fact ", 200)
 	orch := countingRecallOrch{recall: recall, count: 4}
-	got, items := memoryContext(context.Background(), testLogger(), orch, "deploy", 60, i18n.English)
+	got, items := memoryContext(context.Background(), testLogger(), orch, "deploy", RecallSettings{Tokens: 60}, i18n.English)
 	if got == recall {
 		t.Fatalf("a budget of 60 tokens did not cut the recall")
 	}
@@ -79,22 +79,22 @@ func TestMemoryContextDropsTheCountWhenTheRecallIsCut(t *testing.T) {
 }
 
 func TestMemoryContextLeavesTheCountUnknownWithoutTheCapability(t *testing.T) {
-	recall, items := memoryContext(context.Background(), testLogger(), &memBudgetRecallOrch{recall: "a recall", memBudgetDigestOrch: memBudgetDigestOrch{digest: "unused"}}, "deploy", 300, i18n.English)
+	recall, items := memoryContext(context.Background(), testLogger(), &memBudgetRecallOrch{recall: "a recall", memBudgetDigestOrch: memBudgetDigestOrch{digest: "unused"}}, "deploy", RecallSettings{Tokens: 300}, i18n.English)
 	if recall != "a recall" || items.count != nil {
 		t.Fatalf("memoryContext() = %q, %v, want the recall with an unknown count", recall, items)
 	}
-	digest, digestItems := memoryContext(context.Background(), testLogger(), memBudgetDigestOrch{digest: "a digest"}, "deploy", 0, i18n.English)
+	digest, digestItems := memoryContext(context.Background(), testLogger(), memBudgetDigestOrch{digest: "a digest"}, "deploy", RecallSettings{}, i18n.English)
 	if digest != "a digest" || digestItems.count != nil {
 		t.Fatalf("memoryContext() = %q, %v, want the digest with an unknown count", digest, digestItems)
 	}
-	empty, emptyItems := memoryContext(context.Background(), testLogger(), &memBudgetRecallOrch{recall: "", memBudgetDigestOrch: memBudgetDigestOrch{digest: "unused"}}, "hello", 300, i18n.English)
+	empty, emptyItems := memoryContext(context.Background(), testLogger(), &memBudgetRecallOrch{recall: "", memBudgetDigestOrch: memBudgetDigestOrch{digest: "unused"}}, "hello", RecallSettings{Tokens: 300}, i18n.English)
 	if empty != "" || emptyItems.count != nil {
 		t.Fatalf("memoryContext() = %q, %v, want the empty recall with an unknown count", empty, emptyItems)
 	}
 }
 
 func TestMemoryContextWithoutAnOrchestratorCountsNothing(t *testing.T) {
-	got, items := memoryContext(context.Background(), testLogger(), nil, "deploy", 100, i18n.English)
+	got, items := memoryContext(context.Background(), testLogger(), nil, "deploy", RecallSettings{Tokens: 100}, i18n.English)
 	if got != "" || items.count == nil || *items.count != 0 {
 		t.Fatalf("memoryContext(nil) = %q, %v, want empty with 0 items", got, items)
 	}
@@ -130,11 +130,11 @@ func TestRunOneTurnCountsTheMemoryItemsOfThePrompt(t *testing.T) {
 	cases := []struct {
 		name   string
 		orch   memory.Orchestrator
-		budget func() (int, error)
+		budget func() (RecallSettings, error)
 		want   int
 	}{
 		{name: "an orchestrator that counts its nodes", orch: countingRecallOrch{recall: "## one\nfirst", count: 3}, want: 3},
-		{name: "a message recall under the budget", orch: countingRecallOrch{recall: "## one\nfirst", count: 3}, budget: func() (int, error) { return 300, nil }, want: 3},
+		{name: "a message recall under the budget", orch: countingRecallOrch{recall: "## one\nfirst", count: 3}, budget: func() (RecallSettings, error) { return RecallSettings{Tokens: 300}, nil }, want: 3},
 		{name: "no orchestrator", orch: nil, want: 0},
 	}
 	for _, tc := range cases {

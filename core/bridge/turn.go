@@ -105,7 +105,7 @@ func finishTurnReply(ctx context.Context, orch memory.Orchestrator, eng SkillEng
 
 func runOneTurn(ctx context.Context, sink gateway.EventSink, engine backend.Backend, orch memory.Orchestrator, event contracts.Event, input contracts.InputEvent, ctrl *turnController, eng SkillEngine, aff affordances, pin *scopePin, lang i18n.Language) error {
 	mark := turnsummary.Begin(ctx, aff.workdir)
-	recallTokens, recallErr := aff.recallBudget()
+	recallLimit, recallErr := aff.recallBudget()
 	if refusal := budgetRefusal(aff.skillErr, recallErr); refusal != nil {
 		return refuseBudget(aff.log, sink, event, refusal, aff, lang)
 	}
@@ -117,7 +117,7 @@ func runOneTurn(ctx context.Context, sink gateway.EventSink, engine backend.Back
 	}
 	sink = turnEventSink{EventSink: sink, identity: event}
 	settledProject := pin.settle(turnCtx, input.Text)
-	memCtx, memItems := memoryContext(turnCtx, aff.log, orch, input.Text, recallTokens, lang)
+	memCtx, memItems := memoryContext(turnCtx, aff.log, orch, input.Text, recallLimit, lang)
 	turn := beginTurnOutbox(aff.log, engine, aff.outbox)
 	defer turn.discard()
 	composed := composeTurnContext(memCtx, eng, aff, input.Text, lang).withMemoryItems(memItems).withTurn(input.Turn)

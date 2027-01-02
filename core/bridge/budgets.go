@@ -14,11 +14,37 @@ type SkillBudget struct {
 	Expansions int
 }
 
-// Budgets reads the token budgets of the session's agent. The bridge reads them on every turn, so an edit applies from the next turn on. A nil reader leaves its part unbounded.
+// RecallSettings are the memory recall limits of a turn: Items is how many memories it recalls and Tokens the budget of its memory block. A zero field leaves that limit unset.
+type RecallSettings struct {
+	Items  int
+	Tokens int
+}
+
+// Budgets reads the token budgets of the session's agent and the recall settings of the host. The bridge reads them on every turn, so an edit applies from the next turn on. A nil reader leaves its part unbounded.
 type Budgets struct {
 	Agent  string
 	Skills func() (SkillBudget, error)
 	Memory func() (int, error)
+	Recall func() (RecallSettings, error)
+}
+
+// RecallFileError is a recall settings file that cannot be read or used. Path names the file.
+type RecallFileError struct {
+	Path string
+	Err  error
+}
+
+func (e *RecallFileError) Error() string { return e.Err.Error() }
+
+func (e *RecallFileError) Unwrap() error { return e.Err }
+
+type recallFloorError struct {
+	Cap     int
+	Minimum int
+}
+
+func (e *recallFloorError) Error() string {
+	return fmt.Sprintf("memory recall budget of the host caps recall at %d tokens, under the %d tokens of its cut notice", e.Cap, e.Minimum)
 }
 
 // BudgetFileError is a stored budget that cannot be used, or whose directory cannot be read. A reader returns any other error when the budget could not be looked up at all.
@@ -86,21 +112,60 @@ func (b Budgets) skillReader() func() (SkillBudget, error) {
 	}
 }
 
-func (b Budgets) recallReader(messages *bridgeMessages) func() (int, error) {
-	if b.Memory == nil {
+func (b Budgets) recallReader(messages *bridgeMessages) func() (RecallSettings, error) {
+	if b.Memory == nil && b.Recall == nil {
 		return nil
 	}
 	floor := memoryNoticeFloor(messages)
-	return func() (int, error) {
-		recall, err := b.Memory()
+	return func() (RecallSettings, error) {
+		host, err := b.hostRecall(floor)
 		if err != nil {
-			return 0, &budgetError{kind: memoryBudget, agent: b.Agent, err: err}
+			return RecallSettings{}, err
 		}
-		if recall > 0 && recall < floor {
-			return 0, &memoryBudgetFloorError{Agent: b.Agent, Cap: recall, Minimum: floor}
+		agentTokens, err := b.agentRecall(floor)
+		if err != nil {
+			return RecallSettings{}, err
 		}
-		return recall, nil
+		if agentTokens > 0 {
+			host.Tokens = agentTokens
+		}
+		return host, nil
 	}
+}
+
+func (b Budgets) agentRecall(floor int) (int, error) {
+	if b.Memory == nil {
+		return 0, nil
+	}
+	recall, err := b.Memory()
+	if err != nil {
+		return 0, &budgetError{kind: memoryBudget, agent: b.Agent, err: err}
+	}
+	if recall > 0 && recall < floor {
+		return 0, &memoryBudgetFloorError{Agent: b.Agent, Cap: recall, Minimum: floor}
+	}
+	return recall, nil
+}
+
+func (b Budgets) hostRecall(floor int) (RecallSettings, error) {
+	if b.Recall == nil {
+		return RecallSettings{}, nil
+	}
+	settings, err := b.Recall()
+	if err != nil {
+		return RecallSettings{}, asRecallFileError(err)
+	}
+	if settings.Tokens > 0 && settings.Tokens < floor {
+		return RecallSettings{}, &recallFloorError{Cap: settings.Tokens, Minimum: floor}
+	}
+	return settings, nil
+}
+
+func asRecallFileError(err error) error {
+	if _, ok := errors.AsType[*RecallFileError](err); ok {
+		return err
+	}
+	return &RecallFileError{Err: err}
 }
 
 func budgetRefusal(skillErr, memoryErr error) error {
@@ -120,7 +185,13 @@ func isBudgetRefusal(err error) bool {
 	if _, ok := errors.AsType[*skillMenuFloorError](err); ok {
 		return true
 	}
-	_, ok := errors.AsType[*memoryBudgetFloorError](err)
+	if _, ok := errors.AsType[*memoryBudgetFloorError](err); ok {
+		return true
+	}
+	if _, ok := errors.AsType[*RecallFileError](err); ok {
+		return true
+	}
+	_, ok := errors.AsType[*recallFloorError](err)
 	return ok
 }
 
@@ -133,6 +204,12 @@ func budgetRefusalText(err error, messages *bridgeMessages, lang i18n.Language) 
 	}
 	if floor, ok := errors.AsType[*memoryBudgetFloorError](err); ok {
 		return messages.render(lang, "memory.budget.floor", map[string]any{agentParam: floor.Agent, "Cap": floor.Cap, "Minimum": floor.Minimum})
+	}
+	if file, ok := errors.AsType[*RecallFileError](err); ok {
+		return messages.renderCaused(lang, "memory.recall.settings.unreadable", map[string]any{"Path": file.Path}, budgetCause(file.Err))
+	}
+	if floor, ok := errors.AsType[*recallFloorError](err); ok {
+		return messages.render(lang, "memory.recall.settings.floor", map[string]any{"Cap": floor.Cap, "Minimum": floor.Minimum})
 	}
 	return err.Error()
 }

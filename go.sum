@@ -18,12 +18,12 @@ github.com/Herrscherd/herrscher-calendar/calendarapi v0.2.0 h1:y/1LFYfPMn+LytUBw
 github.com/Herrscherd/herrscher-calendar/calendarapi v0.2.0/go.mod h1:E76cCI3/2dIh87KbjjBh5C8MQd6WUZqEuOv5l/15qMo=
 github.com/Herrscherd/herrscher-claude-backend v0.39.0 h1:suNpoUJNTHI4a5fyTzjFRbGxWa6CXopdLinld6PE6Jo=
 github.com/Herrscherd/herrscher-claude-backend v0.39.0/go.mod h1:s5WjG2rS8Au6YNK7hflptDUO8bFMloB8pJ9C/f54p+8=
-github.com/Herrscherd/herrscher-codex-backend v0.26.0 h1:jECUYHB0ieTGwk9kWsvzU3O+VvoKf818B+SZIPFBwa8=
-github.com/Herrscherd/herrscher-codex-backend v0.26.0/go.mod h1:Y3m5zAmjfxFQef7oB/tVfAuVIPIq4Mu5zss6P8h+xPM=
+github.com/Herrscherd/herrscher-codex-backend v0.27.0 h1:HNmYUtoL4K5AxycKkd2/HzDeuKyP9L/syFPRjSLUxpg=
+github.com/Herrscherd/herrscher-codex-backend v0.27.0/go.mod h1:Y3m5zAmjfxFQef7oB/tVfAuVIPIq4Mu5zss6P8h+xPM=
 github.com/Herrscherd/herrscher-contracts v0.153.0 h1:sullwYLKnQLqNxbgOow7i1TUqG6qBRQT+f68rbievX0=
 github.com/Herrscherd/herrscher-contracts v0.153.0/go.mod h1:PBkn9zC/t1c6VMo7BvsbUZJODrI2aSPrOa3e4XymUfI=
-github.com/Herrscherd/herrscher-cursor-backend v0.20.0 h1:pL6AoAMQqPBivVkz2SBZqBXVujjJVU+tOnq3PriP6Ms=
-github.com/Herrscherd/herrscher-cursor-backend v0.20.0/go.mod h1:XWFH6cwGEYiBoilQ7Om73Pe8d+hqR9ZSdbWkoi4YB0k=
+github.com/Herrscherd/herrscher-cursor-backend v0.21.0 h1:RicONtLlhaA+ZcoYw0TxxRClA0/M+ggL8zlDykJRfBg=
+github.com/Herrscherd/herrscher-cursor-backend v0.21.0/go.mod h1:XWFH6cwGEYiBoilQ7Om73Pe8d+hqR9ZSdbWkoi4YB0k=
 github.com/Herrscherd/herrscher-discord-gateway v0.60.0 h1:7CMsGih7eMb4ED8z4ZJOzKEqEg25dmo+iTCdXfwtNsw=
 github.com/Herrscherd/herrscher-discord-gateway v0.60.0/go.mod h1:K3yt+HJegRlJsJQfOpm/rtdFM2oOVjkYCevRpenajjw=
 github.com/Herrscherd/herrscher-github-forge v0.22.0 h1:+ToWiYKkBDmMJGiqx7RlN3mo9lNv/k9CAlZx+u2oX78=

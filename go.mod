@@ -9,9 +9,9 @@ require (
 	github.com/Herrscherd/herrscher-antigravity-backend v0.12.0
 	github.com/Herrscherd/herrscher-calendar v0.14.1
 	github.com/Herrscherd/herrscher-claude-backend v0.39.0
-	github.com/Herrscherd/herrscher-codex-backend v0.26.0
+	github.com/Herrscherd/herrscher-codex-backend v0.27.0
 	github.com/Herrscherd/herrscher-contracts v0.153.0
-	github.com/Herrscherd/herrscher-cursor-backend v0.20.0
+	github.com/Herrscherd/herrscher-cursor-backend v0.21.0
 	github.com/Herrscherd/herrscher-discord-gateway v0.60.0
 	github.com/Herrscherd/herrscher-github-forge v0.22.0
 	github.com/Herrscherd/herrscher-grok-backend v0.12.0

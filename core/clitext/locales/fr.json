@@ -16130,6 +16130,11 @@
     "other": "(livrée par un plugin)"
   },
   {
+    "id": "cli.host.skill_import.project",
+    "description": "cli.host.skill_import.project",
+    "other": "(projet {{.Project}})"
+  },
+  {
     "id": "cli.host.skill_import.absent",
     "description": "cli.host.skill_import.absent",
     "other": "absente de la bibliothèque"

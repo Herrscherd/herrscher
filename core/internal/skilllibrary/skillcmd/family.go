@@ -80,6 +80,12 @@ type Projects interface {
 	ProjectName(id string) (string, bool)
 }
 
+// ProjectFolder is the directory a local project keeps its repositories in, named by the project.
+type ProjectFolder struct {
+	Project string
+	Dir     string
+}
+
 // Needs is everything the commands are built from. Language is the language of the operator. Acting says who runs a command. Lend opens the memory for one command and closes it after.
 type Needs struct {
 	Messages *clitext.Messages
@@ -95,6 +101,7 @@ type Needs struct {
 	Budgets  BudgetReader
 	Clock    func() time.Time
 	Hostname func() (string, error)
+	Folders  func() []ProjectFolder
 }
 
 type commands struct {

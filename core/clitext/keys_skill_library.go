@@ -16,6 +16,7 @@ const (
 	HostSkillImportNone                  = "cli.host.skill_import.none"
 	HostSkillImportRow                   = "cli.host.skill_import.row"
 	HostSkillImportShipped               = "cli.host.skill_import.shipped"
+	HostSkillImportProject               = "cli.host.skill_import.project"
 	HostSkillImportAbsent                = "cli.host.skill_import.absent"
 	HostSkillImportSame                  = "cli.host.skill_import.same"
 	HostSkillImportOlder                 = "cli.host.skill_import.older"
@@ -181,6 +182,7 @@ func skillLibraryKeys() map[Key][]string {
 		HostSkillImportNone:                  nil,
 		HostSkillImportRow:                   {ParamName, ParamRoot, ParamState},
 		HostSkillImportShipped:               nil,
+		HostSkillImportProject:               {ParamProject},
 		HostSkillImportAbsent:                nil,
 		HostSkillImportSame:                  nil,
 		HostSkillImportOlder:                 nil,

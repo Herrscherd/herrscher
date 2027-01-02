@@ -15,6 +15,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/skilllibrary"
 	"github.com/Herrscherd/herrscher/core/internal/skilllibrary/skillcmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -45,7 +46,26 @@ func skillFamily(messages *clitext.Messages, lang languageSource, store *state.S
 		},
 		Clock:    time.Now,
 		Hostname: os.Hostname,
+		Folders:  func() []skillcmd.ProjectFolder { return localProjectFolders(store) },
 	})
+}
+
+func localProjectFolders(store *state.State) []skillcmd.ProjectFolder {
+	return localFolders(store.WorkspaceRoot(), store.SnapshotProjects())
+}
+
+func localFolders(root string, list []projects.Project) []skillcmd.ProjectFolder {
+	if root == "" {
+		return nil
+	}
+	var folders []skillcmd.ProjectFolder
+	for _, project := range list {
+		if len(project.Hosts) != 0 {
+			continue
+		}
+		folders = append(folders, skillcmd.ProjectFolder{Project: project.Name, Dir: projects.RepoDirectory(root, project.Name)})
+	}
+	return folders
 }
 
 func skillSettings() skillcmd.Settings {

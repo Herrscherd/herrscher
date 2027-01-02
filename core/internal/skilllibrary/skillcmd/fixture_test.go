@@ -195,6 +195,7 @@ type bench struct {
 	budgetErrs     map[string]error
 	now            time.Time
 	hostErr        error
+	folders        []ProjectFolder
 }
 
 func (b *bench) ProjectID(name string) (string, bool) {
@@ -244,6 +245,7 @@ func newBench(t *testing.T) *bench {
 		Budgets:  func(agent string) (skills.Budget, error) { return b.budgets[agent], b.budgetErrs[agent] },
 		Clock:    func() time.Time { return b.now },
 		Hostname: func() (string, error) { return benchHost, b.hostErr },
+		Folders:  func() []ProjectFolder { return b.folders },
 	})
 	if err != nil {
 		t.Fatal(err)

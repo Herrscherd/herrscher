@@ -117,13 +117,21 @@ memories, travel on the reply event only, so the ledger below can count them: th
 does not keep them, and `--json` never shows them. An omitted `memory` block carries no keys,
 so a memory the model still holds from an earlier turn is not counted again.
 
-`herrscher memory list` gives, for each memory, its `recalls` and its `lastRecalledAt`, the
-time of the last recall (RFC 3339, omitted when there is none). A recall is a memory whose key
+`herrscher memory list` gives, for each memory, its `kind`, its `summary` (the first line of its
+body, omitted when it only repeats the title), its `recalls` and its `lastRecalledAt`, the
+time of the last recall (RFC 3339, omitted when there is none). The answer also gives `globals`,
+the number of memories without a project scope across the whole catalogue, and `recalledToday`,
+with the `memories` last recalled and the `turns` recalled since local midnight; `recalledToday`
+is omitted when the counts are unknown. `herrscher memory show --key=<key>` prints the body of one
+memory, and `--json` gives its `key`, `kind`, `title` and `body`; a key with no memory, or with a
+transcript or a skill, is refused. A recall is a memory whose key
 the host wrote into the context of a turn that reached the model. The counts live in
 `memory-recalls.json`, in the state directory next to the state file. Its `memories` map gives
 each key its `recalls` and its `last`, `counted` is true once the orchestrator has reported its
 recall count, `forgotten` holds the forget times still to apply, and `turns` lists the latest
-turn identities, at most 4096, so that a replayed reply is not counted twice. A turn counts
+turn identities with the time of their recall, at most 4096, so that a replayed reply is not
+counted twice. Beyond that cap the oldest identities are forgotten, so a busier day can undercount
+`recalledToday.turns`. A turn counts
 once per memory and is identified by its session incarnation and its turn id: two incarnations
 that reuse the same turn id count twice. A reply without a turn id is not counted. `recalls`
 is absent when the orchestrator does not report its count, and is 0 for a memory never recalled

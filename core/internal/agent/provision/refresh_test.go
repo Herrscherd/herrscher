@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/internal/agent/provision"
 	"github.com/Herrscherd/herrscher/core/internal/session/roster"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/foldertest"
@@ -210,4 +211,66 @@ func TestRefreshKeepsTheNoticeOfTheServersLeftOutInTheLanguageOfTheSession(t *te
 	if persona := foldertest.Read(t, folder).Persona; !strings.Contains(persona, "écarte beta") {
 		t.Fatalf("persona = %q, want the notice of the dropped server in the session's language", persona)
 	}
+}
+
+func TestChangeMCPLoadingWritesTheAlwaysLoadIntoTheSessionFile(t *testing.T) {
+	bench := newBench(t, "")
+	wt := t.TempDir()
+	bench.add(t, state.Session{Name: "s1", Agent: "roblox", Worktree: wt})
+	if err := bench.desk().Refresh(t.Context(), "s1"); err != nil {
+		t.Fatal(err)
+	}
+	err := bench.desk().ChangeMCPUse(t.Context(), func() error { return bench.store.SetMCPAlwaysLoad("alpha", true) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	written := foldertest.Read(t, wt)
+	if got := alwaysLoadedIn(written, "alpha"); !got {
+		t.Fatal("alpha is not written as always loaded after the change")
+	}
+	if got := alwaysLoadedIn(written, "beta"); got {
+		t.Fatal("beta is written as always loaded though only alpha was set")
+	}
+}
+
+func TestChangeMCPLoadingLeavesTheSessionsThatDoNotKeepTheServerAlone(t *testing.T) {
+	bench := newBench(t, "")
+	hosts := &farHosts{}
+	bench.needs.Hosts = hosts
+	if err := bench.store.SetMCPDefaultUse("beta", true); err != nil {
+		t.Fatal(err)
+	}
+	bench.add(t, state.Session{Name: "s1", Host: "far", Worktree: t.TempDir()})
+	err := bench.desk().ChangeMCPUse(t.Context(), func() error { return bench.store.SetMCPAlwaysLoad("alpha", true) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if hosts.attempts != 0 {
+		t.Fatalf("regenerations = %d, want none for a session that keeps only beta", hosts.attempts)
+	}
+}
+
+func TestChangeMCPLoadingGivesBackTheLoadingAsItWas(t *testing.T) {
+	bench := newBench(t, "")
+	bench.needs.Hosts = &farHosts{failOnce: io.ErrUnexpectedEOF}
+	if err := bench.store.SetMCPDefaultUse("alpha", true); err != nil {
+		t.Fatal(err)
+	}
+	bench.add(t, state.Session{Name: "s1", Host: "far", Worktree: t.TempDir()})
+	err := bench.desk().ChangeMCPUse(t.Context(), func() error { return bench.store.SetMCPAlwaysLoad("alpha", true) })
+	if _, ok := errors.AsType[*provision.RefreshError](err); !ok {
+		t.Fatalf("ChangeMCPUse = %v, want the refresh failure reported", err)
+	}
+	if got := bench.store.MCPAlwaysLoaded(); len(got) != 0 {
+		t.Fatalf("always loaded after the failed change = %v, want none", got)
+	}
+}
+
+func alwaysLoadedIn(written backendfixture.Workspace, name string) bool {
+	for idx := range written.Servers {
+		if written.Servers[idx].Name == name {
+			return written.Servers[idx].AlwaysLoad
+		}
+	}
+	return false
 }

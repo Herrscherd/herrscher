@@ -26,6 +26,7 @@ func SessionMCPConfig(servers []MCPServer, self string) ([]byte, error) {
 			Type:          oauth[idx].Transport(),
 			URL:           oauth[idx].URL,
 			HeadersHelper: shellquote.Quote(self) + " mcp header " + shellquote.Quote(oauth[idx].Name),
+			AlwaysLoad:    oauth[idx].AlwaysLoad,
 		}
 	}
 	return json.MarshalIndent(document, "", "  ")

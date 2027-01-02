@@ -12,17 +12,18 @@ const transportURL = "url"
 
 // MCPServer is one server of the daemon's MCP registry as a provider configuration needs it.
 type MCPServer struct {
-	Name     string            `json:"name"`
-	Type     string            `json:"type,omitempty"`
-	URL      string            `json:"url,omitempty"`
-	Command  string            `json:"command,omitempty"`
-	Args     []string          `json:"args,omitempty"`
-	Env      map[string]string `json:"env,omitempty"`
-	Headers  map[string]string `json:"headers,omitempty"`
-	Disabled bool              `json:"disabled,omitempty"`
-	Unused   bool              `json:"unused,omitempty"`
-	OAuth    bool              `json:"oauth,omitempty"`
-	Relayed  bool              `json:"-"`
+	Name       string            `json:"name"`
+	Type       string            `json:"type,omitempty"`
+	URL        string            `json:"url,omitempty"`
+	Command    string            `json:"command,omitempty"`
+	Args       []string          `json:"args,omitempty"`
+	Env        map[string]string `json:"env,omitempty"`
+	Headers    map[string]string `json:"headers,omitempty"`
+	Disabled   bool              `json:"disabled,omitempty"`
+	Unused     bool              `json:"unused,omitempty"`
+	OAuth      bool              `json:"oauth,omitempty"`
+	AlwaysLoad bool              `json:"alwaysLoad,omitempty"`
+	Relayed    bool              `json:"-"`
 }
 
 // MCPSource returns the servers of the daemon's MCP registry, each with its environment values resolved.
@@ -55,6 +56,7 @@ type mcpServerEntry struct {
 	Env           map[string]string `json:"env,omitempty"`
 	Headers       map[string]string `json:"headers,omitempty"`
 	HeadersHelper string            `json:"headersHelper,omitempty"`
+	AlwaysLoad    bool              `json:"alwaysLoad,omitempty"`
 }
 
 // Transport names how the server is reached: its declared type, else stdio for a command, else url for a URL.

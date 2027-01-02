@@ -13,7 +13,7 @@ func TestAnAcceptInterruptedAfterTheVersionLeavesTheProposalClosable(t *testing.
 	if _, _, err := lib.Create(ctx, personSpec(t, "demo"), mustAuthor(t), body("one"), "", nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := lib.Propose(ctx, "demo", mustAuthor(t), OriginAgent, body("two"), "", nil); err != nil {
+	if _, _, err := lib.Propose(ctx, "demo", mustAuthor(t), OriginAgent, Sender{}, body("two"), "", nil); err != nil {
 		t.Fatal(err)
 	}
 	proposalDir := filepath.Join(dir, "demo", "proposals", "1")

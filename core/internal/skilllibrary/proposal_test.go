@@ -23,7 +23,7 @@ func seededProposalLibrary(t *testing.T) (*Library, string, Author) {
 
 func proposeText(t *testing.T, lib *Library, by Author, origin Origin, text string) Proposal {
 	t.Helper()
-	prop, _, err := lib.Propose(t.Context(), "demo", by, origin, body(text), "note "+text, nil)
+	prop, _, err := lib.Propose(t.Context(), "demo", by, origin, Sender{}, body(text), "note "+text, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -153,14 +153,14 @@ func TestOpenProposalLimitPerSkillAndPerAuthor(t *testing.T) {
 	for i := range MaxOpenPerAuthor {
 		proposeText(t, lib, by, OriginAgent, fmt.Sprintf("p%d", i))
 	}
-	if _, _, err := lib.Propose(t.Context(), "demo", by, OriginAgent, body("extra"), "", nil); !errors.Is(err, ErrTooManyProposals) {
+	if _, _, err := lib.Propose(t.Context(), "demo", by, OriginAgent, Sender{}, body("extra"), "", nil); !errors.Is(err, ErrTooManyProposals) {
 		t.Fatalf("sixth proposal of one author = %v; want ErrTooManyProposals", err)
 	}
 	another, err := NewAuthor("other")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := lib.Propose(t.Context(), "demo", another, OriginPerson, body("theirs"), "", nil); err != nil {
+	if _, _, err := lib.Propose(t.Context(), "demo", another, OriginPerson, Sender{}, body("theirs"), "", nil); err != nil {
 		t.Fatalf("another author on the same skill: %v", err)
 	}
 }
@@ -172,7 +172,7 @@ func TestPluginSkillRefusesProposals(t *testing.T) {
 	if _, _, err := lib.Create(t.Context(), plugin, by, body("v1"), "", nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := lib.Propose(t.Context(), "demo", by, OriginAgent, body("p1"), "", nil); !errors.Is(err, ErrReadOnly) {
+	if _, _, err := lib.Propose(t.Context(), "demo", by, OriginAgent, Sender{}, body("p1"), "", nil); !errors.Is(err, ErrReadOnly) {
 		t.Fatalf("propose on plugin skill = %v; want ErrReadOnly", err)
 	}
 }
@@ -180,7 +180,7 @@ func TestPluginSkillRefusesProposals(t *testing.T) {
 func TestRefusedPermitWritesNoProposal(t *testing.T) {
 	lib, dir, by := seededProposalLibrary(t)
 	deny := func(Skill) error { return ErrUnknownSkill }
-	if _, _, err := lib.Propose(t.Context(), "demo", by, OriginAgent, body("p1"), "", deny); !errors.Is(err, ErrUnknownSkill) {
+	if _, _, err := lib.Propose(t.Context(), "demo", by, OriginAgent, Sender{}, body("p1"), "", deny); !errors.Is(err, ErrUnknownSkill) {
 		t.Fatalf("propose under refusing permit = %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "demo", "proposals")); !os.IsNotExist(err) {
@@ -197,14 +197,14 @@ func TestRefusedPermitWritesNoProposal(t *testing.T) {
 
 func TestSameContentAsCurrentIsNotProposed(t *testing.T) {
 	lib, _, by := seededProposalLibrary(t)
-	if _, _, err := lib.Propose(t.Context(), "demo", by, OriginAgent, body("v1"), "", nil); !errors.Is(err, ErrSameContent) {
+	if _, _, err := lib.Propose(t.Context(), "demo", by, OriginAgent, Sender{}, body("v1"), "", nil); !errors.Is(err, ErrSameContent) {
 		t.Fatalf("propose current content = %v; want ErrSameContent", err)
 	}
 }
 
 func TestInvalidOriginIsRefused(t *testing.T) {
 	lib, _, by := seededProposalLibrary(t)
-	if _, _, err := lib.Propose(t.Context(), "demo", by, Origin("robot"), body("p1"), "", nil); !errors.Is(err, ErrInvalidOrigin) {
+	if _, _, err := lib.Propose(t.Context(), "demo", by, Origin("robot"), Sender{}, body("p1"), "", nil); !errors.Is(err, ErrInvalidOrigin) {
 		t.Fatalf("invalid origin = %v; want ErrInvalidOrigin", err)
 	}
 }
@@ -226,7 +226,7 @@ func TestUnreadableProposalDoesNotBlockOthers(t *testing.T) {
 	if _, _, err := lib.Accept(t.Context(), "demo", good.ID, 0, by, nil); err != nil {
 		t.Fatalf("accept of readable proposal next to a corrupt one: %v", err)
 	}
-	if _, _, err := lib.Propose(t.Context(), "demo", by, OriginAgent, body("p3"), "", nil); err != nil {
+	if _, _, err := lib.Propose(t.Context(), "demo", by, OriginAgent, Sender{}, body("p3"), "", nil); err != nil {
 		t.Fatalf("propose next to a corrupt proposal: %v", err)
 	}
 }

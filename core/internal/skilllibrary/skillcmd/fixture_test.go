@@ -127,7 +127,12 @@ func (a agents) Has(name string) bool {
 
 type sessions struct {
 	byName map[string]skilllibrary.SessionSkills
+	agents map[string]string
 	err    error
+}
+
+func (s *sessions) AgentOf(name string) (string, error) {
+	return s.agents[name], s.err
 }
 
 func (s *sessions) SessionSkills(name string) (skilllibrary.SessionSkills, bool, error) {

@@ -71,6 +71,7 @@ type Settings struct {
 // Sessions reads what the skills say in one session. The bool is false when the session is unknown.
 type Sessions interface {
 	SessionSkills(session string) (skilllibrary.SessionSkills, bool, error)
+	AgentOf(session string) (string, error)
 }
 
 // Projects names the projects that own skills.

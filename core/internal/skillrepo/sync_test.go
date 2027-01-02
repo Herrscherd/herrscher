@@ -341,7 +341,7 @@ func TestSyncKeepsOtherSkillsWhenOneSkillHasTooManyOpenProposals(t *testing.T) {
 		}
 		for note := range skilllibrary.MaxOpenPerAuthor {
 			content := fstest.MapFS{"SKILL.md": &fstest.MapFile{Data: []byte(namedBody("notes", fmt.Sprintf("open %d %d", author, note)))}}
-			if _, _, err := lib.Propose(context.Background(), "notes", name, skilllibrary.OriginPerson, content, "", allowAll); err != nil {
+			if _, _, err := lib.Propose(context.Background(), "notes", name, skilllibrary.OriginPerson, skilllibrary.Sender{}, content, "", allowAll); err != nil {
 				t.Fatal(err)
 			}
 		}

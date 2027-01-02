@@ -18,6 +18,7 @@ var ErrNoProposalFile = errors.New("the proposal holds no such file")
 type Submission struct {
 	Skill   string
 	Origin  Origin
+	Sender  Sender
 	Content fs.FS
 	Note    string
 }
@@ -67,7 +68,7 @@ func (d *Desk) Propose(ctx context.Context, actor authz.Actor, sub Submission) (
 	if err != nil {
 		return Submitted{}, err
 	}
-	prop, findings, err := d.needs.Library.Propose(ctx, sub.Skill, author, sub.Origin, sub.Content, sub.Note, d.rightsOf(actor).read)
+	prop, findings, err := d.needs.Library.Propose(ctx, sub.Skill, author, sub.Origin, sub.Sender, sub.Content, sub.Note, d.rightsOf(actor).read)
 	if err != nil {
 		return Submitted{}, veiled(actor, err)
 	}

@@ -73,10 +73,10 @@ A session without agent gets the same workspace as an agent session, with no per
 `mcp list --json` gives each server measured by `mcp weight --deep` what its `initialize` answer and its `tools/list` declare, all from the latest measure:
 
 - `description`: the text its `initialize` answer declares. Control characters become spaces, the spaces are collapsed and the text is cut to 200 characters.
-- `display`: `name`, the title the server declares when it differs from its own name or its serverInfo name, and `icon`, an SVG icon given as a `data:image/svg+xml` URI. The icon is kept only when it decodes to at most 8 KiB, is a plain `<svg>` root, and has no script, no `foreignObject`, no event attribute and no external reference; otherwise it is absent. Herrscher never fetches an icon.
+- `display`: `name`, the title the server declares when it differs from its own name or its serverInfo name, and `icon`, an SVG icon given as a `data:image/svg+xml` URI. The icon is kept only when it decodes to at most 8 KiB, passes the check of a plugin's own icons (one `<svg>` root, plain shapes, no script, no `style`, no event attribute, no external reference); otherwise it is absent. Herrscher never fetches an icon.
 - `tools`: each tool the server declares, with `name`, its `description` cut to 200 characters like the server's, and its `icon` when it declares one.
 
-A field is absent for a server never measured or one that declares none of it. The text and the icon are shown only, never sent to a model. A secret value of the server's environment is masked before the text is cut.
+A field is absent for a server never measured or one that declares none of it. The text and the icon are shown only, never sent to a model. A value of the server's environment or of its HTTP headers, its sign-in token included, is masked before the text is cut.
 
 ## Provider configuration
 

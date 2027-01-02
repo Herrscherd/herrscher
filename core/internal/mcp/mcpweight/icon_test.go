@@ -69,6 +69,8 @@ func TestIconOfRefusesASVGWithoutAnSVGRoot(t *testing.T) {
 
 func TestIconOfRefusesUnsafeMarkup(t *testing.T) {
 	unsafe := map[string]string{
+		"other root":        `<html><svg/></html>`,
+		"broken markup":     `<svg><path></svg>`,
 		"script":            `<svg><script>alert(1)</script></svg>`,
 		"foreignObject":     `<svg><foreignObject></foreignObject></svg>`,
 		"event handler":     `<svg onload="alert(1)"></svg>`,

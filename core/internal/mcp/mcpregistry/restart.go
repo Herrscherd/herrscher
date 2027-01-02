@@ -22,7 +22,7 @@ func (r *Registry) Restart(ctx context.Context, name string) (mcp.Record, error)
 	}
 	result := r.needs.Measurer.Probe(ctx, server)
 	return r.needs.Store.UpdateMCPServer(name, func(stored *mcp.Record) {
-		recordProbe(stored, result, server.Env)
+		recordProbe(stored, result, secretsOf(server))
 	})
 }
 

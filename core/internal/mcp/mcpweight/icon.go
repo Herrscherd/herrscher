@@ -3,19 +3,15 @@ package mcpweight
 import (
 	"encoding/base64"
 	"net/url"
-	"regexp"
 	"strings"
+
+	"github.com/Herrscherd/herrscher-contracts/ui"
 )
 
 const (
 	svgDataPrefix = "data:image/svg+xml"
 	maxIconBytes  = 8 << 10
 	maxIconURILen = 4 * maxIconBytes
-)
-
-var (
-	activeMarkup      = regexp.MustCompile(`(?i)<script|<foreignobject|\son[a-z]+\s*=`)
-	externalReference = regexp.MustCompile(`(?i)(href\s*=\s*|url\(\s*)["']?[^#\s"')]`)
 )
 
 func iconOf(icons []icon) string {
@@ -36,7 +32,7 @@ func svgText(src string) (string, bool) {
 		return "", false
 	}
 	text, ok := decodeBody(params, body)
-	if !ok || len(text) > maxIconBytes || !strings.Contains(strings.ToLower(text), "<svg") || unsafeSVG(text) {
+	if !ok || len(text) > maxIconBytes || ui.CheckIcon([]byte(text)) != nil {
 		return "", false
 	}
 	return text, true
@@ -49,8 +45,4 @@ func decodeBody(params, body string) (string, bool) {
 	}
 	text, err := url.PathUnescape(body)
 	return text, err == nil
-}
-
-func unsafeSVG(text string) bool {
-	return activeMarkup.MatchString(text) || externalReference.MatchString(text)
 }

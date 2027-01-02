@@ -16,7 +16,7 @@ func TestTheJournalMasksASecretStraddlingTheStderrWindow(t *testing.T) {
 	)
 	window := strings.Repeat("y", mcpweight.StderrTailBytes-len(lastLinePrefix)-len(journalSecret)) + lastLinePrefix + journalSecret
 	var stored mcp.Record
-	recordProbe(&stored, mcpweight.Result{Stderr: window}, map[string]string{"TOKEN": journalSecret})
+	recordProbe(&stored, mcpweight.Result{Stderr: window}, []string{journalSecret})
 	if want := "last " + maskedValue; stored.Journal != want {
 		t.Fatalf("the journal = %q, want %q", stored.Journal, want)
 	}
@@ -47,7 +47,6 @@ func TestRecordProbeReplacesEveryMeasureOfAServer(t *testing.T) {
 
 func TestRecordProbeMasksTheSecretsInEveryText(t *testing.T) {
 	const secret = "Zq7Wk3pLm9Rt2Vx8"
-	env := map[string]string{"TOKEN": secret}
 	result := mcpweight.Result{
 		Measured:    true,
 		Title:       "Title " + secret,
@@ -55,7 +54,7 @@ func TestRecordProbeMasksTheSecretsInEveryText(t *testing.T) {
 		ToolInfos:   []mcp.ToolInfo{{Name: "read", Description: "tool " + secret}},
 	}
 	var stored mcp.Record
-	recordProbe(&stored, result, env)
+	recordProbe(&stored, result, []string{secret})
 	for _, text := range []string{stored.Description, stored.Display.Name, stored.Tools[0].Description} {
 		if strings.Contains(text, secret) || !strings.Contains(text, maskedValue) {
 			t.Fatalf("a text keeps the secret: %q", text)
@@ -77,5 +76,25 @@ func TestRecordProbeOmitsAnEmptyDisplay(t *testing.T) {
 	recordProbe(&stored, mcpweight.Result{Measured: true}, nil)
 	if stored.Display != nil {
 		t.Fatalf("Display = %+v, want nil when the server carries nothing", stored.Display)
+	}
+}
+
+func TestTheSecretsOfAServerCoverItsEnvironmentAndItsHeaders(t *testing.T) {
+	secrets := secretsOf(mcp.Server{
+		Env:     map[string]string{"TOKEN": "env-secret"},
+		Headers: map[string]string{"Authorization": "Bearer oauth-secret", "X-Key": "header-secret"},
+	})
+	for _, secret := range []string{"env-secret", "oauth-secret", "header-secret"} {
+		if masked := maskValues("says "+secret, secrets); masked != "says "+maskedValue {
+			t.Errorf("maskValues(%q) = %q", secret, masked)
+		}
+	}
+}
+
+func TestASecretHoldingAnotherIsMaskedWhole(t *testing.T) {
+	for _, secrets := range [][]string{{"abc", "abcdef"}, {"abcdef", "abc"}} {
+		if masked := maskValues("key abcdef", secrets); masked != "key "+maskedValue {
+			t.Errorf("maskValues with %q = %q", secrets, masked)
+		}
 	}
 }

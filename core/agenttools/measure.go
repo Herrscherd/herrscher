@@ -70,7 +70,8 @@ func agentNames(list func() ([]agent.Agent, error)) []string {
 		return nil
 	}
 	names := make([]string, 0, len(agents))
-	for _, current := range agents {
+	for idx := range agents {
+		current := &agents[idx]
 		names = append(names, current.Name)
 	}
 	slices.Sort(names)

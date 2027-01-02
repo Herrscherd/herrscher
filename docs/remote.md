@@ -1222,7 +1222,7 @@ Not covered. These are the limits of this model:
      `--approvals`; `config set` on an `approvals.` key; `host trust`; `host
      set` with an `--allow-` option; `host add` with `--host-key`; `person
      add` or `person link`; `vault set`, `vault rm`, `vault rotate` or `vault
-     export`; `skill approve`; `role grant` or `role revoke`; `connection add`,
+     export`; `skill approve` or `skill reject`; `role grant` or `role revoke`; `connection add`,
      `connection remove` or `connection default`; `device pair`,
      `approve`, `deny` or `revoke`; `mcp` with `add`, `remove`, `restart`,
      `import`, `enable`, `disable` or `rule`; `<famille> add` with `--default`,

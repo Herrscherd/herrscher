@@ -1046,8 +1046,9 @@ a learned one.
 A skill writes and revises itself freely in its agent's private scope, but
 crosses to the shared project scope only on a `herrscher skill approve --key <key>`, the
 orchestrator's verb (`--revoke` takes it back), which marks the learned skill approved and
-keeps its fields. `herrscher skill list --json` lists the learned, installed and configured
-skills, one row each:
+keeps its fields. `herrscher skill reject --key <key>` is the refusal: it archives the learned skill,
+clears its approval and marks it rejected, so it leaves the menu; as for approve, only a person may run it.
+`herrscher skill list --json` lists the learned, installed and configured skills, one row each:
 
 - `name` identifies the row. For a learned skill it is the full key, `agents/<agent>/skills/<skill>`,
   so two agents that learned the same skill name are two rows. For an installed skill it is the
@@ -1063,6 +1064,9 @@ skills, one row each:
   or a configured root.
 - `approved` and `sharing` (`approved` or `private`) describe learned skills only. An installed or
   configured skill has no `sharing`: nothing approves it, it is simply present in its directory.
+- `sessions` is the number of distinct sessions that opened a learned skill in the retention window, 0
+  when none did. It is on learned rows only, and it is left out of every row when an opening day file
+  cannot be read or the openings cannot be read at all.
 - `offered` says that herrscher's skill engine proposes the skill. It is false on every row when the
   `skills.enabled` switch in `config.json` is off. Otherwise:
   - a private learned skill is offered when it is the first of its agent's private skills of its label, by

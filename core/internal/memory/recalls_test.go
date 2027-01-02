@@ -131,8 +131,8 @@ func TestCountsAreKnownOnlyOnceTheOrchestratorSaysWhatItRecalls(t *testing.T) {
 	recalls := recallsOver(ledger, morning())
 	recalls.Observe(contracts.Event{TurnID: "t1", Body: contracts.ReplyEvent{Injected: []contracts.InjectedPart{{Part: contracts.ContextMemory, Tokens: 4}}}})
 	flushed(t, recalls)
-	if _, known := ledger.counts.Of("agents/a"); known || ledger.changes != 0 {
-		t.Fatalf("known = %t after %d changes, want an untouched ledger", known, ledger.changes)
+	if _, known := ledger.counts.Of("agents/a"); known || ledger.counts.Used == nil || *ledger.counts.Used != 4 {
+		t.Fatalf("known = %t, used = %v, want no known count and the block size kept", known, ledger.counts.Used)
 	}
 	recalls.Observe(replyOf("inc", "t2"))
 	flushed(t, recalls)

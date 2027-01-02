@@ -21,6 +21,11 @@ func (e *memoryBudgetFloorError) Error() string {
 	return fmt.Sprintf("memory-budget of agent %s caps recall at %d tokens, under the %d tokens of its cut notice", e.Agent, e.Cap, e.Minimum)
 }
 
+// RecallFloor is the smallest memory budget in tokens that its cut notice fits in, in every catalog language.
+func RecallFloor() int {
+	return memoryNoticeFloor(newBridgeMessages(slog.Default()))
+}
+
 func memoryNoticeFloor(messages *bridgeMessages) int {
 	return noticeFloor(func(lang i18n.Language, tokens int) string {
 		return renderMemoryNotice(messages, lang, tokens)
@@ -52,10 +57,25 @@ type recallItems struct {
 	keys  []string
 }
 
-func memoryContext(ctx context.Context, log *slog.Logger, orch memory.Orchestrator, message string, recallTokens int, lang i18n.Language) (string, recallItems) {
+func memoryContext(ctx context.Context, log *slog.Logger, orch memory.Orchestrator, message string, limit RecallSettings, lang i18n.Language) (string, recallItems) {
 	if orch == nil {
 		return "", recallItems{count: countOf(0)}
 	}
+	if within, ok := orch.(memory.LimitedContext); ok && limit != (RecallSettings{}) {
+		recall, nodes := within.ContextForWithin(ctx, message, memory.RecallLimit{Items: limit.Items, Tokens: limit.Tokens})
+		items := recalledItems(log, nodes)
+		if recall == "" {
+			log.Info("no memory recalled for the message within the limit", "items", limit.Items, "budget", limit.Tokens)
+		}
+		return recall, items
+	}
+	if limit.Items > 0 {
+		log.Warn("the orchestrator cannot limit the number of recalled memories: the recall keeps its fixed digest", "items", limit.Items)
+	}
+	return memoryBudgetContext(ctx, log, orch, message, limit.Tokens, lang)
+}
+
+func memoryBudgetContext(ctx context.Context, log *slog.Logger, orch memory.Orchestrator, message string, recallTokens int, lang i18n.Language) (string, recallItems) {
 	if targeted, ok := orch.(memory.MessageContext); ok && recallTokens > 0 {
 		recall, items := messageRecall(ctx, log, targeted, message, recallTokens)
 		if recall == "" {

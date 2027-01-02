@@ -103,6 +103,10 @@ const (
 	HostRoleNever                   = "cli.host.role.never"
 	HostModelsDiscoveryFailed       = "cli.host.models.discovery_failed"
 	HostMemoryForgotten             = "cli.host.memory.forgotten"
+	HostMemoryRecallItems           = "cli.host.memory.recall_items"
+	HostMemoryRecallBudget          = "cli.host.memory.recall_budget"
+	HostMemoryRecallUsed            = "cli.host.memory.recall_used"
+	HostMemoryRecallNone            = "cli.host.memory.recall_none"
 	HostMemoryRecorded              = "cli.host.memory.recorded"
 	HostMemorySkillsNone            = "cli.host.memory.skills_none"
 	HostMemorySkillLastUsed         = "cli.host.memory.skill_last_used"
@@ -403,6 +407,10 @@ func hostKeys() map[Key][]string {
 		HostRoleNever:                   {ParamVerbs},
 		HostModelsDiscoveryFailed:       nil,
 		HostMemoryForgotten:             {ParamKey},
+		HostMemoryRecallItems:           {ParamValue},
+		HostMemoryRecallBudget:          {ParamValue},
+		HostMemoryRecallUsed:            {ParamValue},
+		HostMemoryRecallNone:            nil,
 		HostMemoryRecorded:              {ParamKey},
 		HostMemorySkillsNone:            nil,
 		HostMemorySkillLastUsed:         {ParamWhen},

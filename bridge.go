@@ -140,7 +140,7 @@ func runBridge(ctx context.Context, messages *clitext.Messages, args []string) e
 		MemoryAgent:      *agent,
 		OutboundMaxBytes: cfg.EffectiveOutboundMaxBytes(),
 		ApprovalWait:     agenttools.BridgeApprovalWait(),
-		Budgets:          agentlaunch.Budgets(rosterRoot, *agent),
+		Budgets:          agentlaunch.Budgets(rosterRoot, *agent, agentlaunch.RecallSettings(*statePath)),
 		Skills:           agentlaunch.Skills(ctx, *statePath, workDir, *session),
 	}
 	opts.CanPin = func(project string) bool { return sessionMayPin(*statePath, *session, project, log) }

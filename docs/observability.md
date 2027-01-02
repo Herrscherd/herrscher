@@ -141,6 +141,20 @@ The daemon writes the file every 30 seconds and at shutdown, and keeps the pendi
 write fails. A file that cannot be read is reported by `memory list` with its path, the counts
 are then unknown, and the file is left untouched. The host never renames a memory: `memory unlink`
 removes links only, so the count follows the key.
+
+`herrscher memory recall` reads and sets the host's recall setting, which applies to every agent,
+and it is operator only: a session is refused it. `--items=<n>` sets how many memories a turn may
+recall (at most 50), `--budget-tokens=<n>` caps the memory block of a turn in estimated tokens (at
+least the floor of the cut notice, 76 today), and either may be given alone, the other keeping its
+value. `0` removes a setting; a negative or non-numeric value, or a budget under the floor, is
+refused without writing. The reply is the state after the write. `--json` gives `items`,
+`budgettokens` and `usedtokens`, each omitted when unset or unknown. `usedtokens` is the estimated
+size of the memory block of the last turn that received one, kept in `memory-recalls.json` as
+`usedTokens`: a replayed turn changes nothing, and the field is omitted while no turn has received a
+block or when the ledger cannot be read. The setting lives in `memory-recall-settings.json`, next to
+the state file, and is read on every turn; an unreadable or invalid file refuses the turn and names
+the file.
+
 A turn with tool calls and no reply is kept. The `detail` and the `error` of a call are
 kept up to 4096 bytes: a longer one is cut at the last whole character under that bound,
 and the rest is dropped. Within that bound they are stored verbatim: the `detail` is what

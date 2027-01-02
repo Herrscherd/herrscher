@@ -81,6 +81,16 @@
     "other": "Le budget de mémoire de l'agent {{.Agent}} plafonne le rappel à {{.Cap}} jetons, sous les {{.Minimum}} jetons de son avis de coupe, le tour est donc refusé. Augmente recallTokens dans son fichier memory-budget à au moins {{.Minimum}}, ou mettez-le à 0 pour laisser le rappel sans limite."
   },
   {
+    "id": "memory.recall.settings.unreadable",
+    "description": "Erreur quand le fichier de réglage de rappel mémoire de l'hôte ne se lit pas ou ne s'exploite pas, Path est le fichier et la cause est ajoutée",
+    "other": "Le fichier de réglage du rappel mémoire {{.Path}} est illisible ; corrigez ou supprimez-le, le tour est refusé d'ici là"
+  },
+  {
+    "id": "memory.recall.settings.floor",
+    "description": "Erreur quand le budget de rappel mémoire de l'hôte est sous le minimum de l'avis de coupe, Cap est le budget lu et Minimum le budget le plus bas accepté",
+    "other": "Le budget de rappel mémoire de l'hôte plafonne le rappel à {{.Cap}} jetons, sous les {{.Minimum}} jetons de son avis de coupe, le tour est donc refusé. Augmentez-le à au moins {{.Minimum}} avec `herrscher memory recall --budget-tokens={{.Minimum}}`, ou mettez-le à 0 pour laisser le rappel sans limite."
+  },
+  {
     "id": "memory.recall.cut",
     "description": "Avis ajouté au bloc de mémoire quand le budget de mémoire coupe le rappel, Tokens est le plafond de l'agent",
     "other": "Le rappel de mémoire est coupé à {{.Tokens}} jetons par le budget de mémoire, la suite n'est donc pas montrée au modèle. Pour lire la suite, lancez `herrscher memory search --text <requête>` pour les clés, puis `herrscher memory locate --key <clé> --json` et lisez le fichier désigné par son champ File."

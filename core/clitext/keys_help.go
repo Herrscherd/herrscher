@@ -64,6 +64,8 @@ const (
 	CmdParamHostCheckName                 = "cli.help.param.host.check.name"
 	CmdParamMemoryLocateKey               = "cli.help.param.memory.locate.key"
 	CmdParamMemoryListLimit               = "cli.help.param.memory.list.limit"
+	CmdParamMemoryRecallItems             = "cli.help.param.memory.recall.items"
+	CmdParamMemoryRecallBudgetTokens      = "cli.help.param.memory.recall.budget-tokens"
 	CmdParamMemoryRecordBody              = "cli.help.param.memory.record.body"
 	CmdParamMemoryRecordKind              = "cli.help.param.memory.record.kind"
 	CmdParamMemoryRecordTitle             = "cli.help.param.memory.record.title"
@@ -253,6 +255,8 @@ func helpKeys() map[Key][]string {
 		CmdParamHostCheckName:                                       nil,
 		CmdParamMemoryLocateKey:                                     nil,
 		CmdParamMemoryListLimit:                                     nil,
+		CmdParamMemoryRecallItems:                                   nil,
+		CmdParamMemoryRecallBudgetTokens:                            nil,
 		CmdParamMemoryRecordBody:                                    nil,
 		CmdParamMemoryRecordKind:                                    nil,
 		CmdParamMemoryRecordTitle:                                   nil,

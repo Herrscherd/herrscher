@@ -19,15 +19,15 @@ type affordances struct {
 	skillSess    *skillSession
 	messages     *bridgeMessages
 	skillErr     error
-	memoryBudget func() (int, error)
+	memoryBudget func() (RecallSettings, error)
 	stable       bool
 	lastTurn     *turnSizes
 	workdir      string
 }
 
-func (a affordances) recallBudget() (int, error) {
+func (a affordances) recallBudget() (RecallSettings, error) {
 	if a.memoryBudget == nil {
-		return 0, nil
+		return RecallSettings{}, nil
 	}
 	return a.memoryBudget()
 }

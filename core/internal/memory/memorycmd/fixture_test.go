@@ -96,16 +96,41 @@ func (l *heldLedger) Change(_ context.Context, edit func(*memory.Counts)) error 
 	return nil
 }
 
+type heldSettings struct {
+	settings memory.RecallSettings
+	changes  int
+	broken   error
+}
+
+func (s *heldSettings) Read() (memory.RecallSettings, error) {
+	if s.broken != nil {
+		return memory.RecallSettings{}, s.broken
+	}
+	return s.settings, nil
+}
+
+func (s *heldSettings) Change(_ context.Context, edit func(*memory.RecallSettings)) error {
+	if s.broken != nil {
+		return s.broken
+	}
+	s.changes++
+	edit(&s.settings)
+	return nil
+}
+
+const testRecallFloor = 300
+
 type rig struct {
 	registry *cli.Registry
 	ledger   *heldLedger
+	settings *heldSettings
 	lent     int
 	lang     i18n.Language
 }
 
 func newRig(t *testing.T, held contractsmemory.Memory, change ...func(*memorycmd.Needs)) *rig {
 	t.Helper()
-	built := &rig{registry: cli.NewRegistry(clitext.NewMessages()), ledger: &heldLedger{}, lang: i18n.English}
+	built := &rig{registry: cli.NewRegistry(clitext.NewMessages()), ledger: &heldLedger{}, settings: &heldSettings{}, lang: i18n.English}
 	open := func(context.Context) error { return nil }
 	needs := memorycmd.Needs{
 		Messages: clitext.NewMessages(),
@@ -121,7 +146,10 @@ func newRig(t *testing.T, held contractsmemory.Memory, change ...func(*memorycmd
 			Now:    func() time.Time { return time.Date(2026, 12, 22, 9, 30, 0, 0, time.UTC) },
 			Log:    slog.New(slog.DiscardHandler),
 		}),
-		LedgerPath: ledgerPath,
+		LedgerPath:  ledgerPath,
+		Settings:    built.settings,
+		Ledger:      built.ledger.Read,
+		RecallFloor: testRecallFloor,
 	}
 	for _, apply := range change {
 		apply(&needs)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 
+	"github.com/Herrscherd/herrscher/core/bridge"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -19,13 +20,16 @@ import (
 func mountMemoryFamily(reg *cli.Registry, messages *clitext.Messages, lang languageSource, store *state.State, source memorylink.Source) error {
 	ledger := recallfile.Beside(store.Path())
 	return memorycmd.Mount(reg, memorycmd.Needs{
-		Messages:   messages,
-		Language:   lang,
-		Lend:       memorylink.Lend(source),
-		MayRead:    sessionMemoryGate(store, projects.RoleRead),
-		MayWrite:   sessionMemoryGate(store, projects.RoleWrite),
-		Shelf:      memory.NewShelf(recallNeeds(ledger, slog.Default())),
-		LedgerPath: ledger.Path(),
+		Messages:    messages,
+		Language:    lang,
+		Lend:        memorylink.Lend(source),
+		MayRead:     sessionMemoryGate(store, projects.RoleRead),
+		MayWrite:    sessionMemoryGate(store, projects.RoleWrite),
+		Shelf:       memory.NewShelf(recallNeeds(ledger, slog.Default())),
+		LedgerPath:  ledger.Path(),
+		Settings:    recallfile.SettingsBeside(store.Path()),
+		Ledger:      ledger.Read,
+		RecallFloor: bridge.RecallFloor(),
 	})
 }
 

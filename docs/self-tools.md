@@ -363,6 +363,11 @@ session on another host get no server. `HERRSCHER_SELF_TOOLS=off`, or
 
 `herrscher health` has a `self-tools` line: whether sessions get the server,
 the exposure, the number of tools and the bytes their declarations weigh.
+`herrscher health --json` gives the same under `self_tools` with three more
+facts: `tokens`, the bytes estimated at four bytes per token, `default_use`,
+true while sessions get the server whether they have an agent or not, and
+`agents`, the sorted names of the agents that get the server, listed only
+while the server is switched on.
 `herrscher health --deep` also starts `herrscher mcp` against the daemon's own
 command socket and counts the tools it lists, so the line says the binary
 answers and the daemon serves it its verbs. The path through a session's own

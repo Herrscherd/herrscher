@@ -70,7 +70,13 @@ Changing an agent's set or the default set rewrites the provider files of every 
 A session without agent gets the same workspace as an agent session, with no persona, no user notes, no settings model, and an approval hook only when the session asks for approvals (`--approvals`, `session set-mode` or `approve mode`) and its backend enforces them. Removing the default set's servers does not remove that hook.
 
 `mcp list` shows the weight of each server, the agents whose set holds it on an `agents:` line, and a `default:` line when the default set holds it.
-`mcp list --json` gives each server measured by `mcp weight --deep` a top-level `description`: the text its `initialize` answer declares, or its title when that differs from its name. Control characters become spaces, the spaces are collapsed and the text is cut to 200 characters. The description comes from the latest measure and is absent for a server never measured or one that declares none. It is shown only, never sent to a model.
+`mcp list --json` gives each server measured by `mcp weight --deep` what its `initialize` answer and its `tools/list` declare, all from the latest measure:
+
+- `description`: the text its `initialize` answer declares. Control characters become spaces, the spaces are collapsed and the text is cut to 200 characters.
+- `display`: `name`, the title the server declares when it differs from its own name or its serverInfo name, and `icon`, an SVG icon given as a `data:image/svg+xml` URI. The icon is kept only when it decodes to at most 8 KiB, is a plain `<svg>` root, and has no script, no `foreignObject`, no event attribute and no external reference; otherwise it is absent. Herrscher never fetches an icon.
+- `tools`: each tool the server declares, with `name`, its `description` cut to 200 characters like the server's, and its `icon` when it declares one.
+
+A field is absent for a server never measured or one that declares none of it. The text and the icon are shown only, never sent to a model. A secret value of the server's environment is masked before the text is cut.
 
 ## Provider configuration
 

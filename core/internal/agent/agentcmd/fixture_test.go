@@ -60,6 +60,7 @@ type desk struct {
 	mappingsErr  error
 	approvers    []authz.Approver
 	approversErr error
+	triggers     map[string]string
 }
 
 type fakeDrafter struct {
@@ -131,6 +132,7 @@ func newDesk(t *testing.T, tokenHolders ...string) *desk {
 			FallbackVendor:      vendorOf,
 			SessionsOf:          func(name string) []string { return opened.sessions[name] },
 			PullRequestAgentsOf: func() []string { return opened.reviewed },
+			IssueAgents:         func() (map[string]string, error) { return opened.triggers, nil },
 			SoulSessionsOf:      func(context.Context, string, string) []agent.SoulSession { return nil },
 			Log:                 slog.New(slog.DiscardHandler),
 		}),

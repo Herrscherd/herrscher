@@ -17,6 +17,8 @@ type RosterNeeds struct {
 	Tokens              TokenVault
 	LiveBots            LiveBots
 	Names               Names
+	Connectors          ConnectorAccess
+	IssueAgents         func() (map[string]string, error)
 	Gateways            func() []string
 	KnowsHost           func(host string) bool
 	FallbackVendor      func(modelID string) (string, error)
@@ -26,6 +28,11 @@ type RosterNeeds struct {
 	MCPServers          func(ctx context.Context, name string) MCPSource
 	OrgKnown            func(org string) bool
 	Log                 *slog.Logger
+}
+
+// ConnectorAccess gives the access of an agent on the connector instances to its new name. It moves all of it or none: a failure puts back what it had written.
+type ConnectorAccess interface {
+	RenameAgent(ctx context.Context, name, newName string) error
 }
 
 // Roster is the set of agents an operator manages. It names every agent by its slug.

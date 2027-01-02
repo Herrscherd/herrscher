@@ -12989,6 +12989,11 @@
     "other": "the bot on {{.Gateway}} keeps its old name until the daemon restarts."
   },
   {
+    "id": "cli.host.agent.renamed_trigger",
+    "description": "Reply line, the issue trigger of a repository still names the old agent, Repo names the repository, Name the old agent and NewName the new one",
+    "other": "the issue trigger of {{.Repo}} still names agent {{.Name}}: set its agent to {{.NewName}} under issueTriggers in config.json."
+  },
+  {
     "id": "cli.host.agent.deleted",
     "description": "Reply of a host command, agent deleted",
     "other": "agent {{.Name}} deleted."

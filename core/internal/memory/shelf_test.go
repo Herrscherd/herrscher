@@ -185,9 +185,9 @@ func TestRecalledTodayIsUnknownWithoutCountedRecalls(t *testing.T) {
 
 func TestAMemoryIsReadWholeOnlyWhenItIsOne(t *testing.T) {
 	held := &recallingMemory{nodes: map[string]contractsmemory.Node{
-		"agents/amy":   {Key: "agents/amy", Kind: contractsmemory.KindDecision, Body: "Use v2 everywhere"},
+		"agents/amy":     {Key: "agents/amy", Kind: contractsmemory.KindDecision, Body: "Use v2 everywhere"},
 		"transcripts/t1": {Key: "transcripts/t1", Kind: contractsmemory.KindTranscript, Body: "raw"},
-		"agents/blank": {Key: "agents/blank", Body: "no kind"},
+		"agents/blank":   {Key: "agents/blank", Body: "no kind"},
 	}}
 	shelf := shelfOver(&heldLedger{})
 	shown, err := shelf.Show(t.Context(), held, "agents/amy")

@@ -14,9 +14,11 @@ const (
 
 func TestBridgeCommandCarriesTheGatewayPairInItsEnvironment(t *testing.T) {
 	s := New(context.Background(), Needs{
-		Bin:       "herrscher",
-		Layout:    testLayout(t),
-		BridgeEnv: func(string) []string { return []string{gatewayURLVar + "=https://gw", gatewayTokenVar + "=" + secretToken} },
+		Bin:    "herrscher",
+		Layout: testLayout(t),
+		BridgeEnv: func(string) []string {
+			return []string{gatewayURLVar + "=https://gw", gatewayTokenVar + "=" + secretToken}
+		},
 	})
 
 	cmd, err := s.bridgeCommand(context.Background(), Session{Name: "main", ChannelID: "c1", Command: "banyan"})
@@ -39,9 +41,11 @@ func TestBridgeCommandCarriesTheGatewayPairInItsEnvironment(t *testing.T) {
 
 func TestBridgeArgvNeverCarriesTheGatewayToken(t *testing.T) {
 	s := New(context.Background(), Needs{
-		Bin:       "herrscher",
-		Layout:    testLayout(t),
-		BridgeEnv: func(string) []string { return []string{gatewayURLVar + "=https://gw", gatewayTokenVar + "=" + secretToken} },
+		Bin:    "herrscher",
+		Layout: testLayout(t),
+		BridgeEnv: func(string) []string {
+			return []string{gatewayURLVar + "=https://gw", gatewayTokenVar + "=" + secretToken}
+		},
 	})
 
 	sess := Session{

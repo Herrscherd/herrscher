@@ -91,11 +91,21 @@ type Finding struct {
 // Report is the outcome of checking one skill.
 type Report struct {
 	findings []Finding
+	opaque   bool
 }
 
 // Findings returns every finding of the report, blocking and advisory alike.
 func (r Report) Findings() []Finding {
 	return slices.Clone(r.findings)
+}
+
+// Complete reports whether every file was read in full as text, so that the secret and link checks saw all of it.
+func (r Report) Complete() bool {
+	return !r.opaque && !slices.ContainsFunc(r.findings, partialRead)
+}
+
+func partialRead(finding Finding) bool {
+	return finding.Kind == Unreadable || finding.Kind == Bounded || finding.Kind == SpecialFile || finding.Kind == SkillBinary
 }
 
 // Blocks reports whether the report refuses the write.
@@ -140,7 +150,7 @@ var (
 func Check(fsys fs.FS, expectedName string) Report {
 	scan := checker{fsys: fsys, expectedName: expectedName}
 	scan.walk()
-	return Report{findings: scan.findings}
+	return Report{findings: scan.findings, opaque: scan.opaque}
 }
 
 type checker struct {
@@ -150,6 +160,7 @@ type checker struct {
 	files        int
 	totalBytes   int
 	sawSkill     bool
+	opaque       bool
 }
 
 func (c *checker) add(kind Kind, file string, line int) {
@@ -324,6 +335,7 @@ func (c *checker) checkDescription(front frontmatter) {
 func (c *checker) checkText(name string, content []byte) {
 	reported := make(map[int]bool)
 	text, opaque := readableText(content)
+	c.opaque = c.opaque || opaque
 	c.checkLines(name, text, opaque, reported)
 	if containsNUL(content) {
 		c.checkLines(name, content, true, reported)

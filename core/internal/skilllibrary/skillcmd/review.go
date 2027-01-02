@@ -55,6 +55,7 @@ type proposalDetailView struct {
 	Skill   string         `json:"skill"`
 	Current int            `json:"current"`
 	Files   []fileDiffView `json:"files"`
+	Checks  []string       `json:"checks"`
 }
 
 type proposalFileView struct {
@@ -222,6 +223,7 @@ func (c commands) proposal(ctx context.Context, input command.Input) (contracts.
 		Skill:        name,
 		Current:      detail.Skill.Current().Number,
 		Files:        fileDiffViews(detail.Files),
+		Checks:       detail.Checks,
 		proposalView: proposalViewOf(detail.Proposal),
 	}
 	lang := c.Language()

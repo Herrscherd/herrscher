@@ -15940,6 +15940,21 @@
     "other": "afficher une compétence de la bibliothèque : en-tête, description, autres fichiers et corps"
   },
   {
+    "id": "cli.help.cmd.skill.read",
+    "description": "Aide de la commande skill read",
+    "other": "afficher le corps d'une skill de la mémoire à --key, apprise ou archivée, sans son en-tête ; avec --json, le corps dans un objet JSON"
+  },
+  {
+    "id": "cli.help.param.skill.read.key",
+    "description": "Aide du paramètre --key de la commande skill read",
+    "other": "clé mémoire de la skill à lire"
+  },
+  {
+    "id": "cli.host.fault.skill_read_not_skill",
+    "description": "Erreur de skill read pour une mémoire qui n'est pas une skill",
+    "other": "la mémoire à {{.Key}} n'est pas une skill ; skill read n'affiche que les skills"
+  },
+  {
     "id": "cli.help.cmd.skill.versions",
     "description": "Help of the command skill versions",
     "other": "lister les versions d'une compétence de la bibliothèque, la plus récente d'abord"

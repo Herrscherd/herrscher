@@ -25,6 +25,7 @@ const resource = contracts.Resource(FamilyName)
 const (
 	verbList      = "list"
 	verbShow      = "show"
+	verbRead      = "read"
 	verbVersions  = "versions"
 	verbCreate    = "create"
 	verbEdit      = "edit"
@@ -58,6 +59,7 @@ const (
 	paramWhen    = "when"
 	paramOff     = "off"
 	paramSession = "session"
+	paramKey     = "key"
 )
 
 // Settings is what the configuration says of skills. Offered is false when sessions are given none.
@@ -121,6 +123,8 @@ func Family(needs Needs) (command.FamilyNode, error) {
 		reads(verbShow, verbs.show).Access(resource).
 			ValueParam(paramSession, clitext.CmdParamSkillSession, false),
 		reads(verbVersions, verbs.versions).Access(resource),
+		reads(verbRead, verbs.read).Access(resource).
+			ValueParam(paramKey, clitext.CmdParamSkillReadKey, true),
 		writes(verbCreate, verbs.create).
 			ValueParam(paramOwner, clitext.CmdParamSkillOwner, false).
 			ValueParam(paramNote, clitext.CmdParamSkillNote, false).

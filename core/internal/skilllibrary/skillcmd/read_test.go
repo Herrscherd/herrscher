@@ -41,8 +41,8 @@ func TestSkillReadRefusesAnAbsentKey(t *testing.T) {
 	b := newBench(t)
 	b.memory = holding()
 	_, err := b.run(t, local, "read", "--key", readKey)
-	if err == nil || !strings.Contains(err.Error(), readKey) {
-		t.Fatalf("skill read of an absent key = %v, want a refusal naming the key", err)
+	if err == nil || !strings.Contains(err.Error(), "no memory at key "+readKey) {
+		t.Fatalf("skill read of an absent key = %v, want the unknown key refusal", err)
 	}
 }
 

@@ -10,6 +10,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/agentlaunch"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
@@ -47,7 +48,27 @@ func skillFamily(messages *clitext.Messages, lang languageSource, store *state.S
 		Clock:    time.Now,
 		Hostname: os.Hostname,
 		Folders:  func() []skillcmd.ProjectFolder { return localProjectFolders(store) },
+		Engines:  agentEngines,
 	})
+}
+
+func agentEngines() []skillcmd.AgentEngine {
+	return engineList(plugin.Default.Backends())
+}
+
+func engineList(plugins []plugin.Plugin) []skillcmd.AgentEngine {
+	var engines []skillcmd.AgentEngine
+	for _, registered := range plugins {
+		if registered.Declaration == nil {
+			continue
+		}
+		engines = append(engines, skillcmd.AgentEngine{
+			Provider:  registered.Manifest.Kind,
+			Name:      registered.Manifest.DisplayName,
+			SkillsDir: registered.Declaration.SkillsDir,
+		})
+	}
+	return engines
 }
 
 func localProjectFolders(store *state.State) []skillcmd.ProjectFolder {

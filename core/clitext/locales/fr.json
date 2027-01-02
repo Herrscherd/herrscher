@@ -1945,6 +1945,11 @@
     "other": "lister les compétences que les agents se sont écrites, avec leur état, leur approbation et leur dernier usage"
   },
   {
+    "id": "cli.help.cmd.skill.projections",
+    "description": "Help of the command skill projections",
+    "other": "lister les moteurs d'agent compilés, avec le mode de chacun : dossier de skills propre ou relais par l'hôte"
+  },
+  {
     "id": "cli.help.cmd.memory.search",
     "description": "Help of the command memory search",
     "other": "recherche plein texte dans le coffre de mémoire ; --raw cherche aussi dans le niveau brut des transcriptions par tour (G7)"
@@ -16133,6 +16138,26 @@
     "id": "cli.host.skill_import.project",
     "description": "cli.host.skill_import.project",
     "other": "(projet {{.Project}})"
+  },
+  {
+    "id": "cli.host.skill_projections.none",
+    "description": "cli.host.skill_projections.none",
+    "other": "aucun moteur d'agent n'est compilé"
+  },
+  {
+    "id": "cli.host.skill_projections.row",
+    "description": "cli.host.skill_projections.row",
+    "other": "{{.Name}} ({{.Kind}}) · {{.Mode}}"
+  },
+  {
+    "id": "cli.host.skill_projections.native",
+    "description": "cli.host.skill_projections.native",
+    "other": "natif, charge ses skills depuis son dossier"
+  },
+  {
+    "id": "cli.host.skill_projections.relayed",
+    "description": "cli.host.skill_projections.relayed",
+    "other": "relayé, l'hôte transmet le menu et le corps"
   },
   {
     "id": "cli.host.skill_import.absent",

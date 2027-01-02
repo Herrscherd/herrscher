@@ -23,23 +23,24 @@ const FamilyName = "skill"
 const resource = contracts.Resource(FamilyName)
 
 const (
-	verbList      = "list"
-	verbShow      = "show"
-	verbRead      = "read"
-	verbVersions  = "versions"
-	verbCreate    = "create"
-	verbEdit      = "edit"
-	verbRevert    = "revert"
-	verbShare     = "share"
-	verbImport    = "import"
-	verbPromote   = "promote"
-	verbPropose   = "propose"
-	verbProposals = "proposals"
-	verbProposal  = "proposal"
-	verbAccept    = "accept"
-	verbRefuse    = "refuse"
-	verbActivate  = "activate"
-	verbUsage     = "usage"
+	verbList        = "list"
+	verbProjections = "projections"
+	verbShow        = "show"
+	verbRead        = "read"
+	verbVersions    = "versions"
+	verbCreate      = "create"
+	verbEdit        = "edit"
+	verbRevert      = "revert"
+	verbShare       = "share"
+	verbImport      = "import"
+	verbPromote     = "promote"
+	verbPropose     = "propose"
+	verbProposals   = "proposals"
+	verbProposal    = "proposal"
+	verbAccept      = "accept"
+	verbRefuse      = "refuse"
+	verbActivate    = "activate"
+	verbUsage       = "usage"
 )
 
 const (
@@ -86,6 +87,13 @@ type ProjectFolder struct {
 	Dir     string
 }
 
+// AgentEngine is a compiled agent engine: its provider kind, its display name, and the directory it loads skills from, empty when the host relays them.
+type AgentEngine struct {
+	Provider  string
+	Name      string
+	SkillsDir string
+}
+
 // Needs is everything the commands are built from. Language is the language of the operator. Acting says who runs a command. Lend opens the memory for one command and closes it after.
 type Needs struct {
 	Messages *clitext.Messages
@@ -102,6 +110,7 @@ type Needs struct {
 	Clock    func() time.Time
 	Hostname func() (string, error)
 	Folders  func() []ProjectFolder
+	Engines  func() []AgentEngine
 }
 
 type commands struct {
@@ -129,6 +138,7 @@ func Family(needs Needs) (command.FamilyNode, error) {
 		reads(verbList, verbs.list).Daemon(command.DaemonIfRunning).Reconciled(false).Core(true).Reach(contracts.UIReachAll()).
 			Param(paramLimit, clitext.CmdParamSkillListLimit, false).
 			ValueParam(paramSession, clitext.CmdParamSkillSession, false),
+		reads(verbProjections, verbs.projections),
 		reads(verbShow, verbs.show).Access(resource).
 			ValueParam(paramSession, clitext.CmdParamSkillSession, false),
 		reads(verbVersions, verbs.versions).Access(resource),

@@ -11,7 +11,6 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/memory"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	hostmemory "github.com/Herrscherd/herrscher/core/internal/memory"
 )
 
 type skillBody struct {
@@ -23,7 +22,7 @@ func (c commands) read(ctx context.Context, input command.Input) (contracts.Resu
 	return c.Lend(ctx, func(held memory.Memory) (contracts.Result, error) {
 		subgraph, err := held.Recall(ctx, key, 0)
 		if errors.Is(err, fs.ErrNotExist) {
-			return contracts.Result{}, hostmemory.ErrNoMemory
+			return contracts.Result{}, c.unknownKey(c.reader(ctx), key, err)
 		}
 		if err != nil {
 			return contracts.Result{}, err

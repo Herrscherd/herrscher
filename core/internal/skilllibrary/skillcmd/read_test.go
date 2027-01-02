@@ -1,12 +1,10 @@
 package skillcmd
 
 import (
-	"errors"
 	"strings"
 	"testing"
 
 	"github.com/Herrscherd/herrscher-contracts/memory"
-	hostmemory "github.com/Herrscherd/herrscher/core/internal/memory"
 )
 
 const readKey = "agents/alpha/skills/deploy"
@@ -43,8 +41,8 @@ func TestSkillReadRefusesAnAbsentKey(t *testing.T) {
 	b := newBench(t)
 	b.memory = holding()
 	_, err := b.run(t, local, "read", "--key", readKey)
-	if !errors.Is(err, hostmemory.ErrNoMemory) {
-		t.Fatalf("skill read of an absent key = %v, want ErrNoMemory", err)
+	if err == nil || !strings.Contains(err.Error(), readKey) {
+		t.Fatalf("skill read of an absent key = %v, want a refusal naming the key", err)
 	}
 }
 

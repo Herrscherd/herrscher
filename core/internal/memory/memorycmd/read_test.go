@@ -122,7 +122,8 @@ func TestListGivesTheKindAndTheSummaryOfEachMemoryAndCountsTheGlobals(t *testing
 func TestListReportsTheRecallsOfToday(t *testing.T) {
 	held := &plainMemory{found: []contractsmemory.Node{{Key: "agents/amy", Kind: contractsmemory.KindDecision, Title: "amy"}}}
 	built := newRig(t, held)
-	built.ledger.counts = memory.Counts{Counted: true,
+	built.ledger.counts = memory.Counts{
+		Counted:  true,
 		Memories: map[string]memory.Tally{"agents/amy": {Recalls: 2, Last: time.Date(2026, 12, 22, 8, 0, 0, 0, time.UTC)}},
 		Turns:    []memory.CountedTurn{{ID: "inc/t1", At: time.Date(2026, 12, 22, 8, 0, 0, 0, time.UTC)}},
 	}

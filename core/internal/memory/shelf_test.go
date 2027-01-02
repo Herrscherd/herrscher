@@ -149,7 +149,8 @@ func TestTodayCountsTheRecallsSinceLocalMidnightAndNotTheFuture(t *testing.T) {
 		{Key: "agents/cat", Kind: contractsmemory.KindDecision},
 		{Key: "projects/shop", Kind: contractsmemory.KindProject},
 	}}
-	ledger := &heldLedger{counts: memory.Counts{Counted: true,
+	ledger := &heldLedger{counts: memory.Counts{
+		Counted: true,
 		Memories: map[string]memory.Tally{
 			"agents/amy":     {Recalls: 1, Last: midnight},
 			"agents/bob":     {Recalls: 1, Last: midnight.Add(-time.Nanosecond)},

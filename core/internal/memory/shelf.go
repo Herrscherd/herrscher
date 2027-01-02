@@ -54,24 +54,28 @@ func (s *Shelf) List(ctx context.Context, held memory.Memory, limit int) (Listin
 		return Listing{}, err
 	}
 	entries := Catalogue(nodes)
-	counts, err := s.needs.Ledger.Read()
-	uncounted := err != nil
-	if uncounted {
-		s.needs.Log.Warn("memory recall ledger unreadable: memory list shows no recall counts", "err", err)
-		counts = Counts{}
-	}
-	listing := Listing{Memories: make([]Listed, min(limit, len(entries))), Total: len(entries), Globals: globalsOf(entries), Uncounted: uncounted}
+	counts, readable := s.counts()
+	listing := Listing{Memories: make([]Listed, min(limit, len(entries))), Total: len(entries), Globals: globalsOf(entries), Uncounted: !readable}
 	for index := range listing.Memories {
 		listing.Memories[index].Entry = entries[index]
 		if tally, known := counts.Of(entries[index].Key); known {
 			listing.Memories[index].Recalled = &tally
 		}
 	}
-	if !uncounted && counts.Counted {
+	if counts.Counted {
 		today := counts.today(entries, s.needs.Now())
 		listing.Recalled = &today
 	}
 	return listing, nil
+}
+
+func (s *Shelf) counts() (Counts, bool) {
+	counts, err := s.needs.Ledger.Read()
+	if err != nil {
+		s.needs.Log.Warn("memory recall ledger unreadable: memory list shows no recall counts", "err", err)
+		return Counts{}, false
+	}
+	return counts, true
 }
 
 // Show returns the memory at key of held, or ErrNoMemory when no memory lies under it, which a node of another kind never does.

@@ -3,9 +3,12 @@ package memory_test
 import (
 	"context"
 	"errors"
+	"fmt"
+	"io/fs"
 	"log/slog"
 	"slices"
 	"testing"
+	"time"
 
 	contractsmemory "github.com/Herrscherd/herrscher-contracts/memory"
 	"github.com/Herrscherd/herrscher/core/internal/memory"
@@ -107,5 +110,93 @@ func TestForgettingClearsTheCountOnlyOnceTheMemoryIsDeleted(t *testing.T) {
 	ledger.down = true
 	if err := shelf.Forget(t.Context(), held, "a"); !errors.Is(err, memory.ErrRecallsNotCleared) {
 		t.Fatalf("Forget with the ledger down = %v, want ErrRecallsNotCleared", err)
+	}
+}
+
+type recallingMemory struct {
+	readOnlyMemory
+
+	nodes map[string]contractsmemory.Node
+}
+
+func (m *recallingMemory) Recall(_ context.Context, key string, _ int) (contractsmemory.Subgraph, error) {
+	node, ok := m.nodes[key]
+	if !ok {
+		return contractsmemory.Subgraph{}, fmt.Errorf("no node at %q: %w", key, fs.ErrNotExist)
+	}
+	return contractsmemory.Subgraph{Root: node}, nil
+}
+
+func TestTheGlobalsCountEveryMemoryOfNoProjectBeyondTheLimit(t *testing.T) {
+	held := &readOnlyMemory{found: []contractsmemory.Node{
+		{Key: "agents/amy", Kind: contractsmemory.KindDecision},
+		{Key: "agents/bob", Kind: contractsmemory.KindDecision},
+		{Key: "projects/shop", Kind: contractsmemory.KindProject},
+	}}
+	listed, err := shelfOver(&heldLedger{}).List(t.Context(), held, 1)
+	if err != nil || listed.Globals != 2 || listed.Total != 3 || len(listed.Memories) != 1 {
+		t.Fatalf("listing = %+v, %v, want two globals among three memories, one shown", listed, err)
+	}
+}
+
+func TestTodayCountsTheRecallsSinceLocalMidnightAndNotTheFuture(t *testing.T) {
+	zone := time.FixedZone("hote", 3600)
+	now := time.Date(2026, 12, 22, 9, 30, 0, 0, zone)
+	midnight := time.Date(2026, 12, 22, 0, 0, 0, 0, zone)
+	held := &readOnlyMemory{found: []contractsmemory.Node{
+		{Key: "agents/amy", Kind: contractsmemory.KindDecision},
+		{Key: "agents/bob", Kind: contractsmemory.KindDecision},
+		{Key: "agents/cat", Kind: contractsmemory.KindDecision},
+		{Key: "projects/shop", Kind: contractsmemory.KindProject},
+	}}
+	ledger := &heldLedger{counts: memory.Counts{Counted: true,
+		Memories: map[string]memory.Tally{
+			"agents/amy":     {Recalls: 1, Last: midnight},
+			"agents/bob":     {Recalls: 1, Last: midnight.Add(-time.Nanosecond)},
+			"agents/cat":     {Recalls: 2, Last: now},
+			"projects/shop":  {Recalls: 1, Last: now.Add(time.Hour)},
+			"agents/deleted": {Recalls: 1, Last: now},
+		},
+		Turns: []memory.CountedTurn{
+			{ID: "inc/t1", At: midnight.Add(-time.Second)},
+			{ID: "inc/t2", At: midnight},
+			{ID: "inc/t3", At: now},
+			{ID: "inc/t4", At: now.Add(time.Minute)},
+		},
+	}}
+	clockAt := &clock{now: now}
+	listed, err := memory.NewShelf(memory.Needs{Ledger: ledger, Now: clockAt.read, Log: slog.New(slog.DiscardHandler)}).List(t.Context(), held, 10)
+	if err != nil || listed.Recalled == nil || *listed.Recalled != (memory.Today{Memories: 2, Turns: 2}) {
+		t.Fatalf("listing = %+v, %v, want two memories and two turns recalled today", listed.Recalled, err)
+	}
+}
+
+func TestRecalledTodayIsUnknownWithoutCountedRecalls(t *testing.T) {
+	held := &readOnlyMemory{found: []contractsmemory.Node{{Key: "agents/amy", Kind: contractsmemory.KindDecision}}}
+	uncounted, err := shelfOver(&heldLedger{}).List(t.Context(), held, 10)
+	if err != nil || uncounted.Recalled != nil {
+		t.Fatalf("listing of an orchestrator that does not count = %+v, %v, want no recalls of today", uncounted.Recalled, err)
+	}
+	down, err := shelfOver(&heldLedger{down: true}).List(t.Context(), held, 10)
+	if err != nil || down.Recalled != nil {
+		t.Fatalf("listing with the ledger down = %+v, %v, want no recalls of today", down.Recalled, err)
+	}
+}
+
+func TestAMemoryIsReadWholeOnlyWhenItIsOne(t *testing.T) {
+	held := &recallingMemory{nodes: map[string]contractsmemory.Node{
+		"agents/amy":   {Key: "agents/amy", Kind: contractsmemory.KindDecision, Body: "Use v2 everywhere"},
+		"transcripts/t1": {Key: "transcripts/t1", Kind: contractsmemory.KindTranscript, Body: "raw"},
+		"agents/blank": {Key: "agents/blank", Body: "no kind"},
+	}}
+	shelf := shelfOver(&heldLedger{})
+	shown, err := shelf.Show(t.Context(), held, "agents/amy")
+	if err != nil || shown != (memory.Shown{Key: "agents/amy", Kind: contractsmemory.KindDecision, Title: "Use v2 everywhere", Body: "Use v2 everywhere"}) {
+		t.Fatalf("Show = %+v, %v, want the memory with its excerpt as title", shown, err)
+	}
+	for _, key := range []string{"transcripts/t1", "agents/blank", "agents/invented"} {
+		if _, err := shelf.Show(t.Context(), held, key); !errors.Is(err, memory.ErrNoMemory) {
+			t.Fatalf("Show %s = %v, want ErrNoMemory", key, err)
+		}
 	}
 }

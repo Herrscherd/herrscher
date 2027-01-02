@@ -23,7 +23,7 @@ func TestTheFileGivesBackWhatWasChanged(t *testing.T) {
 		counts.Counted = true
 		counts.Memories = map[string]memory.Tally{"agents/a": {Recalls: 2, Last: last}}
 		counts.Forget("agents/b", last)
-		counts.Turns = []string{"inc/t1"}
+		counts.Turns = []memory.CountedTurn{{ID: "inc/t1", At: last}}
 	})
 	if err != nil {
 		t.Fatalf("Change: %v", err)
@@ -36,8 +36,8 @@ func TestTheFileGivesBackWhatWasChanged(t *testing.T) {
 	if !known || tally.Recalls != 2 || tally.Last.Format(time.RFC3339Nano) != "2026-12-22T08:30:00Z" {
 		t.Fatalf("tally = %+v, known = %t, want 2 recalls and the last one to the second in UTC", tally, known)
 	}
-	if !kept.Forgotten["agents/b"].Equal(last) || len(kept.Turns) != 1 || kept.Turns[0] != "inc/t1" {
-		t.Fatalf("kept = %+v, want the forgotten memory and the turn", kept)
+	if !kept.Forgotten["agents/b"].Equal(last) || len(kept.Turns) != 1 || kept.Turns[0].ID != "inc/t1" || !kept.Turns[0].At.Equal(last.Truncate(time.Second)) {
+		t.Fatalf("kept = %+v, want the forgotten memory and the turn with its date", kept)
 	}
 }
 

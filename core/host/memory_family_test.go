@@ -44,9 +44,22 @@ func TestAReadMemberSessionListsItsGovernedMemoryAndItsRecalls(t *testing.T) {
 	if err != nil {
 		t.Fatalf("a read member's session was refused the list: %v", err)
 	}
-	const want = `{"memories":[{"id":"projects/shop/decisions/api","scope":"project","title":"API versioning","recalls":3,"lastRecalledAt":"2026-12-21T08:00:00Z"}],"total":1,"truncated":false}`
+	const want = `{"memories":[{"id":"projects/shop/decisions/api","scope":"project","kind":"decision","title":"API versioning","recalls":3,"lastRecalledAt":"2026-12-21T08:00:00Z"}],"total":1,"truncated":false,"globals":0,"recalledToday":{"memories":0,"turns":0}}`
 	if listed != want {
 		t.Fatalf("list = %s\nwant %s", listed, want)
+	}
+}
+
+func TestAReadMemberSessionReadsOneMemoryWhole(t *testing.T) {
+	useFakeMemory(t, &fakeMemory{nodes: map[string]memory.Node{
+		"projects/shop/decisions/api": {Key: "projects/shop/decisions/api", Kind: memory.KindDecision, Title: "API versioning", Body: "Use v2 everywhere\n\nsince 2027"},
+	}})
+	shown, err := runMemoryAs(t, governedMemoryState(t), authz.Principal{ID: "chat:2", Session: "lead"}, "show", "--key", "projects/shop/decisions/api")
+	if err != nil {
+		t.Fatalf("a read member's session was refused the memory: %v", err)
+	}
+	if shown != "Use v2 everywhere\n\nsince 2027" {
+		t.Fatalf("show = %q, want the body of the memory", shown)
 	}
 }
 

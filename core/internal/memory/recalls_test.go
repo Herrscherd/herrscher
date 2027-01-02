@@ -209,3 +209,14 @@ func TestWithoutKeysKeepsTheCountsAndTheOriginal(t *testing.T) {
 		t.Fatal("no part became an empty list")
 	}
 }
+
+func TestATurnIsDatedByTheRecallNotByTheFlush(t *testing.T) {
+	ledger, at := &heldLedger{}, morning()
+	recalls := recallsOver(ledger, at)
+	recalls.Observe(replyOf("inc", "t1", "agents/a", "agents/b"))
+	at.now = at.now.Add(time.Hour)
+	flushed(t, recalls)
+	if len(ledger.counts.Turns) != 1 || ledger.counts.Turns[0].ID != "inc/t1" || !ledger.counts.Turns[0].At.Equal(morning().now) {
+		t.Fatalf("turns = %+v, want the turn once, dated by its recall", ledger.counts.Turns)
+	}
+}

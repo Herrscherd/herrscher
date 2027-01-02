@@ -31,11 +31,16 @@ type storedTally struct {
 	Last    time.Time `json:"last,omitzero"`
 }
 
+type storedTurn struct {
+	ID string    `json:"id"`
+	At time.Time `json:"at"`
+}
+
 type stored struct {
 	Counted   bool                   `json:"counted,omitempty"`
 	Memories  map[string]storedTally `json:"memories"`
 	Forgotten map[string]time.Time   `json:"forgotten,omitempty"`
-	Turns     []string               `json:"turns,omitempty"`
+	Turns     []storedTurn           `json:"turns,omitempty"`
 }
 
 // Beside returns the ledger that lies next to the state file at statePath, and the zero File without one.
@@ -107,17 +112,23 @@ func (f File) lock(ctx context.Context) (func(), error) {
 }
 
 func (s *stored) counts() memory.Counts {
-	counts := memory.Counts{Counted: s.Counted, Forgotten: s.Forgotten, Turns: s.Turns, Memories: make(map[string]memory.Tally, len(s.Memories))}
+	counts := memory.Counts{Counted: s.Counted, Forgotten: s.Forgotten, Memories: make(map[string]memory.Tally, len(s.Memories))}
 	for key, tally := range s.Memories {
 		counts.Memories[key] = memory.Tally(tally)
+	}
+	for _, turn := range s.Turns {
+		counts.Turns = append(counts.Turns, memory.CountedTurn(turn))
 	}
 	return counts
 }
 
 func storedOf(counts memory.Counts) stored {
-	kept := stored{Counted: counts.Counted, Forgotten: counts.Forgotten, Turns: counts.Turns, Memories: make(map[string]storedTally, len(counts.Memories))}
+	kept := stored{Counted: counts.Counted, Forgotten: counts.Forgotten, Memories: make(map[string]storedTally, len(counts.Memories))}
 	for key, tally := range counts.Memories {
 		kept.Memories[key] = storedTally{Recalls: tally.Recalls, Last: tally.Last.UTC().Truncate(time.Second)}
+	}
+	for _, turn := range counts.Turns {
+		kept.Turns = append(kept.Turns, storedTurn{ID: turn.ID, At: turn.At.UTC().Truncate(time.Second)})
 	}
 	return kept
 }

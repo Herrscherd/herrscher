@@ -24,6 +24,7 @@ const (
 	verbLocate = "locate"
 	verbRecord = "record"
 	verbSearch = "search"
+	verbShow   = "show"
 	verbUnlink = "unlink"
 )
 
@@ -99,6 +100,8 @@ func family(needs Needs) (command.FamilyNode, error) {
 			Param(paramText, clitext.CmdParamMemorySearchText, true).
 			Param(paramRaw, clitext.CmdParamMemorySearchRaw, false).
 			Param(paramLimit, clitext.CmdParamMemorySearchLimit, false),
+		reads(verbShow, verbs.show).Core(true).Reach(contracts.UIReachAll()).
+			Param(paramKey, clitext.CmdParamMemoryLocateKey, true),
 	).Sessions(command.SessionAll).Daemon(command.DaemonIfRunning).Reconciled(false).Plugins(true)
 	if len(failures) > 0 {
 		return command.FamilyNode{}, errors.Join(failures...)

@@ -39,7 +39,7 @@ type Recalls struct {
 type pending struct {
 	counted bool
 	recalls map[string][]time.Time
-	turns   []string
+	turns   []CountedTurn
 }
 
 func (p *pending) empty() bool {
@@ -57,10 +57,10 @@ func New(needs Needs) *Recalls {
 	return recalls
 }
 
-func (r *Recalls) remember(turns []string) {
+func (r *Recalls) remember(turns []CountedTurn) {
 	r.seen = make(map[string]bool, len(turns))
 	for _, turn := range turns {
-		r.seen[turn] = true
+		r.seen[turn.ID] = true
 	}
 	r.pending = pending{recalls: make(map[string][]time.Time)}
 }
@@ -90,8 +90,8 @@ func (r *Recalls) Observe(event contracts.Event) {
 		return
 	}
 	r.seen[turn] = true
-	r.pending.turns = lastOf(append(r.pending.turns, turn))
 	moment := r.needs.Now()
+	r.pending.turns = lastOf(append(r.pending.turns, CountedTurn{ID: turn, At: moment}))
 	for _, key := range keys {
 		r.pending.recalls[key] = lastOf(append(r.pending.recalls[key], moment))
 	}
@@ -107,7 +107,7 @@ func (r *Recalls) Flush(ctx context.Context) error {
 	if r.pending.empty() {
 		return nil
 	}
-	var turns []string
+	var turns []CountedTurn
 	err := r.needs.Ledger.Change(ctx, func(counts *Counts) {
 		counts.add(r.pending)
 		turns = counts.Turns

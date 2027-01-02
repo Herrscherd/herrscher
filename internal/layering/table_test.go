@@ -113,6 +113,7 @@ func table() []shelf {
 			"core/internal/warnsink",
 			"core/language",
 			"core/localized",
+			"core/mcpname",
 			"core/outbox",
 			"core/startupsecret",
 			"core/statedir",

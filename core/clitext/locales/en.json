@@ -12174,6 +12174,17 @@
     "other": "  {{.Count}} servers of the set not measured yet, left out of the weight"
   },
   {
+    "id": "cli.mcp.list.calls",
+    "description": "Line of mcp list: MCP calls of the week, per server",
+    "one": "  1 call this week",
+    "other": "  {{.Count}} calls this week"
+  },
+  {
+    "id": "cli.mcp.list.calls_unreadable",
+    "description": "Line of mcp list: call log days that could not be read, their calls are not counted",
+    "other": "  call log unreadable for: {{.Dates}}, those days are not counted"
+  },
+  {
     "id": "cli.mcp.weight.total",
     "description": "Total line of mcp weight",
     "other": "total: {{.Tools}} tools, {{.Bytes}} bytes, {{.Tokens}} tokens"

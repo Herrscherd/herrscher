@@ -377,6 +377,12 @@ the daemon spawn processes in a loop. The
 same weight is reported in each turn's context sizes, under the tools line of
 `/context` in the terminal UI.
 
+## Cutting them for one session
+
+`herrscher mcp disable herrscher --session <session>` takes the self tools away from that session only. Its worktree files are written without the `herrscher` server on every path that provisions them: the start, a resume, a restart of the daemon and a change of the servers in use. Its launch gets no `HERRSCHER_SELF_TOOLS_BYTES`. The other sessions keep their self tools. `herrscher mcp enable herrscher --session <session>` gives them back.
+
+The switch needs a session: `--agent` and `--default` refuse the name. `enable` is refused while `HERRSCHER_SELF_TOOLS=off` or `selfTools.enabled: false` turns the declaration off for every session. A hand-edited file of a cut session is not reported as missing its entry.
+
 ## Limits
 
 - An approval question waits as long as a tool call's does.

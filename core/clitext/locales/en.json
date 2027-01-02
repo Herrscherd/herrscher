@@ -11416,7 +11416,7 @@
   {
     "id": "cli.mcp.error.reserved",
     "description": "Refusal of mcp add or import naming herrscher, the name of the self tools of the sessions",
-    "other": "herrscher is the name of the self tools of the sessions, not an MCP server"
+    "other": "{{.Name}} is the name of the self tools of the sessions, not an MCP server"
   },
   {
     "id": "cli.mcp.error.self_tools_scope",

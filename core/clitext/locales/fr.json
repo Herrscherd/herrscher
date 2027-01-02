@@ -11401,7 +11401,7 @@
   {
     "id": "cli.mcp.error.reserved",
     "description": "Refus de mcp add ou import qui nomme herrscher, le nom des outils intégrés des sessions",
-    "other": "herrscher est le nom des outils intégrés des sessions, pas un serveur MCP"
+    "other": "{{.Name}} est le nom des outils intégrés des sessions, pas un serveur MCP"
   },
   {
     "id": "cli.mcp.error.self_tools_scope",

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"io/fs"
 	"maps"
+	"path"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -57,6 +58,7 @@ type FileDiff struct {
 	After     FileFacts
 	Lines     []DiffLine
 	Truncated bool
+	Section   string
 }
 
 type fileSnapshot struct {
@@ -113,12 +115,14 @@ func diffFile(file string, before, after fileSnapshot, inBefore, inAfter bool) (
 		diff.Change = FileModified
 	}
 	if !diff.Binary && before.text != after.text {
-		diff.Lines, diff.Truncated = diffLines(before.text, after.text)
+		ops, cut := lineOps(before.text, after.text)
+		diff.Lines, diff.Truncated = keptLines(ops, cut)
+		diff.Section = changeSection(file, ops, before.text, after.text)
 	}
 	return diff, true
 }
 
-func diffLines(before, after string) ([]DiffLine, bool) {
+func lineOps(before, after string) ([]DiffLine, bool) {
 	left, right := splitDiffLines(before), splitDiffLines(after)
 	head := commonPrefixLen(left, right)
 	ops := sameLines(left[:head])
@@ -127,11 +131,38 @@ func diffLines(before, after string) ([]DiffLine, bool) {
 	middle, cut := middleLineDiff(left[:len(left)-tail], right[:len(right)-tail])
 	ops = append(ops, middle...)
 	ops = append(ops, sameLines(left[len(left)-tail:])...)
+	return ops, cut
+}
+
+func keptLines(ops []DiffLine, cut bool) ([]DiffLine, bool) {
 	kept := keepAroundChanges(ops)
 	if len(kept) > maxDiffLines {
 		return kept[:maxDiffLines], true
 	}
 	return kept, cut
+}
+
+func changeSection(file string, ops []DiffLine, before, after string) string {
+	if path.Ext(file) != ".md" {
+		return ""
+	}
+	beforeAt, afterAt := 0, 0
+	for _, op := range ops {
+		switch op.Change {
+		case LineSame:
+			beforeAt++
+			afterAt++
+		case LineRemoved:
+			return sectionAt(before, beforeAt)
+		case LineAdded:
+			return sectionAt(after, afterAt)
+		}
+	}
+	return ""
+}
+
+func sectionAt(text string, index int) string {
+	return markdownSections(splitDiffLines(text))[index]
 }
 
 func splitDiffLines(text string) []string {

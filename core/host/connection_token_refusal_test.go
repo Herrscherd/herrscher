@@ -205,7 +205,9 @@ func TestSlowReadWithTheOldTokenDoesNotRefuseTheRenewedOne(t *testing.T) {
 	slow := make(chan error, 1)
 	defer func() {
 		close(release)
-		<-slow
+		if stale := <-slow; stale != nil {
+			t.Logf("the read started with the old token ended with %v", stale)
+		}
 	}()
 	go func() { slow <- tokenRefusal(t.Context(), req, declared) }()
 	if got := nextLimitRead(t, started); got != tokenSentinel {

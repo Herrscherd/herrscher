@@ -30,7 +30,7 @@ func operatorBridges(self string, options Options) supervisor.Needs {
 		Layout:     options.Runtime,
 		SSHVersion: options.sshVersion,
 		StatePath:  options.StatePath,
-		BridgeEnv:  startupSecretEnv,
+		BridgeEnv:  func(string) []string { return startupSecretEnv() },
 		RemoteEnv:  remoteBridgeEnvNames(),
 	}
 }

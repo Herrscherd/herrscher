@@ -59,13 +59,14 @@ type Sessions interface {
 
 // Needs is everything a [Registry] is built from. Tracked reports whether git tracks a file, and LocalPerson is who signs in from this machine.
 type Needs struct {
-	Store       Store
-	Keeper      *Keeper
-	Measurer    Measurer
-	Agents      Agents
-	Sessions    Sessions
-	Tracked     func(ctx context.Context, path string) (bool, error)
-	LocalPerson string
+	Store        Store
+	Keeper       *Keeper
+	Measurer     Measurer
+	Agents       Agents
+	Sessions     Sessions
+	Tracked      func(ctx context.Context, path string) (bool, error)
+	LocalPerson  string
+	SelfToolsOff func() bool
 }
 
 // Registry is the daemon's MCP servers and what can be done with them.

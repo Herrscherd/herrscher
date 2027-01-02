@@ -2,6 +2,7 @@ package sessionview
 
 import (
 	"context"
+	"slices"
 
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 
@@ -90,4 +91,17 @@ func (v *View) stampCoordination(row *protocol.SessionRow) {
 		Role: protocol.SessionRole(view.Role), Lead: view.Lead, Reported: view.Reported,
 		Expected: view.Expected, Complete: view.Complete,
 	}
+}
+
+func (v *View) stampMCP(row *protocol.SessionRow, sets state.SessionMCPSets) {
+	mcp := &protocol.SessionMCP{
+		Servers: slices.Sorted(slices.Values(sets.Served)),
+		Off:     slices.Sorted(slices.Values(sets.Cut)),
+	}
+	if v.needs.Waits != nil {
+		if server, waiting := v.needs.Waits.WaitingFor(row.Name); waiting {
+			mcp.Wanted = &protocol.SessionMCPWanted{Server: server}
+		}
+	}
+	row.MCP = mcp
 }

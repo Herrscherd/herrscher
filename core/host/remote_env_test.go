@@ -18,7 +18,7 @@ func TestEveryBridgeEnvKeyIsAllowedOrRemovedForRemoteRuns(t *testing.T) {
 	t.Setenv(startupsecret.AnnounceKeyVar, "announce-value")
 
 	specs := []command.Spec{{Path: []string{"session", "list"}}}
-	produced := hubBridgeEnv(specs, operatorRegistryForTest(t).Index().Verb, 128, "core", true, true)
+	produced := slices.Concat(hubBridgeEnv(specs, operatorRegistryForTest(t).Index().Verb, true, true), selfToolsBridgeEnv(128, "core"))
 	gateway, announce := startupsecret.Gateway.EnvPairs(), startupsecret.AnnounceKey.EnvPairs()
 	produced = append(produced, gateway...)
 	produced = append(produced, announce...)

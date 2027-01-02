@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/Herrscherd/herrscher/core/internal/mcp"
+	"github.com/Herrscherd/herrscher/core/selftools"
 )
 
 // Target is who a change of use is for: an agent, a session, or the default of the agents that choose nothing. The zero Target is the server itself.
@@ -40,6 +41,9 @@ func (r *Registry) setUse(ctx context.Context, name string, target Target, use b
 	if !target.single() {
 		return refuse(RefusedTargets, name)
 	}
+	if name == selftools.ServerName {
+		return r.setSelfTools(ctx, target, use)
+	}
 	store := r.needs.Store
 	switch {
 	case target.Agent != "":
@@ -57,6 +61,21 @@ func (r *Registry) setUse(ctx context.Context, name string, target Target, use b
 	}
 	_, err := r.update(name, func(server *mcp.Record) { setEnabled(server, use) })
 	return err
+}
+
+func (r *Registry) setSelfTools(ctx context.Context, target Target, use bool) error {
+	if target.Session == "" {
+		return refuse(RefusedSelfToolsScope, selftools.ServerName)
+	}
+	if use && r.needs.SelfToolsOff != nil && r.needs.SelfToolsOff() {
+		return refuse(RefusedSelfToolsOff, selftools.ServerName)
+	}
+	if err := r.needs.Sessions.Known(target.Session); err != nil {
+		return err
+	}
+	return r.changeUse(ctx, selftools.ServerName, func() error {
+		return r.needs.Store.SetSessionMCPCut(target.Session, selftools.ServerName, !use)
+	})
 }
 
 func (r *Registry) changeUse(ctx context.Context, name string, change func() error) error {

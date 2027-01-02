@@ -178,7 +178,7 @@ func (w Workspaces) inputFor(profile Agent, selection MCPSelection, worktree, he
 		hooks:     true,
 		hookWait:  w.HookWait,
 		required:  profile.Backend != "" && profile.Backend == profile.launchedBackend(),
-		selfTools: !w.SelfToolsOff,
+		selfTools: !w.SelfToolsOff && !selection.SelfToolsOff,
 		servers:   selection.Servers,
 		persona:   persona,
 		user:      user,
@@ -547,7 +547,7 @@ type SessionWorkspace struct {
 
 // ProvisionMCP refreshes the MCP servers of a session without an agent: the backend of the session writes its files for the selected servers.
 func (w Workspaces) ProvisionMCP(ctx context.Context, session SessionWorkspace) error {
-	input := workspaceInput{worktree: session.Worktree, bin: SelfBin(), hooks: session.Approvals, hookWait: w.HookWait, selfTools: !w.SelfToolsOff, servers: session.Selection.Servers}
+	input := workspaceInput{worktree: session.Worktree, bin: SelfBin(), hooks: session.Approvals, hookWait: w.HookWait, selfTools: !w.SelfToolsOff && !session.Selection.SelfToolsOff, servers: session.Selection.Servers}
 	return installWorkspace(ctx, session.Kind, session.Selection, input, nil)
 }
 

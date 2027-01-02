@@ -63,6 +63,11 @@ func (s Sessions) ActiveMCPNames(agentName, parent, session string) []string {
 	return s.Store.ActiveMCPNames(agentName, parent, session)
 }
 
+// SelfToolsCut tells whether the session named name has cut the herrscher tools of its own.
+func (s Sessions) SelfToolsCut(name string) bool {
+	return s.Store.SelfToolsCut(name)
+}
+
 // CaptureMCPUse returns what puts the MCP sets back as they are now.
 func (s Sessions) CaptureMCPUse() func() error {
 	previous := s.Store.CaptureMCPUse()

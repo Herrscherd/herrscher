@@ -77,7 +77,7 @@ func TestRemoteBridgeRunsOverSSHWithTheRemoteBinary(t *testing.T) {
 
 func TestRemoteBridgeArgvNeverCarriesTheGatewayToken(t *testing.T) {
 	s := remoteSupervisor(t)
-	s.needs.BridgeEnv = func() []string {
+	s.needs.BridgeEnv = func(string) []string {
 		return []string{gatewayURLVar + "=https://gw", gatewayTokenVar + "=" + secretToken}
 	}
 	cmd, err := s.bridgeCommand(context.Background(), Session{Name: "s1", ChannelID: "c1", Command: "banyan", Host: "build1", Dir: "/srv/work/s1"})
@@ -94,7 +94,7 @@ func TestRemoteBridgeArgvNeverCarriesTheGatewayToken(t *testing.T) {
 
 func TestRemoteBridgeSendsItsEnvironmentOnStdin(t *testing.T) {
 	s := remoteSupervisor(t)
-	s.needs.BridgeEnv = func() []string {
+	s.needs.BridgeEnv = func(string) []string {
 		return []string{gatewayURLVar + "=https://gw", gatewayTokenVar + "=" + secretToken}
 	}
 	ctx, cancel := context.WithCancel(context.Background())

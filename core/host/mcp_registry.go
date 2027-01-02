@@ -27,15 +27,16 @@ func mountMCPFamily(reg *cli.Registry, messages *clitext.Messages, lang language
 	return reg.MountNative(node)
 }
 
-func newMCPRegistry(agents mcpAgents, sessions mcpSessions, keeper *mcpregistry.Keeper, measurer mcpregistry.Measurer) *mcpregistry.Registry {
+func newMCPRegistry(agents mcpAgents, sessions mcpSessions, keeper *mcpregistry.Keeper, measurer mcpregistry.Measurer, selfToolsOff func() bool) *mcpregistry.Registry {
 	return mcpregistry.New(mcpregistry.Needs{
-		Store:       sessions.Store,
-		Keeper:      keeper,
-		Measurer:    measurer,
-		Agents:      agents,
-		Sessions:    sessions,
-		Tracked:     agent.IsTrackedFile,
-		LocalPerson: authz.LocalPersonID,
+		Store:        sessions.Store,
+		Keeper:       keeper,
+		Measurer:     measurer,
+		Agents:       agents,
+		Sessions:     sessions,
+		Tracked:      agent.IsTrackedFile,
+		LocalPerson:  authz.LocalPersonID,
+		SelfToolsOff: selfToolsOff,
 	})
 }
 

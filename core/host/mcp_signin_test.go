@@ -76,6 +76,7 @@ type signInFixture struct {
 	store    *state.State
 	keeper   *mcpregistry.Keeper
 	arrivals *signinwait.Arrivals
+	holds    *signinwait.Holds
 	notice   *recordedSignInNotice
 	driver   *live.Session
 	agent    standInAgent
@@ -100,16 +101,16 @@ func newSpokenSignInFixture(t *testing.T, wait time.Duration, spoken i18n.Langua
 		t.Fatalf("AddSession: %v", err)
 	}
 	notice := &recordedSignInNotice{announced: make(chan string, 8)}
-	keeper, arrivals := testKeeper(t), signinwait.NewArrivals()
+	keeper, arrivals, holds := testKeeper(t), signinwait.NewArrivals(), signinwait.NewHolds()
 	tap, agent := &socketTap{}, newStandInAgent()
 	driver := testDriver(driverNeeds{
 		name:       "alpha",
 		language:   func() i18n.Language { return spoken },
 		link:       agent.link(),
 		publish:    tap.record,
-		signInDesk: &signInDesk{sessions: mcpview.Sessions{Store: store}, catalog: mcpregistry.NewCatalog(store, keeper), arrivals: arrivals, notice: notice, limit: wait},
+		signInDesk: &signInDesk{sessions: mcpview.Sessions{Store: store}, catalog: mcpregistry.NewCatalog(store, keeper), arrivals: arrivals, holds: holds, notice: notice, limit: wait},
 	})
-	return signInFixture{store: store, keeper: keeper, arrivals: arrivals, notice: notice, driver: driver, agent: agent, tap: tap}
+	return signInFixture{store: store, keeper: keeper, arrivals: arrivals, holds: holds, notice: notice, driver: driver, agent: agent, tap: tap}
 }
 
 func noticeEvents(events []contracts.Event, code contracts.Code) []contracts.Event {

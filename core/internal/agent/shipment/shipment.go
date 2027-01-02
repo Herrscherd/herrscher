@@ -75,7 +75,7 @@ type serversWire struct {
 
 // PackServers returns the selected MCP servers of a session without an agent, for the backend kind.
 func PackServers(kind string, selection agent.MCPSelection, selfToolsOff bool) (io.Reader, error) {
-	payload, err := json.Marshal(serversWire{Kind: kind, Servers: selection.Servers, SelfToolsOff: selfToolsOff})
+	payload, err := json.Marshal(serversWire{Kind: kind, Servers: selection.Servers, SelfToolsOff: selfToolsOff || selection.SelfToolsOff})
 	if err != nil {
 		return nil, err
 	}

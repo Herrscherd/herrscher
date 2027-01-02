@@ -87,8 +87,8 @@ on another host. A failed launch never removes a worktree it took over.
 
 `herrscher session list --json` gives one row per session. Beside the fields that
 were there before, each row may carry the fields below. Every one of them is read
-from the state or the transcript the daemon already keeps: none calls the forge or
-a gateway to fill it in.
+from the state, the transcript or the memory the daemon already keeps: none calls the
+forge, a gateway or a keeper to fill it in.
 
 - `taskDone` is `true` once the session's report reached its parent. The mark is set
   only when the delivery succeeds: a report the parent never received leaves it unset.
@@ -121,6 +121,15 @@ a gateway to fill it in.
   made before this field existed (there is no migration, so they stay without a date).
   A binding removed with `session unfollow` takes its date with it, and following again
   records a new one. The whole list is omitted when no gateway is bound.
+- `mcp` gives the MCP servers of the session, and it is present on every row. `servers`
+  lists the registered servers the session holds, sorted by name, before its own cuts:
+  a server cut for this session stays in `servers` and is also listed in `off`. A
+  session without an agent of its own holds the set of its parent. `off` lists the
+  names the session cut, herrscher included, sorted by name. Both arrays are `[]` when
+  empty. `wanted` is `{"server": name}`, the first server a held turn of the session
+  waits for a sign in to. It is shown only while a turn is held for that connection,
+  and it is omitted otherwise: the wait lives in the daemon's memory, so a daemon
+  restart clears it until the session asks again.
 - `usage.last_reply_at` is the date of the last complete final reply of the session,
   read from its transcript. It is omitted when the session has no complete reply yet,
   or when that last reply has no date in its transcript entry: an older date is never

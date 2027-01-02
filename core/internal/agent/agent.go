@@ -135,6 +135,7 @@ type Agent struct {
 	StablePrefixValue    string
 	MCPNotice            string
 	MCPSource            MCPSource
+	SelfToolsOff         bool
 	resumeTestBreakpoint func(rel string) error
 }
 

@@ -339,10 +339,16 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 		Metrics:    monitor.Metrics(),
 		AgentsRoot: statedir.Agents(options.StatePath),
 		StatePath:  options.StatePath,
-		BridgeEnv: sync.OnceValue(func() []string {
-			measured := selfTools()
-			return hubBridgeEnv(renderedSpecs(reg, options.Language, log), verbOf, measured.TurnBytes(), measured.Exposure, contextDelta, stablePrefix)
-		}),
+		BridgeEnv: bridgeEnvOf(
+			sync.OnceValue(func() []string {
+				return hubBridgeEnv(renderedSpecs(reg, options.Language, log), verbOf, contextDelta, stablePrefix)
+			}),
+			sync.OnceValue(func() []string {
+				measured := selfTools()
+				return selfToolsBridgeEnv(measured.TurnBytes(), measured.Exposure)
+			}),
+			store.SelfToolsCut,
+		),
 		RemoteEnv: remoteBridgeEnvNames(),
 		Failed:    newSessionFailures(store, sessions, languages, shells).report,
 	}

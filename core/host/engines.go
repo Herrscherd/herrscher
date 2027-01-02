@@ -198,6 +198,7 @@ func newHostEngines(ctx context.Context, assembled registryAssembly) *hostEngine
 			mcpSessions{Sessions: mcpview.Sessions{Store: hostState}, table: sessions, folders: folders},
 			keeper,
 			mcpweight.NewMeasurer(mcpweight.InheritOnly(mcpregistry.ProbeEnvironment()...)),
+			func() bool { return options.workspaces.SelfToolsOff },
 		),
 		ui: newInterfaceNeeds(assembled.registry, options, hostState, partDir, carried.families.Names),
 	}

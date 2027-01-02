@@ -91,6 +91,9 @@ const (
 	MCPEnabledDefault        = "cli.mcp.enabled.default"
 	MCPDisabledDefault       = "cli.mcp.disabled.default"
 	MCPErrScope              = "cli.mcp.error.scope"
+	MCPErrReserved           = "cli.mcp.error.reserved"
+	MCPErrSelfToolsScope     = "cli.mcp.error.self_tools_scope"
+	MCPErrSelfToolsOff       = "cli.mcp.error.self_tools_off"
 	MCPErrRefresh            = "cli.mcp.error.refresh"
 	MCPErrRollback           = "cli.mcp.error.rollback"
 	MCPErrRollbackAlso       = "cli.mcp.error.rollback_also"
@@ -219,6 +222,9 @@ func mcpKeys() map[Key][]string {
 		MCPEnabledDefault:         {ParamName},
 		MCPDisabledDefault:        {ParamName},
 		MCPErrScope:               nil,
+		MCPErrReserved:            {ParamName},
+		MCPErrSelfToolsScope:      nil,
+		MCPErrSelfToolsOff:        nil,
 		MCPErrRefresh:             {ParamSession},
 		MCPErrRollback:            nil,
 		MCPErrRollbackAlso:        nil,

@@ -11414,6 +11414,21 @@
     "other": "MCP server {{.Name}} is removed from the default set of sessions without agent"
   },
   {
+    "id": "cli.mcp.error.reserved",
+    "description": "Refusal of mcp add or import naming herrscher, the name of the self tools of the sessions",
+    "other": "{{.Name}} is the name of the self tools of the sessions, not an MCP server"
+  },
+  {
+    "id": "cli.mcp.error.self_tools_scope",
+    "description": "Refusal of mcp enable or disable --name=herrscher without --session",
+    "other": "the self tools are switched for one session only: add --session=<session>"
+  },
+  {
+    "id": "cli.mcp.error.self_tools_off",
+    "description": "Refusal of mcp enable --name=herrscher --session when the self tools are off for every session",
+    "other": "the self tools are off for every session: switch them on in the configuration first"
+  },
+  {
     "id": "cli.mcp.error.scope",
     "description": "Refusal of mcp enable or disable naming more than one of --agent, --session and --default",
     "other": "choose one scope: --agent, --session or --default"

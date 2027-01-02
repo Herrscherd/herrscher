@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/Herrscherd/herrscher/core/internal/mcp"
+	"github.com/Herrscherd/herrscher/core/selftools"
 )
 
 const shortestMaskedValue = 4
@@ -40,6 +41,9 @@ func (r *Registry) Add(ctx context.Context, declared Declaration) error {
 }
 
 func register(declared Declaration, origin string) (registration, error) {
+	if declared.Name == selftools.ServerName {
+		return registration{}, refuse(RefusedReserved, declared.Name)
+	}
 	transport, ok := transportOf(declared)
 	if !ok {
 		return registration{}, refuse(RefusedTransport, transport)

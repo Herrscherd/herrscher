@@ -65,6 +65,7 @@ func (d *Desk) provisionAgent(ctx context.Context, request Request) (Outcome, er
 func (d *Desk) serve(ctx context.Context, profile agent.Agent, session Session, scope Scope) (agent.Agent, agent.MCPSelection, error) {
 	profile.Role = agent.DelegationRole(session.Parent)
 	profile.MCPSource = d.needs.Source(ctx, scope).Once()
+	profile.SelfToolsOff = d.needs.Sessions.SelfToolsCut(session.Name)
 	selection, err := profile.SelectMCP(profile.Role)
 	if err != nil {
 		return agent.Agent{}, agent.MCPSelection{}, err
@@ -99,7 +100,7 @@ func (d *Desk) provisionBare(ctx context.Context, request Request) (Outcome, err
 }
 
 func (d *Desk) selectBare(ctx context.Context, session Session, scope Scope) (agent.MCPSelection, error) {
-	return agent.Agent{MCPSource: d.needs.Source(ctx, scope)}.SelectMCP(agent.DelegationRole(session.Parent))
+	return agent.Agent{MCPSource: d.needs.Source(ctx, scope), SelfToolsOff: d.needs.Sessions.SelfToolsCut(session.Name)}.SelectMCP(agent.DelegationRole(session.Parent))
 }
 
 func (d *Desk) hookFailure(session string, err error) error {

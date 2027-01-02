@@ -7,7 +7,6 @@ import (
 	"slices"
 
 	"github.com/Herrscherd/herrscher/core/declaration"
-	"github.com/Herrscherd/herrscher/core/internal/mcp"
 )
 
 // Found is a file of a provider that declares servers the import would register: Servers are their names, sorted.
@@ -68,13 +67,17 @@ func readServers(file string) ([]string, error) {
 	if err != nil {
 		return nil, refuseFor(err, RefusedImportParse, file)
 	}
-	return serverNames(servers), nil
+	added, err := registrationsOf(servers, file)
+	if err != nil {
+		return nil, err
+	}
+	return namesOf(added), nil
 }
 
-func serverNames(servers []mcp.Server) []string {
-	names := make([]string, 0, len(servers))
-	for idx := range servers {
-		names = append(names, servers[idx].Name)
+func namesOf(added []registration) []string {
+	names := make([]string, 0, len(added))
+	for idx := range added {
+		names = append(names, added[idx].record.Name)
 	}
 	return names
 }

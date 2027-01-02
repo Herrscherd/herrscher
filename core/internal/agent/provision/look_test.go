@@ -5,11 +5,15 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/launch"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/provisionview"
 )
 
-const providerRel = ".mcp.json"
+const providerRel = backendfixture.WorkspaceFile
 
 func anyKindFile(string) (string, bool) { return providerRel, true }
 
@@ -95,5 +99,22 @@ func TestLookFilesReportsAFailedFileForASessionOfAnUnknownAgent(t *testing.T) {
 	looks := bench.desk().LookFiles(t.Context(), anyKindFile)
 	if len(looks) != 1 || looks[0].Look.State != agent.FileFailed {
 		t.Fatalf("looks = %+v, want one failed look for the unknown agent", looks)
+	}
+}
+
+func TestLookFilesAcceptsASessionWithoutAgentServerNorApprovalsThatHasNoFile(t *testing.T) {
+	bench := newBench(t, "")
+	bench.needs.Sessions = provisionview.Sessions{Store: bench.store, Vendors: launch.New(bench.world.Needs("banyan")), Gated: func(string) bool { return true }}
+	bare := state.Session{Name: "bare", Vendor: "banyan", Worktree: t.TempDir(), Person: authz.LocalPersonID}
+	if err := bench.store.AddSessionInSlot(bare, nil); err != nil {
+		t.Fatal(err)
+	}
+	bench.add(t, state.Session{Name: "asking", Vendor: "banyan", Worktree: t.TempDir()})
+	states := make(map[agent.FileState]int)
+	for _, file := range bench.desk().LookFiles(t.Context(), anyKindFile) {
+		states[file.Look.State]++
+	}
+	if states[agent.FileCurrent] != 1 || states[agent.FileStale] != 1 {
+		t.Fatalf("states = %v, want the bare session current and the one that asks for approvals stale", states)
 	}
 }

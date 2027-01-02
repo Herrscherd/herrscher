@@ -74,17 +74,20 @@ func unreadKey(cause error) clitext.Key {
 	if !ok {
 		return clitext.MCPDiscoverRead
 	}
-	if refused.Refusal == mcpregistry.RefusedImportLink {
-		return clitext.MCPDiscoverLink
+	sentences := []struct {
+		refusal mcpregistry.Refusal
+		key     clitext.Key
+	}{
+		{mcpregistry.RefusedImportRead, clitext.MCPDiscoverRead},
+		{mcpregistry.RefusedImportLink, clitext.MCPDiscoverLink},
+		{mcpregistry.RefusedImportNotFile, clitext.MCPDiscoverNotFile},
+		{mcpregistry.RefusedImportTooLarge, clitext.MCPDiscoverTooLarge},
+		{mcpregistry.RefusedImportParse, clitext.MCPDiscoverParse},
 	}
-	if refused.Refusal == mcpregistry.RefusedImportNotFile {
-		return clitext.MCPDiscoverNotFile
+	for _, sentence := range sentences {
+		if sentence.refusal == refused.Refusal {
+			return sentence.key
+		}
 	}
-	if refused.Refusal == mcpregistry.RefusedImportTooLarge {
-		return clitext.MCPDiscoverTooLarge
-	}
-	if refused.Refusal == mcpregistry.RefusedImportParse {
-		return clitext.MCPDiscoverParse
-	}
-	return clitext.MCPDiscoverRead
+	return clitext.MCPDiscoverRefused
 }

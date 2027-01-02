@@ -54,8 +54,8 @@ func resolveRecord(ctx context.Context, record mcp.Record, keeper *Keeper, renew
 	return resolve(ctx, record, keeper, env, heldOf(values, record), renew)
 }
 
-func resolve(ctx context.Context, record mcp.Record, keeper *Keeper, env map[string]string, kept heldTokens, renew bool) (mcp.Server, error) {
-	server := mcp.Server{
+func recordedServer(record mcp.Record, env map[string]string) mcp.Server {
+	return mcp.Server{
 		Name:     record.Name,
 		Type:     record.Transport,
 		URL:      record.URL,
@@ -65,6 +65,10 @@ func resolve(ctx context.Context, record mcp.Record, keeper *Keeper, env map[str
 		Disabled: record.Status == mcp.StatusDisabled,
 		OAuth:    record.OAuth != nil,
 	}
+}
+
+func resolve(ctx context.Context, record mcp.Record, keeper *Keeper, env map[string]string, kept heldTokens, renew bool) (mcp.Server, error) {
+	server := recordedServer(record, env)
 	if server.Disabled {
 		return server, nil
 	}

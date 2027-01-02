@@ -160,6 +160,7 @@ func (q *TrackedQuestions) begin(key trackedQuestionKey, asked, wanted string) (
 	return pending, true
 }
 
+// Pending reports whether the operator still has to answer about the file name of worktree.
 func (q *TrackedQuestions) Pending(worktree, name string) bool {
 	if q == nil {
 		return false

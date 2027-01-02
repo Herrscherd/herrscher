@@ -105,13 +105,17 @@ func TestMCPDiscoverNamesAFileItCannotReadAndKeepsTheOthers(t *testing.T) {
 		phrase  string
 	}{
 		"malformed": {
-			rel:     ".fake/bad.json",
-			prepare: func(t *testing.T, home string) { placedAt(t, home, ".fake/bad.json", `{"mcpServers":`) },
-			phrase:  "no valid server",
+			rel: ".fake/bad.json",
+			prepare: func(t *testing.T, home string) {
+				t.Helper()
+				placedAt(t, home, ".fake/bad.json", `{"mcpServers":`)
+			},
+			phrase: "no valid server",
 		},
 		"too large": {
 			rel: ".fake/big.json",
 			prepare: func(t *testing.T, home string) {
+				t.Helper()
 				placedAt(t, home, ".fake/big.json", `{"mcpServers":{}}`+strings.Repeat(" ", 1<<20))
 			},
 			phrase: "too large",
@@ -119,12 +123,21 @@ func TestMCPDiscoverNamesAFileItCannotReadAndKeepsTheOthers(t *testing.T) {
 		"symbolic link": {
 			rel: ".fake/link.json",
 			prepare: func(t *testing.T, home string) {
+				t.Helper()
 				target := placedAt(t, home, ".fake/target.json", `{"mcpServers":{"linked":{"command":"l"}}}`)
-				if err := os.Symlink(target, filepath.Join(home, ".fake/link.json")); err != nil {
+				if err := os.Symlink(target, filepath.Join(home, ".fake", "link.json")); err != nil {
 					t.Fatal(err)
 				}
 			},
 			phrase: "symbolic link",
+		},
+		"reserved name": {
+			rel: ".fake/reserved.json",
+			prepare: func(t *testing.T, home string) {
+				t.Helper()
+				placedAt(t, home, ".fake/reserved.json", `{"mcpServers":{"herrscher":{"command":"h"},"ok":{"command":"o"}}}`)
+			},
+			phrase: "the import would refuse",
 		},
 	}
 	for name, tc := range cases {
@@ -180,7 +193,7 @@ func TestMCPDiscoverDoesNotListANameTheImportRefuses(t *testing.T) {
 	if rows := discoveredJSON(t, desk); len(rows) != 0 {
 		t.Fatalf("rows = %+v, want the file left out whole when one name is refused", rows)
 	}
-	if _, err := desk.run(t, "import", args{"from": filepath.Join(desk.home, ".fake/name.json")}); err == nil {
+	if _, err := desk.run(t, "import", args{"from": filepath.Join(desk.home, ".fake", "name.json")}); err == nil {
 		t.Fatal("the import accepted the name discover left out")
 	}
 }
@@ -216,7 +229,7 @@ func listedText(t *testing.T, d *desk) string {
 func treeOf(t *testing.T, home string) []string {
 	t.Helper()
 	var tree []string
-	err := filepath.WalkDir(home, func(path string, entry os.DirEntry, err error) error {
+	err := filepath.WalkDir(home, func(path string, _ os.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}

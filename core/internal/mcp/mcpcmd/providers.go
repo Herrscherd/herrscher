@@ -24,6 +24,7 @@ const (
 // ProviderState is how far a provider file is from what the sessions of this machine would write, in increasing severity.
 type ProviderState int
 
+// The states of a provider file, from the one that needs nothing to the one that needs the operator most.
 const (
 	ProviderCurrent ProviderState = iota + 1
 	ProviderStale
@@ -119,9 +120,9 @@ func stateName(state ProviderState) string {
 		return stateConsent
 	case ProviderFailed:
 		return stateFailed
-	default:
-		return stateCurrent
+	case ProviderCurrent:
 	}
+	return stateCurrent
 }
 
 func stateKey(state string) clitext.Key {

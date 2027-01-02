@@ -51,6 +51,7 @@ const (
 	MCPDiscoverNotFile       = "cli.mcp.discover.not_file"
 	MCPDiscoverTooLarge      = "cli.mcp.discover.too_large"
 	MCPDiscoverParse         = "cli.mcp.discover.parse"
+	MCPDiscoverRefused       = "cli.mcp.discover.refused"
 	MCPProvidersLine         = "cli.mcp.providers.line"
 	MCPProvidersNone         = "cli.mcp.providers.none"
 	MCPProvidersTracked      = "cli.mcp.providers.tracked"
@@ -203,6 +204,7 @@ func mcpKeys() map[Key][]string {
 		MCPProvidersConsentState:  nil,
 		MCPProvidersFailedState:   nil,
 		MCPDiscoverParse:          {ParamLabel},
+		MCPDiscoverRefused:        {ParamLabel},
 		MCPListLine:               {ParamName, ParamTransport, ParamStatus},
 		MCPListEnv:                {ParamNames},
 		MCPListCause:              nil,

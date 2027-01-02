@@ -118,11 +118,13 @@ func newHostEngines(ctx context.Context, assembled registryAssembly) *hostEngine
 	})
 	homes := assembled.admins.desk(messages)
 	asked := newConsent(messages, options.languageSource(), options.Warnings, hostState, agents, assembled.approvals)
+	servers := mcpregistry.NewCatalog(hostState, keeper)
 	folders := provision.New(provision.Needs{
 		Agents:     agents,
 		Sessions:   provisionview.Sessions{Store: hostState, Vendors: chooser, Gated: approval.Gates(ungatedBackend).Gated},
 		Hosts:      placer,
-		Source:     sessionMCPSource(mcpregistry.NewCatalog(hostState, keeper)),
+		Source:     sessionMCPSource(servers),
+		Recorded:   recordedMCPSource(servers),
 		Workspaces: options.workspaces,
 		Consent:    asked.AllowsTracked,
 		Messages:   messages,

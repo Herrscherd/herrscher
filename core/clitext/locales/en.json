@@ -10834,6 +10834,11 @@
     "other": "{{.Label}}: the file declares no valid server, so none is listed"
   },
   {
+    "id": "cli.mcp.discover.refused",
+    "description": "Line of mcp discover for a provider file the import would refuse for one of its servers, Label is its path under ~",
+    "other": "{{.Label}}: the import would refuse one of its servers, so none is listed"
+  },
+  {
     "id": "cli.mcp.providers.line",
     "description": "One provider of mcp providers, Name its display name, Label its file in the worktree, State its state",
     "other": "{{.Name}}: {{.Label}} is {{.State}}"

@@ -12,6 +12,7 @@ import (
 // FileState is what a provider file of a worktree holds against what its session would write, ordered by severity.
 type FileState int
 
+// The states of a provider file, from the one that needs nothing to the one that needs the operator most.
 const (
 	FileCurrent FileState = iota + 1
 	FileStale
@@ -32,27 +33,40 @@ type SessionFile struct {
 	Look FileLook
 }
 
-// LookAtFile compares the provider file rel of worktree with the content its session would write, without writing anything. A file that cannot be read, or whose footprint does not match, is failed; a tracked file with a question open is waiting for consent; a file that differs from expected is stale.
-func LookAtFile(ctx context.Context, worktree, rel string, expected []byte, questions *TrackedQuestions) FileLook {
+// ExpectedFile is the content a session would write into a provider file. Optional is a session that is served without the file, so its absence is not a difference.
+type ExpectedFile struct {
+	Content  []byte
+	Optional bool
+}
+
+// LookAtFile compares the provider file rel of worktree with the content its session would write, without writing anything. A tracked file with a question open is waiting for consent, and one this machine never wrote is left to the repository, so it is current. Any other file that cannot be read, or whose footprint does not match, is failed, and one that differs from expected is stale.
+func LookAtFile(ctx context.Context, worktree, rel string, expected ExpectedFile, questions *TrackedQuestions) FileLook {
 	look := FileLook{Rel: rel, State: FileFailed}
 	tracked, err := trackedProviderFiles(ctx, worktree, []string{rel})
 	if err != nil {
 		return look
 	}
-	current, err := readProviderFile(worktree, rel)
-	if err != nil {
+	look.Tracked = len(tracked) > 0
+	if look.Tracked && questions.Pending(worktree, tracked[0].name) {
+		look.State = FileConsent
 		return look
 	}
-	look.Tracked = len(tracked) > 0
-	switch {
-	case look.Tracked && questions.Pending(worktree, tracked[0].name):
-		look.State = FileConsent
-	case !bytes.Equal(current, expected):
-		look.State = FileStale
-	default:
-		look.State = FileCurrent
-	}
+	look.State = stateOfFile(worktree, rel, expected, look.Tracked)
 	return look
+}
+
+func stateOfFile(worktree, rel string, expected ExpectedFile, tracked bool) FileState {
+	current, err := readProviderFile(worktree, rel)
+	if _, foreign := errors.AsType[*ForeignFileError](err); foreign && tracked {
+		return FileCurrent
+	}
+	if err != nil {
+		return FileFailed
+	}
+	if bytes.Equal(current, expected.Content) || current == nil && expected.Optional {
+		return FileCurrent
+	}
+	return FileStale
 }
 
 func readProviderFile(worktree, rel string) ([]byte, error) {
@@ -62,7 +76,8 @@ func readProviderFile(worktree, rel string) ([]byte, error) {
 		if err != nil {
 			return err
 		}
-		if err := checkFootprint(home, rel, recorded, nil); err != nil {
+		err = checkFootprint(home, rel, recorded, nil)
+		if err != nil {
 			return err
 		}
 		content, err = home.read(rel)

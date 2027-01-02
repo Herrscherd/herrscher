@@ -35,7 +35,7 @@ type Needs struct {
 	Ungated       func(vendor string) error
 	CommandSocket func(session string) string
 	SessionToken  func(session string) string
-	BridgeEnv     func() []string
+	BridgeEnv     func(session string) []string
 	RemoteEnv     []string
 	LocalPrepare  func(ctx context.Context, sess Session)
 	Failed        func(sess Session, stage Stage, err error)
@@ -62,9 +62,9 @@ func New(ctx context.Context, needs Needs) *Supervisor {
 	return sup
 }
 
-func (s *Supervisor) bridgeEnv() []string {
+func (s *Supervisor) bridgeEnv(session string) []string {
 	if s.needs.BridgeEnv == nil {
 		return nil
 	}
-	return s.needs.BridgeEnv()
+	return s.needs.BridgeEnv(session)
 }

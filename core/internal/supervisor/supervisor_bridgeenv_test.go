@@ -16,7 +16,7 @@ func TestBridgeCommandCarriesTheGatewayPairInItsEnvironment(t *testing.T) {
 	s := New(context.Background(), Needs{
 		Bin:       "herrscher",
 		Layout:    testLayout(t),
-		BridgeEnv: func() []string { return []string{gatewayURLVar + "=https://gw", gatewayTokenVar + "=" + secretToken} },
+		BridgeEnv: func(string) []string { return []string{gatewayURLVar + "=https://gw", gatewayTokenVar + "=" + secretToken} },
 	})
 
 	cmd, err := s.bridgeCommand(context.Background(), Session{Name: "main", ChannelID: "c1", Command: "banyan"})
@@ -41,7 +41,7 @@ func TestBridgeArgvNeverCarriesTheGatewayToken(t *testing.T) {
 	s := New(context.Background(), Needs{
 		Bin:       "herrscher",
 		Layout:    testLayout(t),
-		BridgeEnv: func() []string { return []string{gatewayURLVar + "=https://gw", gatewayTokenVar + "=" + secretToken} },
+		BridgeEnv: func(string) []string { return []string{gatewayURLVar + "=https://gw", gatewayTokenVar + "=" + secretToken} },
 	})
 
 	sess := Session{

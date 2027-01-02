@@ -11399,6 +11399,21 @@
     "other": "le serveur MCP {{.Name}} est retiré de l'ensemble par défaut des sessions sans agent"
   },
   {
+    "id": "cli.mcp.error.reserved",
+    "description": "Refus de mcp add ou import qui nomme herrscher, le nom des outils intégrés des sessions",
+    "other": "herrscher est le nom des outils intégrés des sessions, pas un serveur MCP"
+  },
+  {
+    "id": "cli.mcp.error.self_tools_scope",
+    "description": "Refus de mcp enable ou disable --name=herrscher sans --session",
+    "other": "les outils intégrés se règlent pour une seule session : ajoutez --session=<session>"
+  },
+  {
+    "id": "cli.mcp.error.self_tools_off",
+    "description": "Refus de mcp enable --name=herrscher --session quand les outils intégrés sont éteints pour toutes les sessions",
+    "other": "les outils intégrés sont éteints pour toutes les sessions : rallumez-les d'abord dans la configuration"
+  },
+  {
     "id": "cli.mcp.error.scope",
     "description": "Refusal of mcp enable or disable naming more than one of --agent, --session and --default",
     "other": "choisissez une seule portée : --agent, --session ou --default"

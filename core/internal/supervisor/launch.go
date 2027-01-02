@@ -96,7 +96,7 @@ func (s *Supervisor) bridgeCommand(ctx context.Context, sess Session) (*exec.Cmd
 	cmd := exec.CommandContext(ctx, s.needs.Bin, args...)
 	configureBridgeCommand(ctx, cmd)
 	cmd.Dir = sess.Dir
-	cmd.Env = append(gitenv.Environ(), s.bridgeEnv()...)
+	cmd.Env = append(gitenv.Environ(), s.bridgeEnv(sess.Name)...)
 	cmd.Env = append(cmd.Env, envx.SessionVar+"="+sess.Name)
 	if s.needs.SessionToken != nil {
 		cmd.Env = append(cmd.Env, envx.SessionTokenVar+"="+s.needs.SessionToken(sess.Name))

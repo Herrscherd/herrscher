@@ -147,7 +147,7 @@ func (s *Supervisor) prepareRemote(ctx context.Context, sess Session) (*exec.Cmd
 
 func (s *Supervisor) remoteEnvBlock(sess Session, remoteDir string) string {
 	env := make(map[string]string)
-	for _, kv := range s.bridgeEnv() {
+	for _, kv := range s.bridgeEnv(sess.Name) {
 		if k, v, ok := strings.Cut(kv, "="); ok && slices.Contains(s.needs.RemoteEnv, k) {
 			env[k] = v
 		}

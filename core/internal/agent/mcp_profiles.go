@@ -36,11 +36,12 @@ func DelegationRole(parent string) string {
 
 // MCPSelection is the set of MCP servers a session keeps for its role.
 type MCPSelection struct {
-	Role    string
-	Applied bool
-	Kept    []string
-	Dropped []string
-	Servers []MCPServer
+	Role         string
+	Applied      bool
+	Kept         []string
+	Dropped      []string
+	Servers      []MCPServer
+	SelfToolsOff bool
 }
 
 // UnknownProfileServerError reports a profile that names a server the MCP registry does not declare.
@@ -115,6 +116,12 @@ func checkRole(role string) error {
 }
 
 func (a Agent) selectFrom(role string, declared []MCPServer) (MCPSelection, error) {
+	selection, err := a.selectServers(role, declared)
+	selection.SelfToolsOff = a.SelfToolsOff
+	return selection, err
+}
+
+func (a Agent) selectServers(role string, declared []MCPServer) (MCPSelection, error) {
 	profiles, err := a.readMCPProfiles()
 	if err != nil {
 		return MCPSelection{}, err

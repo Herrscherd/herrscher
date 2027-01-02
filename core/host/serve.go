@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"time"
 
@@ -203,13 +204,10 @@ func applyHubDefaults(store *state.State, opts Options) {
 	store.ApplyDefaults(seed, opts.Workspace, opts.Source)
 }
 
-func hubBridgeEnv(specs []command.Spec, verbOf func(path []string) authz.Verb, selfToolsBytes int, selfToolsExposure string, contextDelta, stablePrefix bool) []string {
+func hubBridgeEnv(specs []command.Spec, verbOf func(path []string) authz.Verb, contextDelta, stablePrefix bool) []string {
 	bridgeEnv := startupSecretEnv()
 	if pair := agentlaunch.CapabilityEnvPair(specs, verbOf); pair != "" {
 		bridgeEnv = append(bridgeEnv, pair)
-	}
-	if selfToolsBytes > 0 {
-		bridgeEnv = append(bridgeEnv, agenttools.EnvSelfToolsBytes+"="+strconv.Itoa(selfToolsBytes), agenttools.EnvSelfToolsExpose+"="+selfToolsExposure)
 	}
 	if contextDelta {
 		bridgeEnv = append(bridgeEnv, agentlaunch.EnvContextDelta+"=1")
@@ -218,6 +216,23 @@ func hubBridgeEnv(specs []command.Spec, verbOf func(path []string) authz.Verb, s
 		bridgeEnv = append(bridgeEnv, agentlaunch.EnvStablePrefix+"=1")
 	}
 	return bridgeEnv
+}
+
+func bridgeEnvOf(shared, selfTools func() []string, cut func(session string) bool) func(session string) []string {
+	return func(session string) []string {
+		env := shared()
+		if cut(session) {
+			return env
+		}
+		return slices.Concat(env, selfTools())
+	}
+}
+
+func selfToolsBridgeEnv(selfToolsBytes int, selfToolsExposure string) []string {
+	if selfToolsBytes <= 0 {
+		return nil
+	}
+	return []string{agenttools.EnvSelfToolsBytes + "=" + strconv.Itoa(selfToolsBytes), agenttools.EnvSelfToolsExpose + "=" + selfToolsExposure}
 }
 
 func serveHubSockets(ctx context.Context, layout runtimedir.Layout, instID string, hubCore *hub) (<-chan struct{}, error) {

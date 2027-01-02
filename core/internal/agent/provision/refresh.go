@@ -67,14 +67,14 @@ func (d *Desk) ChangeMCPUse(ctx context.Context, change func() error) error {
 	defer leave()
 	sessions := d.needs.Sessions
 	restore := sessions.CaptureMCPUse()
-	before := d.keptServers()
+	before := d.keptSets()
 	if err := sessions.MarkMCPPending(d.foldered()); err != nil {
 		return err
 	}
 	if err := change(); err != nil {
 		return errors.Join(err, sessions.ClearMCPPending())
 	}
-	changed := changedSessions(before, d.keptServers())
+	changed := changedSessions(before, d.keptSets())
 	failure := d.refreshAll(ctx, changed)
 	if failure == nil {
 		return sessions.ClearMCPPending()
@@ -105,18 +105,30 @@ func (d *Desk) foldered() []string {
 	return names
 }
 
-func (d *Desk) keptServers() map[string][]string {
-	kept := make(map[string][]string)
+type keptSet struct {
+	servers      []string
+	selfToolsOff bool
+}
+
+func (k keptSet) differs(other keptSet) bool {
+	return !slices.Equal(k.servers, other.servers) || k.selfToolsOff != other.selfToolsOff
+}
+
+func (d *Desk) keptSets() map[string]keptSet {
+	kept := make(map[string]keptSet)
 	for _, session := range d.needs.Sessions.All() {
-		kept[session.Name] = slices.Sorted(slices.Values(d.needs.Sessions.ActiveMCPNames(session.Agent, session.Parent, session.Name)))
+		kept[session.Name] = keptSet{
+			servers:      slices.Sorted(slices.Values(d.needs.Sessions.ActiveMCPNames(session.Agent, session.Parent, session.Name))),
+			selfToolsOff: d.needs.Sessions.SelfToolsCut(session.Name),
+		}
 	}
 	return kept
 }
 
-func changedSessions(before, after map[string][]string) []string {
+func changedSessions(before, after map[string]keptSet) []string {
 	var changed []string
-	for name, servers := range after {
-		if !slices.Equal(before[name], servers) {
+	for name, set := range after {
+		if set.differs(before[name]) {
 			changed = append(changed, name)
 		}
 	}

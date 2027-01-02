@@ -17,6 +17,7 @@ import (
 type Drift struct {
 	mu      sync.Mutex
 	present func(incarnation string, critical func(name string)) bool
+	cut     func(session string) bool
 	entries map[string][]string
 }
 
@@ -27,6 +28,7 @@ func newDrift(present func(incarnation string, critical func(name string)) bool)
 // WatchDrift follows the sessions of store, so an entry is renamed and removed with its session.
 func WatchDrift(store *state.State) *Drift {
 	drift := newDrift(store.WhileSessionPresent)
+	drift.cut = store.SelfToolsCut
 	store.OnSessionRemoved(drift.clear)
 	store.OnSessionRenamed(drift.rename)
 	return drift
@@ -75,15 +77,23 @@ func (d *Drift) rename(oldName, newName string) {
 }
 
 func (d *Drift) missing() []string {
-	d.mu.Lock()
-	defer d.mu.Unlock()
+	entries := d.snapshot()
 	var out []string
-	for _, session := range slices.Sorted(maps.Keys(d.entries)) {
-		for _, path := range d.entries[session] {
+	for _, session := range slices.Sorted(maps.Keys(entries)) {
+		if d.cut != nil && d.cut(session) {
+			continue
+		}
+		for _, path := range entries[session] {
 			out = append(out, session+": "+path)
 		}
 	}
 	return out
+}
+
+func (d *Drift) snapshot() map[string][]string {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return maps.Clone(d.entries)
 }
 
 func handEditedPaths(err error) []string {

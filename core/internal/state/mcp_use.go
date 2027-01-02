@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"github.com/Herrscherd/herrscher/core/internal/mcp"
+	"github.com/Herrscherd/herrscher/core/selftools"
 )
 
 // MCPUseCapture is the state of the MCP sets at one moment, agents without a declared set included, to be put back exactly.
@@ -70,6 +71,10 @@ func (s *State) registeredLocked(name string) bool {
 	return slices.ContainsFunc(s.MCPServers, func(server mcp.Record) bool { return server.Name == name })
 }
 
+func (s *State) cuttableLocked(name string) bool {
+	return name == selftools.ServerName || s.registeredLocked(name)
+}
+
 // SetMCPAgentUse adds server to the set of agent agentName, or removes it.
 func (s *State) SetMCPAgentUse(agentName, server string, use bool) error {
 	s.mu.Lock()
@@ -98,7 +103,7 @@ func (s *State) SetMCPDefaultUse(server string, use bool) error {
 func (s *State) SetSessionMCPCut(session, server string, cut bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if !s.registeredLocked(server) {
+	if !s.cuttableLocked(server) {
 		return fmt.Errorf("%w: %q", mcp.ErrUnknownServer, server)
 	}
 	idx, found := s.sessionIndexLocked(session)
@@ -156,13 +161,35 @@ func (s *State) MCPListingSnapshot() mcp.Listing {
 	}
 }
 
+// SelfToolsCut reports whether the session named session has cut the herrscher tools of its own.
+func (s *State) SelfToolsCut(session string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Contains(s.cutLocked(session), selftools.ServerName)
+}
+
+// ServedMCPNames returns the names of the registered servers an agent, or a session without one that inherits from parent, keeps before the session's own cut.
+func (s *State) ServedMCPNames(agentName, parent string) []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.servedLocked(agentName, parent)
+}
+
 // ActiveMCPNames returns the names of the registered servers a session keeps, before the global switch is applied.
 func (s *State) ActiveMCPNames(agentName, parent, session string) []string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	var cut []string
+	cut := s.cutLocked(session)
+	return slices.DeleteFunc(s.servedLocked(agentName, parent), func(name string) bool { return slices.Contains(cut, name) })
+}
+
+func (s *State) servedLocked(agentName, parent string) []string {
+	return slices.Clone(s.mcpUse().inherited(s, agentName, parent, 0, mcpCutOf))
+}
+
+func (s *State) cutLocked(session string) []string {
 	if idx, found := s.sessionIndexLocked(session); found {
-		cut = s.Sessions[idx].MCPOff
+		return s.Sessions[idx].MCPOff
 	}
-	return s.mcpUse().active(s, agentName, parent, cut, 0, mcpCutOf)
+	return nil
 }

@@ -380,6 +380,20 @@ In `skill list`, a library row carries its scope: `user` for a person, `project`
 and `org` for an organisation. `--limit` caps only the skills agents wrote for themselves: the
 library rows are always listed in full.
 
+In `skill list --json`, a library row also gives:
+
+- `owner`: `me` when the owner is the caller, for every view of a skill (`show`, `create`, `edit`,
+  `revert` and `list`), otherwise the owner as stored.
+- `provenance`: where the skill comes from, as `{"kind", "name", "ref"}`. A `repo` skill gives the
+  kind `repo`, the origin of the followed repository with any credential in its URL removed, and the
+  ref it follows. A learned skill of a project memory (key `<project>/skills/<name>`) gives the kind `memory`
+  and the project's name, with no ref. A skill an agent wrote for itself (key `agents/...`) and a key
+  of another shape give no provenance, and the field is absent.
+- `everShared`: true once the skill has had a project or an organisation owner, even after it went
+  back to a person. The flag is never cleared.
+- `copies[].host`: the host name of the daemon that holds the copy, when it is known. Only the local
+  operator sees copies, so this is the only host the field can name.
+
 Rights, checked under the library lock on the record as it is at the moment of the write:
 
 - Read (`show`, `versions`, `list`): the owner, any project reader, any organisation member.
@@ -420,6 +434,13 @@ decided once, by accepting it or refusing it.
   (added, removed or modified, with the executable bit when it changed). Binary files show their
   sizes only. Long files are cut to the changed lines with three lines of context, and a cut is
   marked with `~`.
+- In `--json`, a proposal sent by a session carries `session` and `agent`, the session's name and
+  the agent it runs, and both are absent for a person's proposal. The detail gives `checks`, the
+  names of the checks the proposed content passes: `frontmatter`, `secrets` and `links`. A check
+  that did not run on the whole content is not listed: when the content is read only in part,
+  `secrets` and `links` are never listed. Each `files[]` entry of the detail gives `section`, the
+  Markdown heading the first changed line sits under, for a text `.md` file. Fenced code and the
+  frontmatter are not headings, and a file without a heading has no `section`.
 - `skill proposal <name> <id> --file <path>` prints one file of the proposed content, whole. The
   path is relative to the proposal and must stay inside it.
 - `skill accept <name> <id>` makes a version from the proposed content. The version keeps the
@@ -474,6 +495,13 @@ the root and a state:
 - `unreadable`, with the reason: a symbolic link, a special file, an oversize folder, a missing
   `SKILL.md`, or content the checks refuse. The row stays listed and does not block the others.
 
+Without a name, the listing also searches the skill folders of the local projects: for each project
+that runs on this machine and has a folder under the workspace, the skill folders that its agent
+engines read inside that folder are listed with their candidates. Each such row carries `project`, and the
+text line names the project. A root that is absent is left out, and a root shared by two projects or
+already configured is listed once. A project on another host is not searched. Only the listing does
+this: `skill import <name>` still looks in the configured roots and `--from` alone.
+
 A skill delivered by a plugin is marked `delivered by a plugin`, found through the `.herrscher-shipped.json`
 manifest of its root. A plugin skill is read-only, but importing it copies it: the library copy is
 then a skill of its own, owned by the person who imported it.
@@ -513,7 +541,23 @@ linked person and a session get neither the roots nor the paths, and the fields 
   with the same states as `skill import` (identical, older, diverged, unreadable). The roots are
   read only for the local operator, after that check: a command from anyone else never opens them.
   A root that cannot be read is reported with its reason without failing the command. Nothing is
-  written to a root: the copies are only described.
+  written to a root: the copies are only described. In `--json`, each copy gives `host`, the name of
+  the machine the daemon runs on.
+
+### Agent engines: `skill projections`
+
+`skill projections` lists the agent engines compiled into this daemon, one row each, so that an
+operator sees how each one gets its skills. The rows name no person. An engine without a declaration,
+such as an image generator, is not listed.
+
+- `provider`: the engine's kind. `name`: its display name, omitted when it has none.
+- `mode`: `native` when the engine declares a folder of its own for skills, so it loads them from
+  there; `relayed` otherwise, when the host passes the menu and the body of each skill to it.
+- `--json` gives an array, empty when no engine is compiled in. The text writes one line per engine,
+  `<name> (<provider>) · <mode>`, where the mode is spelled out in words (for example
+  `native, loads its skills from its folder`), and says that no engine is compiled in when the list is empty.
+
+The rows carry no initials and no colour: the engine declarations give neither, so none is invented.
 
 ### Reasons in a session: `--session <name>`
 

@@ -6,14 +6,16 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/bridge"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/memory"
+	"github.com/Herrscherd/herrscher/core/internal/memory/recallfile"
 	"github.com/Herrscherd/herrscher/core/internal/state/skillview"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
 
-// Budgets reads the token budgets stored under agentsRoot for the named agent. Without a name, nothing is bounded.
-func Budgets(agentsRoot, name string) bridge.Budgets {
+// Budgets reads the token budgets stored under agentsRoot for the named agent and the recall settings of the host. Without a name, the agent budgets are unbounded.
+func Budgets(agentsRoot, name string, recall func() (bridge.RecallSettings, error)) bridge.Budgets {
 	if name == "" {
-		return bridge.Budgets{}
+		return bridge.Budgets{Recall: recall}
 	}
 	store := agent.NewStore(agentsRoot)
 	return bridge.Budgets{
@@ -26,7 +28,27 @@ func Budgets(agentsRoot, name string) bridge.Budgets {
 			stored, err := store.MemoryBudget(name)
 			return stored.RecallTokens, bridgeBudgetError(err)
 		},
+		Recall: recall,
 	}
+}
+
+// RecallSettings reads the recall settings of the host beside the state file at statePath, none when it is absent.
+func RecallSettings(statePath string) func() (bridge.RecallSettings, error) {
+	file := recallfile.SettingsBeside(statePath)
+	return func() (bridge.RecallSettings, error) {
+		settings, err := file.Read()
+		if err != nil {
+			return bridge.RecallSettings{}, recallFileError(err)
+		}
+		return bridge.RecallSettings{Items: settings.Items, Tokens: settings.Tokens}, nil
+	}
+}
+
+func recallFileError(err error) error {
+	if broken, ok := errors.AsType[*memory.SettingsError](err); ok {
+		return &bridge.RecallFileError{Path: broken.Path, Err: broken.Err}
+	}
+	return err
 }
 
 func bridgeBudgetError(err error) error {

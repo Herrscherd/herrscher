@@ -106,7 +106,7 @@ func TestBridgeBudgetsFollowEachAgent(t *testing.T) {
 		{name: "alpha", root: filepath.Join(root, "no-agents")},
 	}
 	for _, tc := range cases {
-		budgets := Budgets(tc.root, tc.name)
+		budgets := Budgets(tc.root, tc.name, nil)
 		skillBudget, err := budgets.Skills()
 		if err != nil || skillBudget != tc.skills {
 			t.Fatalf("agent %q skills budget = %+v, %v, want %+v", tc.name, skillBudget, err, tc.skills)
@@ -119,7 +119,7 @@ func TestBridgeBudgetsFollowEachAgent(t *testing.T) {
 }
 
 func TestBridgeBudgetsAreOffWithoutAnAgent(t *testing.T) {
-	budgets := Budgets(t.TempDir(), "")
+	budgets := Budgets(t.TempDir(), "", nil)
 	if budgets.Skills != nil || budgets.Memory != nil || budgets.Agent != "" {
 		t.Fatalf("no agent must mean no budget, got %+v", budgets)
 	}
@@ -185,7 +185,7 @@ func TestStoredBudgetThatCannotBeReadRefusesTheTurnWithoutThePath(t *testing.T) 
 				parent := t.TempDir()
 				root := filepath.Join(parent, "agents")
 				tc.prepare(t, root)
-				budgets := Budgets(root, tc.agent)
+				budgets := Budgets(root, tc.agent, nil)
 				assertBudgetRefused(t, budgets, language, want[0], parent)
 				budgets.Skills = nil
 				assertBudgetRefused(t, budgets, language, want[1], parent)
@@ -197,5 +197,5 @@ func TestStoredBudgetThatCannotBeReadRefusesTheTurnWithoutThePath(t *testing.T) 
 func TestStoredMemoryBudgetUnderTheNoticeRefusesTheTurn(t *testing.T) {
 	root := t.TempDir()
 	storeAgentFile(t, root, "ada", "memory-budget", `{"recallTokens":1}`)
-	assertBudgetRefused(t, Budgets(root, "ada"), "en", "memory-budget", root)
+	assertBudgetRefused(t, Budgets(root, "ada", nil), "en", "memory-budget", root)
 }

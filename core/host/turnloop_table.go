@@ -69,6 +69,7 @@ type sessionTable struct {
 	checkpoints checkpoint.Store
 	persists    *inflight.Writes
 	arrivals    *signinwait.Arrivals
+	holds       *signinwait.Holds
 	turnWaits   *signinwait.Failures
 
 	tokens sessiontoken.Book
@@ -83,6 +84,10 @@ type sessionTable struct {
 	reviews *reviewloop.Loop
 
 	relief *dayrelief.Relief
+}
+
+func (t *sessionTable) WaitingFor(name string) (string, bool) {
+	return t.holds.WaitingFor(name)
 }
 
 func (t *sessionTable) percentOfSession(name string) int {
@@ -117,7 +122,7 @@ func newSessionTable(needs tableNeeds) *sessionTable {
 	}
 	started := eventjournal.New(time.Now())
 	events := eventsocket.New(started, time.Now)
-	table := &sessionTable{tableNeeds: needs, persists: newPersistWrites(), clock: time.Now, journal: started, events: events, notices: noticefeed.New(events, sessionOwners(needs.store)), arrivals: signinwait.NewArrivals(), turnWaits: &signinwait.Failures{}}
+	table := &sessionTable{tableNeeds: needs, persists: newPersistWrites(), clock: time.Now, journal: started, events: events, notices: noticefeed.New(events, sessionOwners(needs.store)), arrivals: signinwait.NewArrivals(), holds: signinwait.NewHolds(), turnWaits: &signinwait.Failures{}}
 	table.reviews = newReviewLoop(needs.messages, needs.language, needs.reviewed(), table.Seed)
 	table.relief = dayrelief.New(table.dayReliefNeeds())
 	if needs.store != nil {

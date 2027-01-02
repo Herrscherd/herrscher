@@ -23,6 +23,11 @@ type Turns interface {
 	ActivityOf(name string) (string, bool)
 }
 
+// Waits tells which MCP server a held turn of a live session waits for, if any.
+type Waits interface {
+	WaitingFor(name string) (string, bool)
+}
+
 // Needs is what a View reads.
 type Needs struct {
 	Store        *state.State
@@ -30,6 +35,7 @@ type Needs struct {
 	Journals     string
 	Branches     worktree.BranchReader
 	Turns        Turns
+	Waits        Waits
 	Coordination func(name string) (coordination.View, bool)
 	Channel      func(session state.Session) string
 	Log          *slog.Logger

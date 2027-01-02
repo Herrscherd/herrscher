@@ -175,6 +175,24 @@ func (s *State) ServedMCPNames(agentName, parent string) []string {
 	return s.servedLocked(agentName, parent)
 }
 
+// SessionMCPSets is the MCP servers a session holds before its own cuts, and the names it cut, herrscher included.
+type SessionMCPSets struct {
+	Served []string
+	Cut    []string
+}
+
+// MCPSetsOf returns the MCP sets of every session by name, read under one lock so a listing never mixes two states.
+func (s *State) MCPSetsOf() map[string]SessionMCPSets {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	sets := make(map[string]SessionMCPSets, len(s.Sessions))
+	for idx := range s.Sessions {
+		session := &s.Sessions[idx]
+		sets[session.Name] = SessionMCPSets{Served: s.servedLocked(session.Agent, session.Parent), Cut: slices.Clone(session.MCPOff)}
+	}
+	return sets
+}
+
 // ActiveMCPNames returns the names of the registered servers a session keeps, before the global switch is applied.
 func (s *State) ActiveMCPNames(agentName, parent, session string) []string {
 	s.mu.Lock()

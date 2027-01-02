@@ -56,6 +56,7 @@ type signInDesk struct {
 	sessions mcpview.Sessions
 	catalog  *mcpregistry.Catalog
 	arrivals *signinwait.Arrivals
+	holds    *signinwait.Holds
 	notice   signInNotice
 	limit    time.Duration
 }
@@ -68,6 +69,7 @@ func (t *sessionTable) signIns() *signInDesk {
 		sessions: mcpview.Sessions{Store: t.store},
 		catalog:  mcpregistry.NewCatalog(t.store, t.keeper),
 		arrivals: t.arrivals,
+		holds:    t.holds,
 		notice:   operatorSignInNotice{table: t, ledger: t.ledger},
 		limit:    mcpregistry.SignInWait,
 	}
@@ -80,9 +82,11 @@ func (s *signInDesk) gateOf(session string) func(*voice.Voice, *voice.Tongue) *s
 	return func(speaking *voice.Voice, tongue *voice.Tongue) *signinwait.Gate {
 		announcer := s.announcer(session, speaking, tongue)
 		return signinwait.NewGate(signinwait.Needs{
-			Pending:      func(ctx context.Context) []string { return s.pending(ctx, session) },
-			Arrival:      func() <-chan struct{} { return s.arrival(session) },
-			Ask:          announcer.Ask,
+			Pending: func(ctx context.Context) []string { return s.pendingHeld(ctx, session) },
+			Arrival: func() <-chan struct{} { return s.arrival(session) },
+			Ask: func(ctx context.Context, servers []string) func(context.Context) {
+				return s.askHeld(ctx, session, announcer, servers)
+			},
 			GiveUp:       announcer.GiveUp,
 			Limit:        s.limit,
 			WithdrawWait: connectors.WithdrawWait,
@@ -96,6 +100,21 @@ func (s *signInDesk) pending(ctx context.Context, session string) []string {
 		return nil
 	}
 	return s.catalog.AwaitingSignIn(ctx, holder)
+}
+
+func (s *signInDesk) pendingHeld(ctx context.Context, session string) []string {
+	pending := s.pending(ctx, session)
+	s.holds.Refresh(session, pending)
+	return pending
+}
+
+func (s *signInDesk) askHeld(ctx context.Context, session string, announcer signinwait.Announcer, servers []string) func(context.Context) {
+	s.holds.Hold(session, servers)
+	withdraw := announcer.Ask(ctx, servers)
+	return func(withdrawCtx context.Context) {
+		withdraw(withdrawCtx)
+		s.holds.Release(session)
+	}
 }
 
 func (s *signInDesk) arrival(session string) <-chan struct{} {

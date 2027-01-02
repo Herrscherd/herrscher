@@ -23,6 +23,7 @@ func (v *View) Rows() []protocol.SessionRow {
 func (v *View) DetailedRows(ctx context.Context) []protocol.SessionRow {
 	sessions := v.needs.Store.SnapshotSessions()
 	rows := v.rowsOf(sessions, v.needs.Store.ReadSessionRoles())
+	mcpSets := v.needs.Store.MCPSetsOf()
 	branchCtx, cancelBranches := context.WithTimeout(ctx, worktree.SessionsBranchBudget)
 	defer cancelBranches()
 	usageCtx, cancelUsage := context.WithTimeout(ctx, worktree.SessionsBranchBudget)
@@ -35,6 +36,7 @@ func (v *View) DetailedRows(ctx context.Context) []protocol.SessionRow {
 		v.stampTurn(row)
 		v.stampActivity(row)
 		v.stampCoordination(row)
+		v.stampMCP(row, mcpSets[row.Name])
 	}
 	return rows
 }

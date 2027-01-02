@@ -111,6 +111,7 @@ func (t commandTree) sessionLeaves(name func(string) command.Name) []command.Com
 		Journals:     t.partDir,
 		Branches:     t.wt,
 		Turns:        t.sessions,
+		Waits:        t.sessions,
 		Coordination: t.serving.coordination,
 		Channel:      func(session state.Session) string { return t.homes.Shown(session.Conversation()) },
 		Log:          operatorLogger(t.options.Warnings),

@@ -53,6 +53,7 @@ type rig struct {
 	tallies      *transcripts.Cache
 	branches     *fakeBranches
 	turns        fakeTurns
+	waits        sessionview.Waits
 	coordination map[string]coordination.View
 }
 
@@ -75,6 +76,7 @@ func (r *rig) view() *sessionview.View {
 		Journals: r.journals,
 		Branches: r.branches,
 		Turns:    r.turns,
+		Waits:    r.waits,
 		Coordination: func(name string) (coordination.View, bool) {
 			view, coordinated := r.coordination[name]
 			return view, coordinated

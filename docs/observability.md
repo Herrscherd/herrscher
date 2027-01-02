@@ -117,8 +117,8 @@ memories, travel on the reply event only, so the ledger below can count them: th
 does not keep them, and `--json` never shows them. An omitted `memory` block carries no keys,
 so a memory the model still holds from an earlier turn is not counted again.
 
-`herrscher memory list` gives, for each memory, its `kind`, its `summary` (the first line of its
-body, omitted when it only repeats the title), its `recalls` and its `lastRecalledAt`, the
+`herrscher memory list` gives, for each memory, its `kind`, its `summary` (a short excerpt of
+its body, omitted when it only repeats the title), its `recalls` and its `lastRecalledAt`, the
 time of the last recall (RFC 3339, omitted when there is none). The answer also gives `globals`,
 the number of memories without a project scope across the whole catalogue, and `recalledToday`,
 with the `memories` last recalled and the `turns` recalled since local midnight; `recalledToday`

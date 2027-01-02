@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/skilllibrary"
+	"github.com/Herrscherd/herrscher/core/internal/skillopening"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
 
@@ -56,6 +57,7 @@ type row struct {
 	Copies      []copyView `json:"copies,omitempty"`
 	Edits       []editView `json:"edits,omitempty"`
 	Fault       string     `json:"fault,omitempty"`
+	Sessions    *int       `json:"sessions,omitempty"`
 }
 
 func (c commands) list(ctx context.Context, input command.Input) (contracts.Result, error) {
@@ -87,7 +89,7 @@ func (c commands) list(ctx context.Context, input command.Input) (contracts.Resu
 			kept = append(kept, rootRows([]skilllibrary.RootFault{*session.Fault})...)
 		}
 		damaged := damagedRows(library.Damaged, session)
-		rows := append(sessionRows(learned, settings, limit), kept...)
+		rows := append(sessionRows(learned, settings, limit, c.sessionCounts(learned)), kept...)
 		rows = append(rows, damaged...)
 		lang := c.Language()
 		return cli.Rendered(cli.Rows(rows), func(*clitext.Messages, i18n.Language) (string, error) {
@@ -96,11 +98,38 @@ func (c commands) list(ctx context.Context, input command.Input) (contracts.Resu
 	})
 }
 
-func sessionRows(learned []memory.Node, settings Settings, limit int) []row {
+func (c commands) sessionCounts(learned []memory.Node) map[string]int {
+	if len(learned) == 0 || c.Openings == nil {
+		return nil
+	}
+	now := c.now()
+	found, unreadable, err := c.Openings(now.Add(-skillopening.Retention), now)
+	if err != nil || len(unreadable) > 0 {
+		return nil
+	}
+	sessionsOf := make(map[string]map[string]bool)
+	for _, opening := range found {
+		if sessionsOf[opening.Skill] == nil {
+			sessionsOf[opening.Skill] = make(map[string]bool)
+		}
+		sessionsOf[opening.Skill][opening.Session] = true
+	}
+	counts := make(map[string]int, len(sessionsOf))
+	for name, sessions := range sessionsOf {
+		counts[name] = len(sessions)
+	}
+	return counts
+}
+
+func sessionRows(learned []memory.Node, settings Settings, limit int, counts map[string]int) []row {
 	rows := make([]row, 0, len(learned))
 	candidates := make([]skills.Candidate, 0, len(learned))
 	for _, node := range learned {
 		found := learnedRow(node)
+		if counts != nil {
+			sessions := counts[node.Key]
+			found.Sessions = &sessions
+		}
 		rows = append(rows, found)
 		candidates = append(candidates, skills.Candidate{Key: found.Name, Name: found.Label, Origin: skills.OriginLearned, Projected: skills.IsProjected(node)})
 	}
